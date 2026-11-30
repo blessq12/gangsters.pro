@@ -39,7 +39,7 @@ export const CHECKOUT_WAITER_LINES = Object.freeze({
     guest: "Вход сохраняет контакты и адреса — следующее оформление быстрее",
     fulfillment: "Способ оплаты и получение заказа",
     confirm: "Проверьте состав, получение и оплату",
-    success: "Заказ принят. Готовим",
+    success: "Ваш заказ создан. Дождитесь звонка, чтобы подтвердить его",
 });
 
 export const CHECKOUT_STEP_HINTS = CHECKOUT_WAITER_LINES;

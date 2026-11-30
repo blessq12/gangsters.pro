@@ -4,12 +4,10 @@ import {
     formatRuPhoneCanonical,
     normalizeRuPhoneDigits,
     RU_PHONE_MASKA_PATTERN,
-    RU_PHONE_MASKA_TOKENS,
 } from "../../../platform/ruPhone";
 
 const ruMask = new Mask({
     mask: RU_PHONE_MASKA_PATTERN,
-    tokens: RU_PHONE_MASKA_TOKENS,
 });
 
 function digitsToMaskedDisplay(digitsNormalized) {
@@ -19,9 +17,14 @@ function digitsToMaskedDisplay(digitsNormalized) {
     return ruMask.masked(digitsNormalized);
 }
 
+function onlyDigits(value) {
+    return String(value ?? "").replace(/\D/g, "");
+}
+
 /**
  * Поле телефона с Maska v2: v-model на `phoneMask.masked`, директива `v-maska="phoneMask"`.
  * В форме (`formRef`) в поле `fieldKey` хранится канон +7 (XXX) XXX-XX-XX.
+ * Ведущие 7/8 тихо срезаются через normalizeRuPhoneDigits.
  * @param {import('vue').Ref<Record<string, unknown>>} formRef
  * @param {string} fieldKey
  */
@@ -37,7 +40,16 @@ export function useRuPhoneModel(formRef, fieldKey = "phone") {
     watch(
         () => phoneMask.unmasked,
         (u) => {
+            const raw = onlyDigits(u);
             const n = normalizeRuPhoneDigits(u);
+
+            if (raw !== n) {
+                const m = digitsToMaskedDisplay(n);
+                if (phoneMask.masked !== m) {
+                    phoneMask.masked = m;
+                }
+            }
+
             const cur = normalizeRuPhoneDigits(
                 String(formRef.value[fieldKey] ?? ""),
             );
