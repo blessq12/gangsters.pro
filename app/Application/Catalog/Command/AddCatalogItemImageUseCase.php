@@ -2,15 +2,19 @@
 
 namespace App\Application\Catalog\Command;
 
+use App\Application\Catalog\Presenter\CatalogPresenter;
+use App\Application\Catalog\Support\CatalogImageWriteHelper;
+use App\Domain\Supporting\Catalog\Port\CatalogImageStorage;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 final class AddCatalogItemImageUseCase
 {
     public function __construct(
         private readonly CatalogItemRepository $items,
+        private readonly CatalogImageWriteHelper $images,
+        private readonly CatalogImageStorage $imageStorage,
+        private readonly CatalogPresenter $presenter,
     ) {}
 
     /**
@@ -18,12 +22,17 @@ final class AddCatalogItemImageUseCase
      */
     public function execute(int $itemId, UploadedFile $file, ?float $focusX = null, ?float $focusY = null): array
     {
-        $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg');
-        $basename = Str::uuid()->toString().'.'.$extension;
-        $path = 'catalog/items/'.$itemId.'/'.$basename;
+        $path = $this->images->storeUploaded($itemId, $file);
 
-        Storage::disk('public')->put($path, $file->getContent());
+        try {
+            [$fx, $fy] = $this->images->focusPair($focusX, $focusY);
 
-        return $this->items->addItemImage($itemId, $path, $focusX, $focusY);
+            return $this->presenter->adminImage(
+                $this->items->addItemImage($itemId, $path, $fx, $fy),
+            );
+        } catch (\Throwable $exception) {
+            $this->imageStorage->delete($path);
+            throw $exception;
+        }
     }
 }

@@ -3,6 +3,8 @@
 namespace Tests\Application\Core\Support;
 
 use App\Domain\Core\Delivery\Routing\Entity\RouteSheet;
+use App\Domain\Core\Delivery\Routing\Enum\RouteSheetStatus;
+use App\Domain\Core\Delivery\Routing\Enum\RouteStopOutcome;
 use App\Domain\Core\Delivery\Routing\Repository\RouteSheetRepository;
 
 final class InMemoryRouteSheetRepository implements RouteSheetRepository
@@ -20,36 +22,18 @@ final class InMemoryRouteSheetRepository implements RouteSheetRepository
     public function findOpenByOrderId(int $orderId): ?RouteSheet
     {
         foreach ($this->sheets as $sheet) {
-            if (! in_array($sheet->status(), ['released', 'in_delivery'], true)) {
+            if (! in_array($sheet->status(), [RouteSheetStatus::Released, RouteSheetStatus::InDelivery], true)) {
                 continue;
             }
 
             foreach ($sheet->stops() as $stop) {
-                if ($stop->orderId() === $orderId && $stop->outcome() === 'pending') {
+                if ($stop->orderId() === $orderId && $stop->outcome() === RouteStopOutcome::Pending) {
                     return $sheet;
                 }
             }
         }
 
         return null;
-    }
-
-    public function listActive(): array
-    {
-        return array_values(array_filter(
-            $this->sheets,
-            static fn (RouteSheet $sheet): bool => in_array($sheet->status(), ['released', 'in_delivery'], true),
-        ));
-    }
-
-    public function listActivePage(int $offset, int $limit): array
-    {
-        return array_slice($this->listActive(), $offset, $limit);
-    }
-
-    public function countActive(): int
-    {
-        return count($this->listActive());
     }
 
     public function listActivePageByBranch(int $branchId, int $offset, int $limit): array
@@ -65,7 +49,7 @@ final class InMemoryRouteSheetRepository implements RouteSheetRepository
     public function countOpen(?int $branchId = null): int
     {
         if ($branchId === null || $branchId < 1) {
-            return $this->countActive();
+            return count($this->listOpenSheets());
         }
 
         return $this->countActiveByBranch($branchId);
@@ -74,10 +58,25 @@ final class InMemoryRouteSheetRepository implements RouteSheetRepository
     /**
      * @return list<RouteSheet>
      */
+    private function listOpenSheets(): array
+    {
+        return array_values(array_filter(
+            $this->sheets,
+            static fn (RouteSheet $sheet): bool => in_array(
+                $sheet->status(),
+                [RouteSheetStatus::Released, RouteSheetStatus::InDelivery],
+                true,
+            ),
+        ));
+    }
+
+    /**
+     * @return list<RouteSheet>
+     */
     private function listActiveByBranch(int $branchId): array
     {
         return array_values(array_filter(
-            $this->listActive(),
+            $this->listOpenSheets(),
             static fn (RouteSheet $sheet): bool => $sheet->branchId() === $branchId,
         ));
     }
@@ -102,8 +101,8 @@ final class InMemoryRouteSheetRepository implements RouteSheetRepository
     private function visibleToCourier(int $courierId, ?string $status = null): array
     {
         $allowed = $status !== null && $status !== ''
-            ? [$status]
-            : ['released', 'in_delivery', 'completed'];
+            ? [RouteSheetStatus::from($status)]
+            : [RouteSheetStatus::Released, RouteSheetStatus::InDelivery, RouteSheetStatus::Completed];
 
         return array_values(array_filter(
             array_values($this->sheets),

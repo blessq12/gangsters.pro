@@ -4,7 +4,8 @@ namespace App\Domain\Core\Delivery\Event;
 
 /**
  * Остановка маршрута закрыта. Order/Payment реагируют своим состоянием.
- * При delivered paymentMethod — контракт смены условий оплаты на выдаче.
+ * paymentMethod при delivered — факт выдачи, не зоны/тарифы.
+ * Значения OUTCOME_* совпадают с RouteStopOutcome.
  */
 final readonly class RouteStopSettled
 {

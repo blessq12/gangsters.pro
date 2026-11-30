@@ -2,7 +2,6 @@
 
 namespace App\Application\Order\Command;
 
-use App\Domain\Core\Order\Enum\OrderStatus;
 use App\Domain\Core\Order\Repository\OrderNoteRepository;
 use App\Domain\Core\Order\Repository\OrderRepository;
 
@@ -30,9 +29,7 @@ final class AddOrderNoteUseCase
             throw new \InvalidArgumentException('Заказ не найден.');
         }
 
-        if ($order->status() === OrderStatus::Delivered) {
-            throw new \InvalidArgumentException('К выданному заказу нельзя добавить комментарий.');
-        }
+        $order->assertCanAddNotes();
 
         return $this->notes->add($orderId, $body, $authorEmployeeId);
     }

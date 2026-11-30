@@ -7,7 +7,6 @@ use App\Domain\Core\Order\Enum\OrderLineType;
 use App\Domain\Core\Order\Policy\OrderFormation;
 use App\Domain\Core\Order\Port\OrderBranchCommercialRulesPort;
 use App\Domain\Core\Order\Port\OrderBranchMenuSnapshotPort;
-use App\Domain\Core\Order\Port\OrderCatalogSnapshotPort;
 use App\Domain\Core\Order\ValueObject\OrderDeliveryInfo;
 use App\Domain\Core\Order\ValueObject\OrderFormationFacts;
 use App\Domain\Core\Order\ValueObject\OrderLine;
@@ -17,13 +16,47 @@ use DateTimeInterface;
  * Единственная точка Application, которая применяет коммерческие правила оформления.
  * Комплектные и подарки — через порт меню своего BC.
  */
-final class FormOrderCommercialRules
+class FormOrderCommercialRules
 {
     public function __construct(
         private readonly OrderBranchCommercialRulesPort $commercialRules,
-        private readonly OrderCatalogSnapshotPort $catalog,
         private readonly OrderBranchMenuSnapshotPort $menu,
     ) {}
+
+    /**
+     * Загрузка шаблона правил и facts без применения formation (для Order::recalculate).
+     *
+     * @param  list<OrderLine>  $baseLines
+     * @param  array<int, int>  $complementSelections
+     * @return array{
+     *     rules: OrderCommercialRules,
+     *     facts: OrderFormationFacts,
+     *     channel: string,
+     *     timezone: string,
+     *     at: DateTimeInterface
+     * }
+     */
+    public function prepare(
+        int $branchId,
+        array $baseLines,
+        OrderDeliveryInfo $delivery,
+        DateTimeInterface $at,
+        ?int $giftProductId = null,
+        array $complementSelections = [],
+    ): array {
+        $rules = $this->commercialRules->findByBranch($branchId);
+        if ($rules === null) {
+            throw new \InvalidArgumentException('Коммерческие правила филиала не найдены.');
+        }
+
+        return [
+            'rules' => $rules,
+            'facts' => $this->factsFor($branchId, $baseLines, $giftProductId, $complementSelections),
+            'channel' => $delivery->isPickup() ? 'pickup' : 'courier',
+            'timezone' => (string) config('app.timezone', 'UTC'),
+            'at' => $at,
+        ];
+    }
 
     /**
      * @param  list<OrderLine>  $baseLines
@@ -44,29 +77,31 @@ final class FormOrderCommercialRules
         ?int $giftProductId = null,
         array $complementSelections = [],
     ): array {
-        $rules = $this->commercialRules->findByBranch($branchId);
-        if ($rules === null) {
-            throw new \InvalidArgumentException('Коммерческие правила филиала не найдены.');
-        }
-
-        $facts = $this->factsFor($branchId, $baseLines, $giftProductId, $complementSelections);
+        $prepared = $this->prepare(
+            $branchId,
+            $baseLines,
+            $delivery,
+            $at,
+            $giftProductId,
+            $complementSelections,
+        );
 
         $formed = OrderFormation::apply(
             baseLines: $baseLines,
             delivery: $delivery,
-            rules: $rules,
-            facts: $facts,
-            channel: $delivery->isPickup() ? 'pickup' : 'courier',
-            at: $at,
-            timezone: (string) config('app.timezone', 'UTC'),
+            rules: $prepared['rules'],
+            facts: $prepared['facts'],
+            channel: $prepared['channel'],
+            at: $prepared['at'],
+            timezone: $prepared['timezone'],
             zoneIsRemote: $zoneIsRemote,
         );
 
         return [
             'lines' => $formed['lines'],
             'delivery' => $formed['delivery'],
-            'rules' => $rules,
-            'facts' => $facts,
+            'rules' => $prepared['rules'],
+            'facts' => $prepared['facts'],
         ];
     }
 
@@ -88,7 +123,7 @@ final class FormOrderCommercialRules
         $complementIds = $this->productIdsFromRoleCategory($branchId, 'complement');
         $giftIds = $this->productIdsFromRoleCategory($branchId, 'gift');
         $ids = array_values(array_unique([...$complementIds, ...$giftIds]));
-        $products = $ids === [] ? [] : $this->catalog->findActiveProductsByIds($ids);
+        $products = $ids === [] ? [] : $this->menu->findActiveProductsByIds($ids);
 
         $complements = [];
         foreach ($complementIds as $catalogItemId) {
@@ -119,7 +154,7 @@ final class FormOrderCommercialRules
 
                 continue;
             }
-            $names = $this->catalog->findProductNamesByIds([$catalogItemId]);
+            $names = $this->menu->findProductNamesByIds([$catalogItemId]);
             $name = $names[$catalogItemId] ?? null;
             if ($name !== null && $name !== '') {
                 $giftCandidates[] = [
@@ -183,7 +218,7 @@ final class FormOrderCommercialRules
 
         $products = [];
         if ($productIds !== []) {
-            $products = $this->catalog->findActiveProductsByIds(array_values($productIds));
+            $products = $this->menu->findActiveProductsByIds(array_values($productIds));
         }
 
         $isRollByProductId = [];

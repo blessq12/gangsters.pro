@@ -3,21 +3,25 @@
 namespace App\Application\Catalog\Command;
 
 use App\Application\Catalog\DTO\SaveProductDto;
+use App\Application\Catalog\Support\CatalogImageWriteHelper;
+use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Entity\TechCard;
 use App\Domain\Supporting\Catalog\Enum\ProductStatus;
+use App\Domain\Supporting\Catalog\Port\CatalogImageStorage;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\TechCardRepository;
+use App\Domain\Supporting\Catalog\ValueObject\Nutrition;
 use App\Domain\Supporting\Catalog\ValueObject\TechCardLine;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 final class SaveProductUseCase
 {
     public function __construct(
         private readonly CatalogItemRepository $items,
         private readonly TechCardRepository $techCards,
+        private readonly CatalogImageWriteHelper $images,
+        private readonly CatalogImageStorage $imageStorage,
     ) {}
 
     /**
@@ -25,41 +29,24 @@ final class SaveProductUseCase
      */
     public function execute(SaveProductDto $dto): array
     {
-        $name = trim($dto->name);
-        if ($name === '') {
-            throw new \InvalidArgumentException('Нужно название товара.');
-        }
-
         $status = ProductStatus::tryFrom($dto->status);
         if ($status === null) {
             throw new \InvalidArgumentException('Некорректный статус товара.');
         }
 
-        $description = trim((string) $dto->description);
-        $sku = $dto->sku !== null ? trim($dto->sku) : null;
-
+        $nutrition = $this->resolveNutrition($dto->nutrition);
         $storedPaths = [];
 
         try {
             $id = DB::transaction(function () use (
                 $dto,
-                $name,
                 $status,
-                $description,
-                $sku,
+                $nutrition,
                 &$storedPaths,
             ): int {
-                $itemId = $this->items->saveProduct(
-                    $dto->id,
-                    $name,
-                    $dto->weight,
-                    $status->value,
-                    $description !== '' ? $description : null,
-                    $sku !== '' ? $sku : null,
-                    $dto->ingredients,
-                    $dto->nutrition,
-                    $dto->isRoll,
-                );
+                $product = $this->buildProduct($dto, $status, $nutrition);
+                $this->items->save($product);
+                $itemId = $product->id();
 
                 foreach ($dto->deletedImageIds as $imageId) {
                     $this->items->deleteItemImage($itemId, (int) $imageId);
@@ -70,11 +57,15 @@ final class SaveProductUseCase
                     if ($imageId < 1) {
                         continue;
                     }
+                    [$focusX, $focusY] = $this->images->focusPair(
+                        isset($image['focus_x']) ? (float) $image['focus_x'] : null,
+                        isset($image['focus_y']) ? (float) $image['focus_y'] : null,
+                    );
                     $this->items->updateItemImage(
                         $itemId,
                         $imageId,
-                        isset($image['focus_x']) ? (float) $image['focus_x'] : null,
-                        isset($image['focus_y']) ? (float) $image['focus_y'] : null,
+                        $focusX,
+                        $focusY,
                         isset($image['sort_order']) ? (int) $image['sort_order'] : null,
                     );
                 }
@@ -84,18 +75,17 @@ final class SaveProductUseCase
                     if (! $file instanceof UploadedFile) {
                         continue;
                     }
-                    $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg');
-                    $basename = Str::uuid()->toString().'.'.$extension;
-                    $path = 'catalog/items/'.$itemId.'/'.$basename;
-                    Storage::disk('public')->put($path, $file->getContent());
+                    $path = $this->images->storeUploaded($itemId, $file);
                     $storedPaths[] = $path;
 
-                    $focusX = array_key_exists('focus_x', $row) && $row['focus_x'] !== null
-                        ? (float) $row['focus_x']
-                        : null;
-                    $focusY = array_key_exists('focus_y', $row) && $row['focus_y'] !== null
-                        ? (float) $row['focus_y']
-                        : null;
+                    [$focusX, $focusY] = $this->images->focusPair(
+                        array_key_exists('focus_x', $row) && $row['focus_x'] !== null
+                            ? (float) $row['focus_x']
+                            : null,
+                        array_key_exists('focus_y', $row) && $row['focus_y'] !== null
+                            ? (float) $row['focus_y']
+                            : null,
+                    );
 
                     $created = $this->items->addItemImage($itemId, $path, $focusX, $focusY);
                     if (isset($row['sort_order']) && $row['sort_order'] !== null) {
@@ -123,13 +113,74 @@ final class SaveProductUseCase
             });
         } catch (\Throwable $exception) {
             foreach ($storedPaths as $path) {
-                if (Storage::disk('public')->exists($path)) {
-                    Storage::disk('public')->delete($path);
-                }
+                $this->imageStorage->delete($path);
             }
             throw $exception;
         }
 
         return ['id' => $id];
+    }
+
+    private function buildProduct(SaveProductDto $dto, ProductStatus $status, ?Nutrition $nutrition): Product
+    {
+        if ($dto->id === null) {
+            return Product::create(
+                name: $dto->name,
+                status: $status,
+                isRoll: $dto->isRoll,
+                description: $dto->description,
+                sku: $dto->sku,
+                nutrition: $nutrition,
+                ingredients: $dto->ingredients,
+                weight: $dto->weight,
+            );
+        }
+
+        $existing = $this->items->findProductById($dto->id);
+        if ($existing === null) {
+            throw new \InvalidArgumentException('Товар не найден.');
+        }
+
+        return Product::restore(
+            id: $existing->id(),
+            name: $dto->name,
+            slug: $existing->slug(),
+            sku: $dto->sku,
+            status: $status,
+            isSystem: $existing->isSystem(),
+            isRoll: $dto->isRoll,
+            description: $dto->description,
+            nutrition: $nutrition,
+            ingredients: $dto->ingredients,
+            images: $existing->images(),
+            weight: $dto->weight,
+        );
+    }
+
+    /**
+     * @param  array{calories?: float|int, proteins?: float|int, fats?: float|int, carbs?: float|int, basis?: string}|null  $raw
+     */
+    private function resolveNutrition(?array $raw): ?Nutrition
+    {
+        if ($raw === null) {
+            return null;
+        }
+
+        $calories = (float) ($raw['calories'] ?? 0);
+        $proteins = (float) ($raw['proteins'] ?? 0);
+        $fats = (float) ($raw['fats'] ?? 0);
+        $carbs = (float) ($raw['carbs'] ?? 0);
+
+        if ($calories <= 0 && $proteins <= 0 && $fats <= 0 && $carbs <= 0) {
+            return null;
+        }
+
+        return new Nutrition(
+            calories: $calories,
+            proteins: $proteins,
+            fats: $fats,
+            carbs: $carbs,
+            basis: (string) ($raw['basis'] ?? 'per_100g'),
+        );
     }
 }

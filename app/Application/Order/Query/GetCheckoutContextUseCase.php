@@ -2,23 +2,20 @@
 
 namespace App\Application\Order\Query;
 
-use App\Application\Order\Checkout\CheckoutRulesVersion;
 use App\Application\Order\Checkout\FormOrderCommercialRules;
 use App\Domain\Core\Order\Port\OrderBranchCommercialRulesPort;
 use App\Domain\Core\Order\Port\OrderBranchLookupPort;
 use App\Domain\Core\Order\Port\OrderBranchMenuSnapshotPort;
-use App\Domain\Core\Order\Port\OrderCatalogSnapshotPort;
 use App\Domain\Core\Order\Port\OrderDeliveryTariffPort;
 
 /**
  * Всё, по чему фронт сам формирует корзину тем же алгоритмом, что OrderFormation.
  */
-final class GetCheckoutContextUseCase implements CheckoutRulesVersion
+class GetCheckoutContextUseCase
 {
     public function __construct(
         private readonly OrderBranchLookupPort $branches,
         private readonly OrderBranchMenuSnapshotPort $menu,
-        private readonly OrderCatalogSnapshotPort $catalog,
         private readonly OrderDeliveryTariffPort $deliveryTariffs,
         private readonly OrderBranchCommercialRulesPort $commercialRules,
         private readonly FormOrderCommercialRules $formation,
@@ -73,7 +70,7 @@ final class GetCheckoutContextUseCase implements CheckoutRulesVersion
         }
         $products = $productIds === []
             ? []
-            : $this->catalog->findActiveProductsByIds(array_values($productIds));
+            : $this->menu->findActiveProductsByIds(array_values($productIds));
 
         $menuProducts = [];
         foreach ($menuItems as $item) {

@@ -3,6 +3,7 @@
 namespace App\Infrastructure\Order\Adapter;
 
 use App\Domain\Core\Order\Port\OrderBranchMenuSnapshotPort;
+use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Menu\Entity\BranchSet;
 use App\Domain\Supporting\Menu\Enum\BranchMenuEntryKind;
 use App\Domain\Supporting\Menu\Repository\BranchCategoryRepository;
@@ -10,7 +11,7 @@ use App\Domain\Supporting\Menu\Repository\BranchMenuRepository;
 use App\Domain\Supporting\Menu\Repository\BranchSetRepository;
 
 /**
- * ACL: Order читает меню/сеты филиала через Menu-репозитории в Infrastructure.
+ * ACL: Order читает меню/сеты/продукты через Menu+Catalog репозитории в Infrastructure.
  */
 final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapshotPort
 {
@@ -18,6 +19,7 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
         private readonly BranchMenuRepository $menu,
         private readonly BranchSetRepository $branchSets,
         private readonly BranchCategoryRepository $categories,
+        private readonly CatalogItemRepository $catalog,
     ) {}
 
     public function listAvailableByBranch(int $branchId): array
@@ -97,6 +99,32 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
         }
 
         return array_values(array_unique($ids));
+    }
+
+    public function findActiveProductsByIds(array $ids): array
+    {
+        $indexed = [];
+        foreach ($this->catalog->findActiveProductsByIds($ids) as $product) {
+            $images = [];
+            foreach ($product->images() as $image) {
+                $images[] = $image->path();
+            }
+
+            $indexed[$product->id()] = [
+                'id' => $product->id(),
+                'name' => $product->name(),
+                'sku' => $product->sku(),
+                'is_roll' => $product->isRoll(),
+                'images' => $images,
+            ];
+        }
+
+        return $indexed;
+    }
+
+    public function findProductNamesByIds(array $ids): array
+    {
+        return $this->catalog->findProductNamesByIds($ids);
     }
 
     /**

@@ -4,6 +4,7 @@ namespace App\Infrastructure\Delivery\Mapper;
 
 use App\Domain\Core\Delivery\Routing\Entity\RouteSheet;
 use App\Domain\Core\Delivery\Routing\Entity\RouteStop;
+use App\Domain\Core\Delivery\Routing\Enum\RouteStopOutcome;
 use App\Infrastructure\Delivery\Model\RouteSheetModel;
 use App\Infrastructure\Delivery\Model\RouteStopModel;
 
@@ -24,7 +25,7 @@ final class RouteSheetMapper
             $stops[] = new RouteStop(
                 orderId: (int) $stop->order_id,
                 position: (int) $stop->position,
-                outcome: (string) $stop->status,
+                outcome: RouteStopOutcome::from((string) $stop->status),
                 reason: (string) ($stop->settlement_note ?? ''),
             );
         }
@@ -48,7 +49,7 @@ final class RouteSheetMapper
             $stops[] = [
                 'order_id' => $stop->orderId(),
                 'position' => $stop->position(),
-                'status' => $stop->outcome(),
+                'status' => $stop->outcome()->value,
                 'settlement_note' => $stop->reason() !== '' ? $stop->reason() : null,
             ];
         }
@@ -56,7 +57,7 @@ final class RouteSheetMapper
         return [
             'sheet' => [
                 'branch_id' => $sheet->branchId(),
-                'status' => $sheet->status(),
+                'status' => $sheet->status()->value,
                 'courier_id' => $sheet->courierId(),
             ],
             'stops' => $stops,

@@ -11,7 +11,8 @@ use App\Domain\Core\Delivery\Routing\Repository\RouteSheetRepository;
 use App\Shared\Transaction\TransactionManager;
 
 /**
- * Выпуск листа. Кандидаты проверяются через eligibility-порт; Order-агрегат не грузится.
+ * Выпуск листа. branchId берётся только из DeliveryRouteOrderEligibilityPort —
+ * без BranchLookup внутри Delivery. Кандидаты через eligibility; Order-агрегат не грузится.
  */
 final class CreateRouteSheetUseCase
 {

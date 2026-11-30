@@ -15,5 +15,6 @@ final readonly class OrderLinesChanged
     public function __construct(
         public int $orderId,
         public array $productionLines,
+        public int $grandTotalKopecks,
     ) {}
 }

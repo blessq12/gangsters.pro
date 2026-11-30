@@ -2,6 +2,7 @@
 
 namespace App\Application\Order\Command;
 
+use App\Application\Order\Checkout\FormOrderCommercialRules;
 use App\Application\Order\DTO\UpdateAdminOrderDto;
 use App\Application\Order\Presenter\AdminOrderPresenter;
 use App\Application\Shared\DomainEventPublisher;
@@ -19,7 +20,8 @@ use App\Shared\Transaction\TransactionManager;
 use DateTimeImmutable;
 
 /**
- * Полная админ-правка полей заказа + аудит. Синк тикета — слушатель OrderLinesChanged.
+ * Полная админ-правка полей заказа + аудит.
+ * До готовки lines/delivery идут через recalculate; Preparing+ — сырой replaceLines.
  */
 final class UpdateAdminOrderUseCase
 {
@@ -29,6 +31,7 @@ final class UpdateAdminOrderUseCase
         private readonly AdminOrderPresenter $presenter,
         private readonly DomainEventPublisher $events,
         private readonly TransactionManager $transaction,
+        private readonly FormOrderCommercialRules $commercialRules,
     ) {}
 
     /**
@@ -38,9 +41,6 @@ final class UpdateAdminOrderUseCase
     {
         return $this->transaction->run(function () use ($dto): array {
             $order = $this->requireOrder($dto->orderId);
-            if ($order->status() === OrderStatus::Delivered) {
-                throw new \InvalidArgumentException('Выданный заказ нельзя редактировать.');
-            }
             $changes = [];
 
             if ($dto->client !== null) {
@@ -61,15 +61,12 @@ final class UpdateAdminOrderUseCase
                 }
             }
 
-            if ($dto->delivery !== null) {
-                $before = $this->deliverySnapshot($order);
-                $delivery = $this->mapDelivery($dto->delivery, $order->delivery());
-                $order->replaceDelivery($delivery);
-                $after = $this->deliverySnapshot($order);
-                if ($before !== $after) {
-                    $changes[] = ['field' => 'delivery', 'old' => $before, 'new' => $after];
-                }
-            }
+            $beforeCooking = in_array($order->status(), [
+                OrderStatus::New,
+                OrderStatus::Preorder,
+                OrderStatus::Confirmed,
+            ], true);
+            $needsFormation = $beforeCooking && ($dto->lines !== null || $dto->delivery !== null);
 
             if ($dto->paymentMethod !== null || $dto->changeFromRublesProvided) {
                 $before = [
@@ -90,13 +87,73 @@ final class UpdateAdminOrderUseCase
                 }
             }
 
-            if ($dto->lines !== null) {
-                $before = $this->linesSnapshot($order);
-                $lines = $this->mapLines($dto->lines);
-                $order->replaceLines($lines);
-                $after = $this->linesSnapshot($order);
-                if ($before !== $after) {
-                    $changes[] = ['field' => 'lines', 'old' => $before, 'new' => $after];
+            if ($needsFormation) {
+                $beforeDelivery = $this->deliverySnapshot($order);
+                $beforeLines = $this->linesSnapshot($order);
+                $deliveryForCalc = $dto->delivery !== null
+                    ? $this->mapDelivery($dto->delivery, $order->delivery())
+                    : $order->delivery();
+                $mapped = $dto->lines !== null ? $this->mapLines($dto->lines) : $order->lines();
+                $baseLines = array_values(array_filter(
+                    $mapped,
+                    static fn (OrderLine $line): bool => $line->isBillable(),
+                ));
+                if ($baseLines === []) {
+                    throw new \InvalidArgumentException('Корзина пуста.');
+                }
+
+                [$giftProductId, $complementSelections] = $this->promoSelections($mapped, $order);
+                $branchId = $order->branchId();
+                if ($branchId === null || $branchId < 1) {
+                    throw new \InvalidArgumentException('У заказа нет филиала — нельзя пересчитать коммерцию.');
+                }
+
+                $at = $order->scheduledAt() ?? new DateTimeImmutable;
+                $prepared = $this->commercialRules->prepare(
+                    $branchId,
+                    $baseLines,
+                    $deliveryForCalc,
+                    $at,
+                    $giftProductId,
+                    $complementSelections,
+                );
+                $order->recalculate(
+                    rules: $prepared['rules'],
+                    facts: $prepared['facts'],
+                    channel: $prepared['channel'],
+                    at: $prepared['at'],
+                    timezone: $prepared['timezone'],
+                    baseLines: $baseLines,
+                    delivery: $deliveryForCalc,
+                    zoneIsRemote: false,
+                );
+                $afterDelivery = $this->deliverySnapshot($order);
+                if ($beforeDelivery !== $afterDelivery) {
+                    $changes[] = ['field' => 'delivery', 'old' => $beforeDelivery, 'new' => $afterDelivery];
+                }
+                $afterLines = $this->linesSnapshot($order);
+                if ($beforeLines !== $afterLines) {
+                    $changes[] = ['field' => 'lines', 'old' => $beforeLines, 'new' => $afterLines];
+                }
+            } else {
+                if ($dto->delivery !== null) {
+                    $before = $this->deliverySnapshot($order);
+                    $delivery = $this->mapDelivery($dto->delivery, $order->delivery());
+                    $order->replaceDelivery($delivery);
+                    $after = $this->deliverySnapshot($order);
+                    if ($before !== $after) {
+                        $changes[] = ['field' => 'delivery', 'old' => $before, 'new' => $after];
+                    }
+                }
+
+                if ($dto->lines !== null) {
+                    $before = $this->linesSnapshot($order);
+                    $lines = $this->mapLines($dto->lines);
+                    $order->replaceLines($lines);
+                    $after = $this->linesSnapshot($order);
+                    if ($before !== $after) {
+                        $changes[] = ['field' => 'lines', 'old' => $before, 'new' => $after];
+                    }
                 }
             }
 
@@ -126,6 +183,38 @@ final class UpdateAdminOrderUseCase
     {
         return $this->orders->findById($orderId)
             ?? throw new \InvalidArgumentException('Заказ не найден.');
+    }
+
+    /**
+     * @param  list<OrderLine>  $mapped
+     * @return array{0: int|null, 1: array<int, int>}
+     */
+    private function promoSelections(array $mapped, Order $order): array
+    {
+        $giftProductId = null;
+        $complementSelections = [];
+        $source = $mapped;
+        $hasPromoInMapped = false;
+        foreach ($mapped as $line) {
+            if (in_array($line->lineType(), [OrderLineType::Gift, OrderLineType::Complement], true)) {
+                $hasPromoInMapped = true;
+                break;
+            }
+        }
+        if (! $hasPromoInMapped) {
+            $source = $order->lines();
+        }
+
+        foreach ($source as $line) {
+            if ($line->lineType() === OrderLineType::Gift && $giftProductId === null) {
+                $giftProductId = $line->productId();
+            }
+            if ($line->lineType() === OrderLineType::Complement) {
+                $complementSelections[$line->productId()] = $line->quantity();
+            }
+        }
+
+        return [$giftProductId, $complementSelections];
     }
 
     /**

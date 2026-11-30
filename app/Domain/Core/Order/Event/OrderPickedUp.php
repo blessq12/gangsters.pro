@@ -9,5 +9,7 @@ final readonly class OrderPickedUp
 {
     public function __construct(
         public int $orderId,
+        public int $amountKopecks,
+        public string $paymentMethod,
     ) {}
 }

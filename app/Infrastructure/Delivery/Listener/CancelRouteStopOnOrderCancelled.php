@@ -6,6 +6,7 @@ use App\Domain\Core\Delivery\Routing\Repository\RouteSheetRepository;
 use App\Domain\Core\Order\Event\OrderCancelled;
 
 /**
+ * Проекция отмены заказа в stop; событий Delivery нет — by design.
  * Order публикует отмену; Delivery помечает остановку активного листа отменённой.
  */
 final class CancelRouteStopOnOrderCancelled

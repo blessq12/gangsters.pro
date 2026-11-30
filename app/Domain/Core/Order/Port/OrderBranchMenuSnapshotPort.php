@@ -3,7 +3,8 @@
 namespace App\Domain\Core\Order\Port;
 
 /**
- * Снимок меню и сетов филиала для оформления заказа. Order Domain не импортирует Company.
+ * Снимок меню/сетов филиала и продуктов каталога для оформления.
+ * Order Domain не импортирует Company/Catalog.
  *
  * @phpstan-type OrderMenuItemSnapshot array{
  *     catalog_item_id: int,
@@ -16,6 +17,13 @@ namespace App\Domain\Core\Order\Port;
  *     is_available: bool,
  *     price_kopecks: int,
  *     composition: list<array{product_id: int, quantity: int}>
+ * }
+ * @phpstan-type OrderProductSnapshot array{
+ *     id: int,
+ *     name: string,
+ *     sku: string|null,
+ *     is_roll: bool,
+ *     images: list<string>
  * }
  */
 interface OrderBranchMenuSnapshotPort
@@ -48,4 +56,16 @@ interface OrderBranchMenuSnapshotPort
      * @return list<int>
      */
     public function listProductIdsByRole(int $branchId, string $role): array;
+
+    /**
+     * @param  list<int>  $ids
+     * @return array<int, OrderProductSnapshot> keyed by product id
+     */
+    public function findActiveProductsByIds(array $ids): array;
+
+    /**
+     * @param  list<int>  $ids
+     * @return array<int, string> keyed by product id
+     */
+    public function findProductNamesByIds(array $ids): array;
 }

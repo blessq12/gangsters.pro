@@ -2,15 +2,18 @@
 
 namespace App\Infrastructure\Order\Repository;
 
+use App\Domain\Core\Order\Port\OrderEmployeeNamesPort;
 use App\Domain\Core\Order\Repository\OrderNoteRepository;
-use App\Domain\Supporting\Staff\Enum\StaffRole;
 use App\Infrastructure\Order\Model\OrderNoteModel;
-use App\Infrastructure\Staff\Model\EmployeeModel;
 use DateTimeImmutable;
 use Illuminate\Support\Collection;
 
 final class EloquentOrderNoteRepository implements OrderNoteRepository
 {
+    public function __construct(
+        private readonly OrderEmployeeNamesPort $employees,
+    ) {}
+
     public function listByOrderId(int $orderId): array
     {
         /** @var Collection<int, OrderNoteModel> $rows */
@@ -19,7 +22,7 @@ final class EloquentOrderNoteRepository implements OrderNoteRepository
             ->orderByDesc('id')
             ->get();
 
-        $authors = $this->loadAuthors(
+        $authors = $this->employees->findAuthorsByIds(
             $rows->pluck('author_employee_id')->all(),
         );
 
@@ -83,39 +86,9 @@ final class EloquentOrderNoteRepository implements OrderNoteRepository
             'created_at' => new DateTimeImmutable,
         ]);
 
-        $authors = $this->loadAuthors([$row->author_employee_id]);
+        $authors = $this->employees->findAuthorsByIds([$row->author_employee_id]);
 
         return $this->present($row, $authors);
-    }
-
-    /**
-     * @param  list<mixed>  $employeeIds
-     * @return array<int, array{name: string, role: string|null}>
-     */
-    private function loadAuthors(array $employeeIds): array
-    {
-        $ids = array_values(array_unique(array_filter(
-            array_map(static fn ($id): int => (int) $id, $employeeIds),
-            static fn (int $id): bool => $id > 0,
-        )));
-        if ($ids === []) {
-            return [];
-        }
-
-        $map = [];
-        $rows = EmployeeModel::query()
-            ->whereIn('id', $ids)
-            ->get(['id', 'name', 'role']);
-
-        foreach ($rows as $row) {
-            $role = StaffRole::tryFrom((string) $row->role);
-            $map[(int) $row->id] = [
-                'name' => trim((string) $row->name),
-                'role' => $role?->value,
-            ];
-        }
-
-        return $map;
     }
 
     /**

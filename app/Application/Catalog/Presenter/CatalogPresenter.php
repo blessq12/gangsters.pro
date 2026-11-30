@@ -4,17 +4,22 @@ namespace App\Application\Catalog\Presenter;
 
 use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Entity\TechCard;
+use App\Domain\Supporting\Catalog\Port\CatalogImageStorage;
 use App\Domain\Supporting\Catalog\ValueObject\Nutrition;
 use App\Domain\Supporting\Catalog\ValueObject\ProductImage;
-use App\Shared\ValueObject\Money;
 
 /**
- * Единый формат ответа каталога для витрины и админки (товар без цен и тегов).
+ * Единый формат ответа каталога для витрины и админки (товар без цен).
+ * Теги/цена приходят снаружи из Menu — сюда не клеим.
  */
 final class CatalogPresenter
 {
+    public function __construct(
+        private readonly CatalogImageStorage $imageStorage,
+    ) {}
+
     /**
-     * @param  list<array{code: string, label: string, color: string}>  $tags  теги приходят снаружи (из меню филиала)
+     * @param  list<array{code: string, label: string, color: string}>  $tags  теги снаружи (Menu филиала)
      * @return array<string, mixed>
      */
     public function product(Product $product, array $tags = [], ?TechCard $techCard = null): array
@@ -59,19 +64,6 @@ final class CatalogPresenter
     }
 
     /**
-     * Подстановка продажной цены из меню филиала в payload товара.
-     *
-     * @param  array<string, mixed>  $item  результат product()
-     * @return array<string, mixed>
-     */
-    public function withMenuPrice(array $item, int $priceKopecks): array
-    {
-        $item['price'] = ['amount' => intdiv($priceKopecks, 100), 'currency' => Money::CURRENCY];
-
-        return $item;
-    }
-
-    /**
      * Упрощённый снимок товара для админ-списка.
      *
      * @return array<string, mixed>
@@ -91,7 +83,7 @@ final class CatalogPresenter
     }
 
     /**
-     * @param  list<array{id: int, url: string, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}>  $images
+     * @param  list<array{id: int, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}>  $images
      * @return array<string, mixed>
      */
     public function adminProductDetail(Product $product, array $images, ?TechCard $techCard = null): array
@@ -108,8 +100,49 @@ final class CatalogPresenter
             'weight' => $product->weight(),
             'ingredients' => $product->ingredients(),
             'nutrition' => $this->nutrition($product->nutrition()),
-            'images' => $images,
+            'images' => array_map(fn (array $image): array => $this->adminImage($image), $images),
             'tech_card' => $this->techCard($techCard),
+        ];
+    }
+
+    /**
+     * @param  array{id: int, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}  $image
+     * @return array{id: int, url: string, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}
+     */
+    public function adminImage(array $image): array
+    {
+        $path = (string) ($image['path'] ?? '');
+
+        return [
+            'id' => (int) ($image['id'] ?? 0),
+            'url' => $this->imageStorage->publicUrl($path),
+            'path' => $path,
+            'sort_order' => (int) ($image['sort_order'] ?? 0),
+            'focus_x' => $image['focus_x'] ?? null,
+            'focus_y' => $image['focus_y'] ?? null,
+        ];
+    }
+
+    /**
+     * @param  array{path: string, focus_x: float|null, focus_y: float|null}|null  $primary
+     * @return array{image_url: string, image_focus_x: float|null, image_focus_y: float|null}
+     */
+    public function adminPrimaryImage(?array $primary): array
+    {
+        if (! is_array($primary)) {
+            return [
+                'image_url' => '',
+                'image_focus_x' => null,
+                'image_focus_y' => null,
+            ];
+        }
+
+        $path = (string) ($primary['path'] ?? '');
+
+        return [
+            'image_url' => $this->imageStorage->publicUrl($path),
+            'image_focus_x' => $primary['focus_x'] ?? null,
+            'image_focus_y' => $primary['focus_y'] ?? null,
         ];
     }
 

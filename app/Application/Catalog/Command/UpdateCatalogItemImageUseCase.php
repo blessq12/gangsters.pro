@@ -2,12 +2,16 @@
 
 namespace App\Application\Catalog\Command;
 
+use App\Application\Catalog\Presenter\CatalogPresenter;
+use App\Application\Catalog\Support\CatalogImageWriteHelper;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 
 final class UpdateCatalogItemImageUseCase
 {
     public function __construct(
         private readonly CatalogItemRepository $items,
+        private readonly CatalogImageWriteHelper $images,
+        private readonly CatalogPresenter $presenter,
     ) {}
 
     /**
@@ -20,6 +24,10 @@ final class UpdateCatalogItemImageUseCase
         ?float $focusY = null,
         ?int $sortOrder = null,
     ): array {
-        return $this->items->updateItemImage($itemId, $imageId, $focusX, $focusY, $sortOrder);
+        [$fx, $fy] = $this->images->focusPair($focusX, $focusY);
+
+        return $this->presenter->adminImage(
+            $this->items->updateItemImage($itemId, $imageId, $fx, $fy, $sortOrder),
+        );
     }
 }

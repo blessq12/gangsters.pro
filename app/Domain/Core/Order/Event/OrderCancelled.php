@@ -6,5 +6,8 @@ final readonly class OrderCancelled
 {
     public function __construct(
         public int $orderId,
+        public string $fromStatus,
+        public int $amountKopecks,
+        public ?string $paymentMethod,
     ) {}
 }

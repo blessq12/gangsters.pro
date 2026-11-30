@@ -2,11 +2,12 @@
 
 namespace App\Application\Order\Command;
 
-use App\Application\Order\Checkout\CheckoutQuote;
 use App\Application\Order\Checkout\CheckoutRulesChangedException;
-use App\Application\Order\Checkout\CheckoutRulesVersion;
+use App\Application\Order\Checkout\FormOrderCommercialRules;
 use App\Application\Order\DTO\CreateOrderDto;
 use App\Application\Order\Presenter\OrderPresenter;
+use App\Application\Order\Query\GetCheckoutContextUseCase;
+use App\Application\Order\Query\QuoteOrderUseCase;
 use App\Application\Shared\DomainEventPublisher;
 use App\Domain\Core\Order\Entity\Order;
 use App\Domain\Core\Order\Enum\OrderLineType;
@@ -28,8 +29,9 @@ final class CreateOrderUseCase
         private readonly OrderPresenter $presenter,
         private readonly DomainEventPublisher $events,
         private readonly TransactionManager $transaction,
-        private readonly CheckoutQuote $quotes,
-        private readonly CheckoutRulesVersion $rulesVersion,
+        private readonly QuoteOrderUseCase $quotes,
+        private readonly GetCheckoutContextUseCase $rulesVersion,
+        private readonly FormOrderCommercialRules $commercialRules,
     ) {}
 
     /**
@@ -92,15 +94,48 @@ final class CreateOrderUseCase
             throw new \InvalidArgumentException('В снимке quote нет branch_id.');
         }
 
+        $baseLines = $this->mapBillableLines($rawLines);
+        $delivery = $this->mapDelivery($deliveryRaw, $totals);
+        $scheduledAt = $this->parseScheduledAt($deliveryRaw['scheduled_at'] ?? null);
+        $at = $scheduledAt ?? new DateTimeImmutable;
+        $zoneIsRemote = (bool) ($deliveryRaw['is_remote'] ?? false);
+
         $order = Order::compose(
             checkoutId: $clientRequestId,
             client: $this->mapClient($clientRaw),
-            delivery: $this->mapDelivery($deliveryRaw, $totals),
-            lines: $this->mapLines($rawLines),
+            delivery: $delivery,
+            lines: $baseLines,
             createdAt: new DateTimeImmutable,
             branchId: $branchId,
-            scheduledAt: $this->parseScheduledAt($deliveryRaw['scheduled_at'] ?? null),
+            scheduledAt: $scheduledAt,
         );
+
+        $prepared = $this->commercialRules->prepare(
+            $branchId,
+            $baseLines,
+            $delivery,
+            $at,
+            $dto->checkout->giftProductId,
+            $dto->checkout->complementSelections,
+        );
+
+        $order->recalculate(
+            rules: $prepared['rules'],
+            facts: $prepared['facts'],
+            channel: $prepared['channel'],
+            at: $prepared['at'],
+            timezone: $prepared['timezone'],
+            baseLines: $baseLines,
+            delivery: $delivery,
+            zoneIsRemote: $zoneIsRemote,
+        );
+
+        if ($order->grandTotalKopecks() !== (int) ($totals['grand_total'] ?? -1)) {
+            throw new CheckoutRulesChangedException(
+                CheckoutRulesChangedException::REASON_TOTAL_MISMATCH,
+                $dto->checkout->branchId,
+            );
+        }
 
         $paymentMethod = (string) ($payment['method'] ?? '');
         $changeFromRubles = isset($payment['change_from_rubles'])
@@ -208,7 +243,7 @@ final class CreateOrderUseCase
      * @param  list<mixed>  $rawLines
      * @return list<OrderLine>
      */
-    private function mapLines(array $rawLines): array
+    private function mapBillableLines(array $rawLines): array
     {
         $lines = [];
         foreach ($rawLines as $raw) {
@@ -219,20 +254,19 @@ final class CreateOrderUseCase
             $payload = is_array($raw['payload'] ?? null) ? $raw['payload'] : [];
             $kind = (string) ($payload['kind'] ?? $raw['line_type'] ?? 'product');
             $lineType = match ($kind) {
-                'gift' => OrderLineType::Gift,
-                'complement' => OrderLineType::Complement,
+                'gift', 'complement' => null,
                 'set' => OrderLineType::Set,
                 'regular', 'product' => OrderLineType::Regular,
-                default => OrderLineType::tryFrom($kind) ?? OrderLineType::Regular,
+                default => OrderLineType::tryFrom($kind),
             };
+
+            if ($lineType === null || ! in_array($lineType, [OrderLineType::Regular, OrderLineType::Set], true)) {
+                continue;
+            }
 
             $unitPriceKopecks = isset($raw['unit_price_kopecks'])
                 ? (int) $raw['unit_price_kopecks']
                 : (int) ($raw['unit_price_rubles'] ?? 0) * self::KOPECKS_IN_RUBLE;
-
-            if (in_array($lineType, [OrderLineType::Gift, OrderLineType::Complement], true)) {
-                $unitPriceKopecks = 0;
-            }
 
             $productId = (int) ($raw['product_id'] ?? 0);
             if ($productId < 1) {

@@ -6,6 +6,7 @@ use App\Domain\Supporting\Catalog\ValueObject\TechCardLine;
 
 /**
  * Технологическая карта товара каталога (1:1 к Product).
+ * Catalog = Product + TechCard; цены/меню/филиалы сюда не входят.
  */
 final class TechCard
 {

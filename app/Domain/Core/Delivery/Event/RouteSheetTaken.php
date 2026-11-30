@@ -10,5 +10,6 @@ final readonly class RouteSheetTaken
     public function __construct(
         public int $routeSheetId,
         public array $orderIds,
+        public int $courierId,
     ) {}
 }

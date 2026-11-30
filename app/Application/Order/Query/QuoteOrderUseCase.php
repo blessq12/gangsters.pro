@@ -2,19 +2,16 @@
 
 namespace App\Application\Order\Query;
 
-use App\Application\Order\Checkout\CheckoutQuote;
 use App\Application\Order\Checkout\FormOrderCommercialRules;
+use App\Application\Order\Checkout\PresentOrderCommercialBenefits;
 use App\Application\Order\DTO\QuoteOrderDto;
-use App\Domain\Core\Order\Entity\OrderCommercialRules;
 use App\Domain\Core\Order\Enum\OrderLineType;
 use App\Domain\Core\Order\Port\OrderBranchLookupPort;
 use App\Domain\Core\Order\Port\OrderBranchMenuSnapshotPort;
-use App\Domain\Core\Order\Port\OrderCatalogSnapshotPort;
 use App\Domain\Core\Order\Port\OrderClientLookupPort;
 use App\Domain\Core\Order\Port\OrderDeliveryTariffPort;
 use App\Domain\Core\Order\ValueObject\OrderDeliveryAddress;
 use App\Domain\Core\Order\ValueObject\OrderDeliveryInfo;
-use App\Domain\Core\Order\ValueObject\OrderFormationFacts;
 use App\Domain\Core\Order\ValueObject\OrderLine;
 use App\Shared\Enum\DeliveryMethod;
 use App\Shared\ValueObject\PhoneNumber;
@@ -24,15 +21,15 @@ use Illuminate\Support\Str;
 /**
  * Quote считает корзину тем же OrderFormation, что и создание заказа.
  */
-final class QuoteOrderUseCase implements CheckoutQuote
+class QuoteOrderUseCase
 {
     public function __construct(
-        private readonly OrderCatalogSnapshotPort $catalog,
         private readonly OrderClientLookupPort $clients,
         private readonly OrderDeliveryTariffPort $deliveryTariffs,
         private readonly OrderBranchLookupPort $branches,
         private readonly OrderBranchMenuSnapshotPort $menu,
         private readonly FormOrderCommercialRules $commercialRules,
+        private readonly PresentOrderCommercialBenefits $benefits,
     ) {}
 
     /**
@@ -100,7 +97,7 @@ final class QuoteOrderUseCase implements CheckoutQuote
         }
         $deliveryFeeKopecks = $formed['delivery']->feeKopecks();
         $deliveryFeeRubles = intdiv($deliveryFeeKopecks, 100);
-        $benefits = $this->benefits(
+        $benefits = $this->benefits->present(
             $formed['rules'],
             $formed['facts'],
             $formed['lines'],
@@ -204,7 +201,7 @@ final class QuoteOrderUseCase implements CheckoutQuote
         }
 
         $menuById = $this->menu->findByBranchAndItemIds($branchId, array_values(array_unique($productIds)));
-        $products = $this->catalog->findActiveProductsByIds(array_values(array_unique($productIds)));
+        $products = $this->menu->findActiveProductsByIds(array_values(array_unique($productIds)));
         $sets = $this->menu->findAvailableSetsByBranchAndIds($branchId, array_values(array_unique($setIds)));
 
         $cartLines = [];
@@ -344,91 +341,6 @@ final class QuoteOrderUseCase implements CheckoutQuote
         }
 
         return $presented;
-    }
-
-    /**
-     * @param  list<OrderLine>  $lines
-     * @return array<string, mixed>
-     */
-    private function benefits(
-        OrderCommercialRules $rules,
-        OrderFormationFacts $facts,
-        array $lines,
-        string $channel,
-        \DateTimeInterface $at,
-        int $itemsTotalKopecks,
-        int $deliveryFeeKopecks,
-    ): array {
-        $giftRule = $rules->giftRuleForChannel($channel) ?? [];
-        $weekdayOk = $giftRule !== [] && $rules->isGiftRuleAllowedOnDate(
-            $giftRule,
-            $at,
-            (string) config('app.timezone', 'UTC'),
-        );
-        $giftThreshold = (int) ($giftRule['min_order_amount_kopecks'] ?? 0);
-        $thresholdMet = $itemsTotalKopecks >= $giftThreshold;
-        $giftCandidatesRaw = $facts->giftCandidates();
-        $giftRuleOk = $weekdayOk && $thresholdMet && $giftCandidatesRaw !== [];
-
-        $giftCandidates = [];
-        if ($giftRuleOk) {
-            foreach ($giftCandidatesRaw as $candidate) {
-                $productId = (int) ($candidate['product_id'] ?? 0);
-                if ($productId < 1) {
-                    continue;
-                }
-                $giftCandidates[] = [
-                    'id' => $productId,
-                    'product_id' => $productId,
-                    'name' => (string) ($candidate['name'] ?? ''),
-                ];
-            }
-        }
-
-        $giftLine = null;
-        $rollCount = 0;
-        foreach ($lines as $line) {
-            if ($line->lineType() === OrderLineType::Gift && $giftLine === null) {
-                $giftLine = $line;
-            }
-            if ($line->isBillable()) {
-                $rollCount += $facts->rollUnitsPerLineUnit($line->productId()) * $line->quantity();
-            }
-        }
-
-        $complement = $rules->complementSetBenefit();
-        $deliveryBenefit = $rules->deliveryBenefit();
-        $threshold = (int) ($deliveryBenefit['free_delivery_threshold_kopecks'] ?? 0);
-        $rollsPerSet = max(1, (int) ($complement['rolls_per_set'] ?? 1));
-        $maxSets = (int) ($complement['max_sets'] ?? 0);
-        $entitled = (int) ($complement['is_active'] ?? false)
-            ? min(intdiv($rollCount, $rollsPerSet), $maxSets)
-            : 0;
-
-        return [
-            'gift_active' => (bool) ($giftRule['is_active'] ?? false),
-            'gift_weekday_ok' => $weekdayOk,
-            'gift_allowed_weekdays' => $giftRule['allowed_weekdays'] ?? [],
-            'gift_eligible' => $giftRuleOk,
-            'gift_selected' => $giftLine !== null,
-            'gift_threshold_kopecks' => $giftThreshold,
-            'gift_current_kopecks' => $itemsTotalKopecks,
-            'gift_remaining_kopecks' => max(0, $giftThreshold - $itemsTotalKopecks),
-            'gift_candidates' => $giftCandidates,
-            'rolls_per_set' => $rollsPerSet,
-            'complement_max_sets' => $maxSets,
-            'roll_count' => $rollCount,
-            'complement_entitled' => $entitled,
-            'remaining_roll_count' => max(0, ($entitled + 1) * $rollsPerSet - $rollCount),
-            'complement_active' => (bool) ($complement['is_active'] ?? false),
-            'delivery_active' => (bool) ($deliveryBenefit['is_active'] ?? false),
-            'delivery_reached' => $channel === DeliveryMethod::Courier->value
-                && (bool) ($deliveryBenefit['is_active'] ?? false)
-                && $itemsTotalKopecks >= $threshold
-                && $deliveryFeeKopecks === 0,
-            'free_delivery_threshold_kopecks' => $threshold,
-            'remaining_to_free_kopecks' => max(0, $threshold - $itemsTotalKopecks),
-        ];
     }
 
     /**

@@ -40,21 +40,6 @@ final class EloquentRouteSheetRepository implements RouteSheetRepository
         return $this->findById((int) $stop->route_sheet_id);
     }
 
-    public function listActive(): array
-    {
-        return $this->listActivePage(0, max(1, $this->countActive()));
-    }
-
-    public function listActivePage(int $offset, int $limit): array
-    {
-        return $this->mapPage($this->activeQuery(), $offset, $limit);
-    }
-
-    public function countActive(): int
-    {
-        return (int) $this->activeQuery()->count();
-    }
-
     public function listActivePageByBranch(int $branchId, int $offset, int $limit): array
     {
         return $this->mapPage($this->activeQuery()->where('branch_id', $branchId), $offset, $limit);

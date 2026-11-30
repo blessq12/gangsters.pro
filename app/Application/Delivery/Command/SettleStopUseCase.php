@@ -8,6 +8,7 @@ use App\Application\Shared\DomainEventPublisher;
 use App\Domain\Core\Delivery\Event\RouteStopSettled;
 use App\Domain\Core\Delivery\Routing\Entity\RouteSheet;
 use App\Domain\Core\Delivery\Routing\Repository\RouteSheetRepository;
+use App\Shared\Enum\PaymentMethod;
 use App\Shared\Transaction\TransactionManager;
 
 /**
@@ -15,8 +16,6 @@ use App\Shared\Transaction\TransactionManager;
  */
 final class SettleStopUseCase
 {
-    private const ALLOWED_PAYMENT_METHODS = ['cash', 'card_courier', 'card_online'];
-
     public function __construct(
         private readonly RouteSheetRepository $sheets,
         private readonly RouteSheetPresenter $presenter,
@@ -41,10 +40,7 @@ final class SettleStopUseCase
                 $paymentMethod,
                 $dto->authorEmployeeId,
             );
-
-            if ($this->everyStopSettled($sheet)) {
-                $sheet = $sheet->complete();
-            }
+            $sheet = $sheet->tryComplete();
 
             $this->sheets->save($sheet);
             $this->events->publish($sheet);
@@ -60,7 +56,7 @@ final class SettleStopUseCase
         }
 
         $method = trim((string) $paymentMethod);
-        if ($method === '' || ! in_array($method, self::ALLOWED_PAYMENT_METHODS, true)) {
+        if ($method === '' || ! in_array($method, PaymentMethod::placementValues(), true)) {
             throw new \InvalidArgumentException('Укажи способ оплаты при выдаче.');
         }
 
@@ -71,16 +67,5 @@ final class SettleStopUseCase
     {
         return $this->sheets->findById($sheetId)
             ?? throw new \InvalidArgumentException('Маршрутный лист не найден.');
-    }
-
-    private function everyStopSettled(RouteSheet $sheet): bool
-    {
-        foreach ($sheet->stops() as $stop) {
-            if ($stop->outcome() === 'pending') {
-                return false;
-            }
-        }
-
-        return true;
     }
 }

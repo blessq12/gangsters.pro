@@ -7,9 +7,7 @@ use App\Domain\Core\Order\Enum\OrderStatus;
 use App\Domain\Core\Order\Event\OrderCancelled;
 use App\Domain\Core\Order\Event\OrderConfirmed;
 use App\Domain\Core\Order\Event\OrderLinesChanged;
-use App\Domain\Core\Order\Event\OrderPacked;
 use App\Domain\Core\Order\Event\OrderPickedUp;
-use App\Domain\Core\Order\Event\OrderPlaced;
 use App\Domain\Core\Order\Policy\OrderFormation;
 use App\Domain\Core\Order\ValueObject\OrderClientSnapshot;
 use App\Domain\Core\Order\ValueObject\OrderDeliveryInfo;
@@ -52,8 +50,7 @@ final class Order
     }
 
     /**
-     * Создание заказа из уже сформированных позиций (снимок чекаута).
-     * Политики и инварианты чекаута уже применены снаружи.
+     * Создание заказа из базовых billable-позиций; коммерцию дописывает recalculate.
      *
      * @param  list<OrderLine>  $lines
      */
@@ -148,10 +145,13 @@ final class Order
         ?OrderDeliveryInfo $delivery = null,
         bool $zoneIsRemote = false,
     ): void {
+        $this->assertEditable();
+
         if (! in_array($this->status, [OrderStatus::New, OrderStatus::Preorder, OrderStatus::Confirmed], true)) {
             throw new \InvalidArgumentException('Пересчёт доступен только до начала готовки.');
         }
 
+        $before = $this->productionLineSnapshots();
         $base = $baseLines ?? array_values(array_filter(
             $this->lines,
             static fn (OrderLine $line): bool => $line->isBillable(),
@@ -170,6 +170,14 @@ final class Order
 
         $this->lines = $formed['lines'];
         $this->delivery = $formed['delivery'];
+
+        if ($this->id !== null && $before !== $this->productionLineSnapshots()) {
+            $this->record(new OrderLinesChanged(
+                orderId: $this->id,
+                productionLines: $this->productionLineSnapshots(),
+                grandTotalKopecks: $this->grandTotalKopecks(),
+            ));
+        }
     }
 
     public function id(): int
@@ -215,13 +223,6 @@ final class Order
 
         $this->paymentMethod = $paymentMethod;
         $this->changeFromRubles = $changeFromRubles;
-
-        $this->record(new OrderPlaced(
-            orderId: $this->id,
-            amountKopecks: $this->grandTotalKopecks(),
-            paymentMethod: $paymentMethod,
-            changeFromRubles: $changeFromRubles,
-        ));
     }
 
     public function paymentMethod(): ?string
@@ -283,26 +284,29 @@ final class Order
     }
 
     /**
-     * Админ-правка: клиент в любом статусе.
+     * Админ-правка клиента. Закрытые заказы нельзя менять.
      */
     public function replaceClient(OrderClientSnapshot $client): void
     {
+        $this->assertEditable();
         $this->client = $client;
     }
 
     /**
-     * Админ-правка: доставка в любом статусе.
+     * Админ-правка доставки. Закрытые заказы нельзя менять.
      */
     public function replaceDelivery(OrderDeliveryInfo $delivery): void
     {
+        $this->assertEditable();
         $this->delivery = $delivery;
     }
 
     /**
-     * Админ-правка: способ оплаты и сдача в любом статусе.
+     * Админ-правка способа оплаты и сдачи. Закрытые заказы нельзя менять.
      */
     public function replacePaymentTerms(string $paymentMethod, ?int $changeFromRubles = null): void
     {
+        $this->assertEditable();
         if (trim($paymentMethod) === '') {
             throw new \InvalidArgumentException('Способ оплаты обязателен.');
         }
@@ -312,13 +316,14 @@ final class Order
     }
 
     /**
-     * Админ-правка: полный состав позиций. Пишет OrderLinesChanged со снимком для Production.
-     * Статус кухни сбрасывается здесь — владение инвариантом заказа, без чужого агрегата.
+     * Админ-правка состава без formation (Preparing+).
+     * Пишет OrderLinesChanged; статус кухни сбрасывается как проекция, не коммерция.
      *
      * @param  list<OrderLine>  $lines
      */
     public function replaceLines(array $lines): void
     {
+        $this->assertEditable();
         self::assertLines($lines);
         $this->lines = array_values($lines);
         $this->syncStatusFromKitchenProgress(allDone: false, allPacked: false);
@@ -327,13 +332,13 @@ final class Order
             $this->record(new OrderLinesChanged(
                 orderId: $this->id,
                 productionLines: $this->productionLineSnapshots(),
+                grandTotalKopecks: $this->grandTotalKopecks(),
             ));
         }
     }
 
     /**
-     * После синка тикета: статус заказа по факту линий кухни/сборки.
-     * Не трогает cancelled.
+     * Проекция статуса по факту кухни/сборки (не коммерция). Не трогает cancelled.
      */
     public function syncStatusFromKitchenProgress(bool $allDone, bool $allPacked): void
     {
@@ -390,6 +395,8 @@ final class Order
      */
     public function replaceScheduledAt(?DateTimeImmutable $scheduledAt): void
     {
+        $this->assertEditable();
+
         if (! in_array($this->status, [OrderStatus::New, OrderStatus::Preorder], true)) {
             $this->scheduledAt = $scheduledAt;
 
@@ -565,10 +572,6 @@ final class Order
     public function markPacked(): void
     {
         $this->transition(OrderStatus::Ready, OrderStatus::Packed, 'markPacked');
-
-        if ($this->id !== null) {
-            $this->record(new OrderPacked(orderId: $this->id));
-        }
     }
 
     public function canBeAssignedToRoute(): bool
@@ -591,10 +594,18 @@ final class Order
             throw new \InvalidArgumentException('Заказ с доставкой нельзя выдать как самовывоз.');
         }
 
+        if ($this->paymentMethod === null || trim($this->paymentMethod) === '') {
+            throw new \LogicException('Нет условий оплаты для выдачи самовывоза.');
+        }
+
         $this->transition(OrderStatus::Packed, OrderStatus::Delivered, 'markDeliveredPickup');
 
         if ($this->id !== null) {
-            $this->record(new OrderPickedUp(orderId: $this->id));
+            $this->record(new OrderPickedUp(
+                orderId: $this->id,
+                amountKopecks: $this->grandTotalKopecks(),
+                paymentMethod: $this->paymentMethod,
+            ));
         }
     }
 
@@ -639,10 +650,18 @@ final class Order
             );
         }
 
+        $fromStatus = $this->status->value;
+        $amountKopecks = $this->grandTotalKopecks();
+        $paymentMethod = $this->paymentMethod;
         $this->status = OrderStatus::Cancelled;
 
         if ($this->id !== null) {
-            $this->record(new OrderCancelled(orderId: $this->id));
+            $this->record(new OrderCancelled(
+                orderId: $this->id,
+                fromStatus: $fromStatus,
+                amountKopecks: $amountKopecks,
+                paymentMethod: $paymentMethod,
+            ));
         }
     }
 
@@ -684,6 +703,35 @@ final class Order
         }
 
         $this->status = $to;
+    }
+
+    public function canAddNotes(): bool
+    {
+        return ! in_array($this->status, [
+            OrderStatus::Delivered,
+            OrderStatus::WrittenOff,
+            OrderStatus::Cancelled,
+        ], true);
+    }
+
+    public function assertCanAddNotes(): void
+    {
+        if (! $this->canAddNotes()) {
+            throw new \InvalidArgumentException('К закрытому заказу нельзя добавить пометку.');
+        }
+    }
+
+    private function assertEditable(): void
+    {
+        if (in_array($this->status, [
+            OrderStatus::Delivered,
+            OrderStatus::WrittenOff,
+            OrderStatus::Cancelled,
+        ], true)) {
+            throw new \InvalidArgumentException(
+                sprintf('Заказ в статусе «%s» нельзя редактировать.', $this->status->value),
+            );
+        }
     }
 
     private function record(object $event): void

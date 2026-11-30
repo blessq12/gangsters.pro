@@ -5,7 +5,7 @@ namespace Tests\Domain\Order;
 use App\Domain\Core\Order\Entity\Order;
 use App\Domain\Core\Order\Enum\OrderLineType;
 use App\Domain\Core\Order\Enum\OrderStatus;
-use App\Domain\Core\Order\Event\OrderPacked;
+use App\Domain\Core\Order\Event\OrderPickedUp;
 use App\Domain\Core\Order\ValueObject\OrderClientSnapshot;
 use App\Domain\Core\Order\ValueObject\OrderDeliveryAddress;
 use App\Domain\Core\Order\ValueObject\OrderDeliveryInfo;
@@ -15,14 +15,13 @@ use PHPUnit\Framework\TestCase;
 
 final class OrderPackedTransitionTest extends TestCase
 {
-    public function test_mark_packed_из_ready(): void
+    public function test_mark_packed_из_ready_без_события(): void
     {
         $order = $this->orderAt(OrderStatus::Ready, pickup: true);
         $order->markPacked();
 
         $this->assertSame(OrderStatus::Packed, $order->status());
-        $events = $order->pullDomainEvents();
-        $this->assertInstanceOf(OrderPacked::class, $events[0]);
+        $this->assertSame([], $order->pullDomainEvents());
     }
 
     public function test_самовывоз_только_из_packed(): void
@@ -39,6 +38,11 @@ final class OrderPackedTransitionTest extends TestCase
         $order->markDeliveredPickup();
 
         $this->assertSame(OrderStatus::Delivered, $order->status());
+        $events = $order->pullDomainEvents();
+        $this->assertInstanceOf(OrderPickedUp::class, $events[0]);
+        $this->assertSame(42, $events[0]->orderId);
+        $this->assertSame(50000, $events[0]->amountKopecks);
+        $this->assertSame('cash', $events[0]->paymentMethod);
     }
 
     public function test_маршрут_только_из_packed(): void

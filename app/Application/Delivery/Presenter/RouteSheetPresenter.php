@@ -4,6 +4,7 @@ namespace App\Application\Delivery\Presenter;
 
 use App\Domain\Core\Delivery\Routing\Entity\RouteSheet;
 use App\Domain\Core\Delivery\Routing\Entity\RouteStop;
+use App\Domain\Core\Delivery\Routing\Enum\RouteStopOutcome;
 use App\Domain\Core\Delivery\Routing\Port\DeliveryOrderStopSnapshotPort;
 
 final class RouteSheetPresenter
@@ -25,7 +26,7 @@ final class RouteSheetPresenter
 
         $stops = [];
         foreach ($sheet->stops() as $stop) {
-            if ($hideCancelled && $stop->outcome() === RouteStop::OUTCOME_CANCELLED) {
+            if ($hideCancelled && $stop->outcome() === RouteStopOutcome::Cancelled) {
                 continue;
             }
             $stops[] = $this->presentStop($stop, $snapshots[$stop->orderId()] ?? null);
@@ -34,7 +35,7 @@ final class RouteSheetPresenter
         return [
             'id' => $sheet->hasId() ? $sheet->id() : null,
             'branch_id' => $sheet->branchId(),
-            'status' => $sheet->status(),
+            'status' => $sheet->status()->value,
             'courier_id' => $sheet->courierId(),
             'stops' => $stops,
         ];
@@ -63,7 +64,7 @@ final class RouteSheetPresenter
         return [
             'order_id' => $stop->orderId(),
             'position' => $stop->position(),
-            'outcome' => $stop->outcome(),
+            'outcome' => $stop->outcome()->value,
             'reason' => $stop->reason() !== '' ? $stop->reason() : null,
             'order' => $order,
         ];

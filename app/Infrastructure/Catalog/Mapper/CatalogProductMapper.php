@@ -15,7 +15,7 @@ final class CatalogProductMapper
      */
     public function toDomain(CatalogItemModel $row, array $images = []): Product
     {
-        return new Product(
+        return Product::restore(
             id: (int) $row->id,
             name: (string) $row->name,
             slug: (string) $row->slug,
@@ -29,6 +29,44 @@ final class CatalogProductMapper
             images: $images,
             weight: $this->resolveWeight($row),
         );
+    }
+
+    /**
+     * @return array{
+     *   name: string,
+     *   status: string,
+     *   description: string|null,
+     *   weight: int|null,
+     *   is_roll: bool,
+     *   sku: string|null,
+     *   ingredients: list<string>|null,
+     *   nutrition: array{calories: float, proteins: float, fats: float, carbs: float, basis: string}|null,
+     *   archived_at: \DateTimeInterface|null
+     * }
+     */
+    public function toPersistence(Product $product): array
+    {
+        $nutrition = $product->nutrition();
+
+        return [
+            'name' => $product->name(),
+            'status' => $product->status()->value,
+            'description' => $product->description(),
+            'weight' => $product->weight(),
+            'is_roll' => $product->isRoll(),
+            'sku' => $product->sku(),
+            'ingredients' => $product->ingredients(),
+            'nutrition' => $nutrition instanceof Nutrition
+                ? [
+                    'calories' => $nutrition->calories(),
+                    'proteins' => $nutrition->proteins(),
+                    'fats' => $nutrition->fats(),
+                    'carbs' => $nutrition->carbs(),
+                    'basis' => $nutrition->basis(),
+                ]
+                : null,
+            'archived_at' => $product->status() === ProductStatus::Archived ? now() : null,
+        ];
     }
 
     private function resolveWeight(CatalogItemModel $row): ?int

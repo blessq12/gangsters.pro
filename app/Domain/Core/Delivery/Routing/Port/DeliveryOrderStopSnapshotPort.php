@@ -20,7 +20,8 @@ namespace App\Domain\Core\Delivery\Routing\Port;
  *         apartment: string|null,
  *         comment: string|null
  *     }|null,
- *     client: array{name: string|null, phone: string|null}
+ *     client: array{name: string|null, phone: string|null},
+ *     notes_count: int
  * }
  */
 interface DeliveryOrderStopSnapshotPort

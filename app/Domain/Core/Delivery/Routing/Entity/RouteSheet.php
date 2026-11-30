@@ -3,9 +3,10 @@
 namespace App\Domain\Core\Delivery\Routing\Entity;
 
 use App\Domain\Core\Delivery\Event\OrderAddedToRoute;
-use App\Domain\Core\Delivery\Event\RouteSheetCreated;
 use App\Domain\Core\Delivery\Event\RouteSheetTaken;
 use App\Domain\Core\Delivery\Event\RouteStopSettled;
+use App\Domain\Core\Delivery\Routing\Enum\RouteSheetStatus;
+use App\Domain\Core\Delivery\Routing\Enum\RouteStopOutcome;
 
 final class RouteSheet
 {
@@ -16,7 +17,7 @@ final class RouteSheet
     private function __construct(
         private ?int $id,
         private readonly int $branchId,
-        private readonly string $status,
+        private readonly RouteSheetStatus $status,
         private readonly array $stops,
         private readonly ?int $courierId,
         private array $domainEvents = [],
@@ -46,20 +47,25 @@ final class RouteSheet
             $stops[] = new RouteStop(
                 orderId: $orderId,
                 position: $index + 1,
-                outcome: 'pending',
+                outcome: RouteStopOutcome::Pending,
                 reason: '',
             );
         }
 
-        return new self(null, $branchId, 'released', $stops, null);
+        return new self(null, $branchId, RouteSheetStatus::Released, $stops, null);
     }
 
     /**
      * @param  list<RouteStop>  $stops
      */
-    public static function restore(int $id, int $branchId, string $status, array $stops, ?int $courierId = null): self
-    {
-        return new self($id, $branchId, $status, $stops, $courierId);
+    public static function restore(
+        int $id,
+        int $branchId,
+        RouteSheetStatus|string $status,
+        array $stops,
+        ?int $courierId = null,
+    ): self {
+        return new self($id, $branchId, self::normalizeStatus($status), $stops, $courierId);
     }
 
     public function branchId(): int
@@ -92,9 +98,7 @@ final class RouteSheet
 
         $this->id = $id;
 
-        if ($this->status === 'released') {
-            $this->domainEvents[] = new RouteSheetCreated(routeSheetId: $id);
-
+        if ($this->status === RouteSheetStatus::Released) {
             foreach ($this->stops as $stop) {
                 $this->domainEvents[] = new OrderAddedToRoute(
                     orderId: $stop->orderId(),
@@ -104,7 +108,7 @@ final class RouteSheet
         }
     }
 
-    public function status(): string
+    public function status(): RouteSheetStatus
     {
         return $this->status;
     }
@@ -124,7 +128,7 @@ final class RouteSheet
 
     public function take(int $courierId): self
     {
-        if ($this->status !== 'released') {
+        if ($this->status !== RouteSheetStatus::Released) {
             throw new \InvalidArgumentException('Этот лист нельзя взять в доставку.');
         }
 
@@ -140,35 +144,40 @@ final class RouteSheet
         return new self(
             $this->id,
             $this->branchId,
-            'in_delivery',
+            RouteSheetStatus::InDelivery,
             $this->stops,
             $courierId,
-            [...$this->domainEvents, new RouteSheetTaken(routeSheetId: $this->id(), orderIds: $orderIds)],
+            [...$this->domainEvents, new RouteSheetTaken(
+                routeSheetId: $this->id(),
+                orderIds: $orderIds,
+                courierId: $courierId,
+            )],
         );
     }
 
     public function settle(
         int $orderId,
-        string $outcome,
+        RouteStopOutcome|string $outcome,
         string $reason,
         ?string $paymentMethod = null,
         ?int $authorEmployeeId = null,
     ): self {
-        if ($this->status !== 'in_delivery') {
+        if ($this->status !== RouteSheetStatus::InDelivery) {
             throw new \InvalidArgumentException('Статусы ставятся на листе, который курьер уже взял.');
         }
 
-        if (! in_array($outcome, [RouteStopSettled::OUTCOME_DELIVERED, RouteStopSettled::OUTCOME_WRITTEN_OFF], true)) {
+        $normalizedOutcome = RouteStop::normalizeOutcome($outcome);
+        if (! in_array($normalizedOutcome, [RouteStopOutcome::Delivered, RouteStopOutcome::WrittenOff], true)) {
             throw new \InvalidArgumentException('Недопустимый исход остановки.');
         }
 
         $reason = trim($reason);
-        if ($outcome === RouteStopSettled::OUTCOME_WRITTEN_OFF && $reason === '') {
+        if ($normalizedOutcome === RouteStopOutcome::WrittenOff && $reason === '') {
             throw new \InvalidArgumentException('Нужна причина списания заказа.');
         }
 
         $paymentMethod = $paymentMethod !== null ? trim($paymentMethod) : null;
-        if ($outcome === RouteStopSettled::OUTCOME_DELIVERED && ($paymentMethod === null || $paymentMethod === '')) {
+        if ($normalizedOutcome === RouteStopOutcome::Delivered && ($paymentMethod === null || $paymentMethod === '')) {
             throw new \InvalidArgumentException('Укажи способ оплаты при выдаче.');
         }
 
@@ -180,13 +189,13 @@ final class RouteSheet
 
                 continue;
             }
-            if ($stop->outcome() !== 'pending') {
+            if ($stop->outcome() !== RouteStopOutcome::Pending) {
                 throw new \InvalidArgumentException('По этой остановке статус уже стоит.');
             }
             $found = true;
             $stops[] = $stop->withOutcome(
-                $outcome,
-                $outcome === RouteStopSettled::OUTCOME_WRITTEN_OFF ? $reason : '',
+                $normalizedOutcome,
+                $normalizedOutcome === RouteStopOutcome::WrittenOff ? $reason : '',
             );
         }
 
@@ -203,9 +212,9 @@ final class RouteSheet
             [...$this->domainEvents, new RouteStopSettled(
                 routeSheetId: $this->id(),
                 orderId: $orderId,
-                outcome: $outcome,
-                reason: $outcome === RouteStopSettled::OUTCOME_WRITTEN_OFF ? $reason : null,
-                paymentMethod: $outcome === RouteStopSettled::OUTCOME_DELIVERED ? $paymentMethod : null,
+                outcome: $normalizedOutcome->value,
+                reason: $normalizedOutcome === RouteStopOutcome::WrittenOff ? $reason : null,
+                paymentMethod: $normalizedOutcome === RouteStopOutcome::Delivered ? $paymentMethod : null,
                 authorEmployeeId: $authorEmployeeId,
             )],
         );
@@ -213,23 +222,24 @@ final class RouteSheet
 
     /**
      * Заказ отменён: остановка помечается отменённой, лист остаётся.
+     * Событий нет — by design: отмена пришла из Order.
      */
     public function cancelStop(int $orderId): self
     {
-        if (! in_array($this->status, ['released', 'in_delivery'], true)) {
+        if (! in_array($this->status, [RouteSheetStatus::Released, RouteSheetStatus::InDelivery], true)) {
             throw new \InvalidArgumentException('Лист уже закрыт.');
         }
 
         $found = false;
         $stops = [];
         foreach ($this->stops as $stop) {
-            if ($stop->orderId() !== $orderId || $stop->outcome() !== 'pending') {
+            if ($stop->orderId() !== $orderId || $stop->outcome() !== RouteStopOutcome::Pending) {
                 $stops[] = $stop;
 
                 continue;
             }
             $found = true;
-            $stops[] = $stop->withOutcome(RouteStop::OUTCOME_CANCELLED);
+            $stops[] = $stop->withOutcome(RouteStopOutcome::Cancelled);
         }
 
         if (! $found) {
@@ -239,19 +249,40 @@ final class RouteSheet
         return new self($this->id, $this->branchId, $this->status, $stops, $this->courierId, $this->domainEvents);
     }
 
+    /**
+     * Завершить лист. Без domain event — нет внешних consumer’ов (YAGNI RouteSheetCompleted).
+     */
     public function complete(): self
     {
-        if ($this->status !== 'in_delivery') {
+        if ($this->status !== RouteSheetStatus::InDelivery) {
             throw new \InvalidArgumentException('Завершить можно только лист в доставке.');
         }
 
         foreach ($this->stops as $stop) {
-            if ($stop->outcome() === 'pending') {
+            if ($stop->outcome() === RouteStopOutcome::Pending) {
                 throw new \InvalidArgumentException('Сначала проставьте статус по каждой остановке.');
             }
         }
 
-        return new self($this->id, $this->branchId, 'completed', $this->stops, $this->courierId, $this->domainEvents);
+        return new self($this->id, $this->branchId, RouteSheetStatus::Completed, $this->stops, $this->courierId, $this->domainEvents);
+    }
+
+    /**
+     * Закрывает лист, если нет pending; иначе возвращает $this. Без события.
+     */
+    public function tryComplete(): self
+    {
+        if ($this->status !== RouteSheetStatus::InDelivery) {
+            return $this;
+        }
+
+        foreach ($this->stops as $stop) {
+            if ($stop->outcome() === RouteStopOutcome::Pending) {
+                return $this;
+            }
+        }
+
+        return $this->complete();
     }
 
     /**
@@ -263,5 +294,14 @@ final class RouteSheet
         $this->domainEvents = [];
 
         return $events;
+    }
+
+    private static function normalizeStatus(RouteSheetStatus|string $status): RouteSheetStatus
+    {
+        if ($status instanceof RouteSheetStatus) {
+            return $status;
+        }
+
+        return RouteSheetStatus::from($status);
     }
 }

@@ -7,7 +7,7 @@ use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\TechCardRepository;
 
 /**
- * Полный справочник товаров для админки.
+ * Полный справочник товаров для админки (без цен и филиалов).
  */
 final class GetAdminCatalogUseCase
 {
@@ -37,11 +37,10 @@ final class GetAdminCatalogUseCase
             $row['tech_card_search'] = $this->presenter->techCardSearchText(
                 $techCards[$product->id()] ?? null,
             );
-            $image = $primaryImages[$product->id()] ?? null;
-            $row['image_url'] = is_array($image) ? (string) ($image['url'] ?? '') : '';
-            $row['image_focus_x'] = is_array($image) ? $image['focus_x'] : null;
-            $row['image_focus_y'] = is_array($image) ? $image['focus_y'] : null;
-            $products[] = $row;
+            $products[] = array_merge(
+                $row,
+                $this->presenter->adminPrimaryImage($primaryImages[$product->id()] ?? null),
+            );
         }
 
         return ['products' => $products];

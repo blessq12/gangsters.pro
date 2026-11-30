@@ -8,6 +8,7 @@ use App\Domain\Core\Order\Repository\OrderAuditRepository;
 use App\Domain\Core\Order\Repository\OrderRepository;
 
 /**
+ * Проекция финального статуса/оплаты по исходу Delivery (не коммерция Order).
  * Delivery закрыл остановку; Order применяет оплату (если есть) и финальный статус.
  */
 final class SettleOrderOnRouteStopSettled

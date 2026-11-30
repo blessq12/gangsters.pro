@@ -9,8 +9,7 @@ use App\Application\Delivery\DTO\CreateRouteSheetDto;
 use App\Application\Delivery\DTO\SettleStopDto;
 use App\Application\Delivery\DTO\TakeRouteSheetDto;
 use App\Application\Delivery\Presenter\RouteSheetPresenter;
-use App\Application\Order\Checkout\CheckoutQuote;
-use App\Application\Order\Checkout\CheckoutRulesVersion;
+use App\Application\Order\Checkout\FormOrderCommercialRules;
 use App\Application\Order\Command\AcceptOrderUseCase;
 use App\Application\Order\Command\CancelOrderUseCase;
 use App\Application\Order\Command\CompletePickupOrderUseCase;
@@ -20,6 +19,12 @@ use App\Application\Order\DTO\CreateOrderDto;
 use App\Application\Order\DTO\QuoteOrderDto;
 use App\Application\Order\Presenter\AdminOrderPresenter;
 use App\Application\Order\Presenter\OrderPresenter;
+use App\Application\Order\Query\GetCheckoutContextUseCase;
+use App\Application\Order\Query\QuoteOrderUseCase;
+use App\Domain\Core\Order\Entity\OrderCommercialRules;
+use App\Domain\Core\Order\ValueObject\OrderDeliveryInfo;
+use App\Domain\Core\Order\ValueObject\OrderFormationFacts;
+use DateTimeInterface;
 use App\Application\Production\Command\MarkTicketLineDoneUseCase;
 use App\Application\Production\Command\MarkTicketLinePackedUseCase;
 use App\Application\Production\Command\StartWorkUseCase;
@@ -28,14 +33,14 @@ use App\Application\Production\DTO\MarkTicketLinePackedDto;
 use App\Application\Production\DTO\StartWorkDto;
 use App\Application\Production\Presenter\KitchenTicketPresenter;
 use App\Domain\Core\Delivery\Event\OrderAddedToRoute;
-use App\Domain\Core\Delivery\Event\RouteSheetCreated;
 use App\Domain\Core\Delivery\Event\RouteSheetTaken;
 use App\Domain\Core\Delivery\Event\RouteStopSettled;
+use App\Domain\Core\Delivery\Routing\Enum\RouteSheetStatus;
+use App\Domain\Core\Delivery\Routing\Enum\RouteStopOutcome;
 use App\Domain\Core\Order\Enum\OrderStatus;
 use App\Domain\Core\Order\Event\OrderCancelled;
 use App\Domain\Core\Order\Event\OrderConfirmed;
 use App\Domain\Core\Order\Event\OrderPickedUp;
-use App\Domain\Core\Order\Event\OrderPlaced;
 use App\Domain\Core\Production\Event\KitchenTicketCompleted;
 use App\Domain\Core\Production\Event\KitchenTicketLineDone;
 use App\Domain\Core\Production\Event\KitchenTicketLinePacked;
@@ -143,17 +148,15 @@ final class CoreFlowTest extends TestCase
 
         $this->settle($sheetId, $orderId, RouteStopSettled::OUTCOME_DELIVERED);
         $this->assertSame(OrderStatus::Delivered, $this->orders->findById($orderId)->status());
-        $this->assertSame('completed', $this->sheets->findById($sheetId)->status());
+        $this->assertSame(RouteSheetStatus::Completed, $this->sheets->findById($sheetId)->status());
 
         $this->assertSame(
             [
-                OrderPlaced::class,
                 OrderConfirmed::class,
                 KitchenTicketStarted::class,
                 KitchenTicketLineDone::class,
                 KitchenTicketCompleted::class,
                 KitchenTicketLinePacked::class,
-                RouteSheetCreated::class,
                 OrderAddedToRoute::class,
                 RouteSheetTaken::class,
                 RouteStopSettled::class,
@@ -225,7 +228,7 @@ final class CoreFlowTest extends TestCase
         ))->execute($orderId);
 
         $this->assertSame(OrderStatus::Cancelled, $this->orders->findById($orderId)->status());
-        $this->assertSame('cancelled', $this->sheets->findById($sheetId)->stops()[0]->outcome());
+        $this->assertSame(RouteStopOutcome::Cancelled, $this->sheets->findById($sheetId)->stops()[0]->outcome());
     }
 
     public function test_written_off_stop_writes_off_order(): void
@@ -281,13 +284,68 @@ final class CoreFlowTest extends TestCase
             ],
         ];
 
-        $quote = new class($snapshot) implements CheckoutQuote
+        $quote = new class($snapshot) extends QuoteOrderUseCase
         {
-            public function __construct(private array $snapshot) {}
+            public function __construct(private array $snapshot)
+            {
+            }
 
             public function execute(QuoteOrderDto $dto): array
             {
                 return $this->snapshot;
+            }
+        };
+
+        $rulesVersion = new class extends GetCheckoutContextUseCase
+        {
+            public function __construct()
+            {
+            }
+
+            public function forBranch(int $branchId): string
+            {
+                return 'v1';
+            }
+        };
+
+        $commercial = new class extends FormOrderCommercialRules
+        {
+            public function __construct()
+            {
+            }
+
+            public function prepare(
+                int $branchId,
+                array $baseLines,
+                OrderDeliveryInfo $delivery,
+                DateTimeInterface $at,
+                ?int $giftProductId = null,
+                array $complementSelections = [],
+            ): array {
+                return [
+                    'rules' => new OrderCommercialRules(
+                        id: 1,
+                        branchId: $branchId,
+                        giftRules: [],
+                        deliveryBenefit: [
+                            'free_delivery_threshold_kopecks' => 0,
+                            'outside_zone_surcharge_kopecks' => 0,
+                            'below_threshold_fee_mode' => 'base_tariff',
+                            'in_zone_at_threshold_fee_mode' => 'free',
+                            'outside_zone_at_threshold_fee_mode' => 'base_tariff',
+                            'is_active' => false,
+                        ],
+                        complementSetBenefit: [
+                            'rolls_per_set' => 4,
+                            'max_sets' => 0,
+                            'is_active' => false,
+                        ],
+                    ),
+                    'facts' => OrderFormationFacts::empty(),
+                    'channel' => $delivery->isPickup() ? 'pickup' : 'courier',
+                    'timezone' => 'UTC',
+                    'at' => $at,
+                ];
             }
         };
 
@@ -297,13 +355,8 @@ final class CoreFlowTest extends TestCase
             $this->events,
             $this->transaction,
             $quote,
-            new class implements CheckoutRulesVersion
-            {
-                public function forBranch(int $branchId): string
-                {
-                    return 'v1';
-                }
-            },
+            $rulesVersion,
+            $commercial,
         ))->execute(new CreateOrderDto(
             $requestId,
             new QuoteOrderDto(

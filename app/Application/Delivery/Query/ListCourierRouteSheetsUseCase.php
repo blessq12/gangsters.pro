@@ -4,6 +4,7 @@ namespace App\Application\Delivery\Query;
 
 use App\Application\Delivery\Presenter\RouteSheetPresenter;
 use App\Application\Shared\PageParams;
+use App\Domain\Core\Delivery\Routing\Enum\RouteSheetStatus;
 use App\Domain\Core\Delivery\Routing\Repository\RouteSheetRepository;
 
 final class ListCourierRouteSheetsUseCase
@@ -29,7 +30,7 @@ final class ListCourierRouteSheetsUseCase
         }
 
         $normalizedStatus = $status !== null && trim($status) !== '' ? trim($status) : null;
-        if ($normalizedStatus !== null && ! in_array($normalizedStatus, ['released', 'in_delivery', 'completed'], true)) {
+        if ($normalizedStatus !== null && RouteSheetStatus::tryFrom($normalizedStatus) === null) {
             throw new \InvalidArgumentException('Некорректный статус маршрутного листа.');
         }
 

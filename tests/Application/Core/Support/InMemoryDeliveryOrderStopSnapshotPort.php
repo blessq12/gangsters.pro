@@ -42,6 +42,7 @@ final class InMemoryDeliveryOrderStopSnapshotPort implements DeliveryOrderStopSn
                     'name' => $client->name(),
                     'phone' => $client->phone(),
                 ],
+                'notes_count' => 0,
             ];
         }
 

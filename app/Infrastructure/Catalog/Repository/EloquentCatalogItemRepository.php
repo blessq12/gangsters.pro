@@ -4,19 +4,20 @@ namespace App\Infrastructure\Catalog\Repository;
 
 use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Enum\ProductStatus;
+use App\Domain\Supporting\Catalog\Port\CatalogImageStorage;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\ValueObject\ProductImage;
 use App\Infrastructure\Catalog\Mapper\CatalogProductMapper;
 use App\Infrastructure\Catalog\Model\CatalogItemImageModel;
 use App\Infrastructure\Catalog\Model\CatalogItemModel;
 use App\Infrastructure\Catalog\Support\CatalogStoredImagePath;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 final class EloquentCatalogItemRepository implements CatalogItemRepository
 {
     public function __construct(
         private readonly CatalogProductMapper $productMapper,
+        private readonly CatalogImageStorage $imageStorage,
     ) {}
 
     public function findProductById(int $id): ?Product
@@ -79,16 +80,6 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
         return $names;
     }
 
-    public function findArchivedProductIds(): array
-    {
-        return CatalogItemModel::query()
-            ->where('status', ProductStatus::Archived->value)
-            ->orderBy('id')
-            ->pluck('id')
-            ->map(static fn (mixed $id): int => (int) $id)
-            ->all();
-    }
-
     public function listAllProducts(): array
     {
         return $this->listProductsPage(0, max(1, $this->countProducts()));
@@ -125,61 +116,25 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
         return (int) $query->count();
     }
 
-    public function saveProduct(
-        ?int $id,
-        string $name,
-        ?int $weight,
-        string $status,
-        ?string $description,
-        ?string $sku,
-        ?array $ingredients = null,
-        ?array $nutrition = null,
-        bool $isRoll = false,
-    ): int {
-        if (ProductStatus::tryFrom($status) === null) {
-            throw new \InvalidArgumentException('Недопустимый статус.');
-        }
-
-        $row = $id === null ? new CatalogItemModel : $this->requireItem($id);
-        if ($id === null) {
-            $row->slug = $this->uniqueItemSlug($name);
+    public function save(Product $product): void
+    {
+        if (! $product->hasId()) {
+            $row = new CatalogItemModel;
+            $row->slug = $this->uniqueItemSlug($product->name());
             $row->is_system = false;
+            $this->fillRowFromProduct($row, $product, preserveArchivedAt: false);
+            if ($row->sku === null || trim((string) $row->sku) === '') {
+                $row->sku = $row->slug;
+            }
+            $row->save();
+            $product->assignId((int) $row->id);
+
+            return;
         }
 
-        $row->fill([
-            'name' => $name,
-            'status' => $status,
-            'description' => $description,
-            'weight' => $weight,
-            'is_roll' => $isRoll,
-            'archived_at' => $status === ProductStatus::Archived->value ? ($row->archived_at ?? now()) : null,
-        ]);
-
-        if ($sku !== null && trim($sku) !== '') {
-            $row->sku = trim($sku);
-        } elseif ($id === null) {
-            $row->sku = $row->slug;
-        }
-
-        if ($ingredients !== null) {
-            $row->ingredients = array_values(array_filter(
-                array_map(static fn (mixed $v): string => trim((string) $v), $ingredients),
-                static fn (string $v): bool => $v !== '',
-            ));
-        }
-        if ($nutrition !== null) {
-            $row->nutrition = [
-                'calories' => (float) ($nutrition['calories'] ?? 0),
-                'proteins' => (float) ($nutrition['proteins'] ?? 0),
-                'fats' => (float) ($nutrition['fats'] ?? 0),
-                'carbs' => (float) ($nutrition['carbs'] ?? 0),
-                'basis' => (string) ($nutrition['basis'] ?? 'per_100g'),
-            ];
-        }
-
+        $row = $this->requireItem($product->id());
+        $this->fillRowFromProduct($row, $product, preserveArchivedAt: true);
         $row->save();
-
-        return (int) $row->id;
     }
 
     public function listItemImages(int $itemId): array
@@ -191,7 +146,7 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
             ->orderBy('sort_order')
             ->orderBy('id')
             ->get()
-            ->map(fn (CatalogItemImageModel $row): array => $this->presentImageRow($row))
+            ->map(fn (CatalogItemImageModel $row): array => $this->imageRowPayload($row))
             ->all();
     }
 
@@ -218,36 +173,18 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
             if (isset($result[$itemId])) {
                 continue;
             }
-            $presented = $this->presentImageRow($row);
-            if ($presented['url'] === '') {
+            $presented = $this->imageRowPayload($row);
+            if ($presented['path'] === '') {
                 continue;
             }
             $result[$itemId] = [
-                'url' => $presented['url'],
+                'path' => $presented['path'],
                 'focus_x' => $presented['focus_x'],
                 'focus_y' => $presented['focus_y'],
             ];
         }
 
         return $result;
-    }
-
-    public function listProductImages(int $productId): array
-    {
-        return array_map(
-            static fn (array $image): array => [
-                'id' => $image['id'],
-                'url' => $image['url'],
-                'focus_x' => $image['focus_x'],
-                'focus_y' => $image['focus_y'],
-            ],
-            $this->listItemImages($productId),
-        );
-    }
-
-    public function addProductImage(int $productId, string $path): void
-    {
-        $this->addItemImage($productId, $path);
     }
 
     public function addItemImage(int $itemId, string $path, ?float $focusX = null, ?float $focusY = null): array
@@ -258,10 +195,14 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
             throw new \InvalidArgumentException('Некорректный путь изображения.');
         }
 
+        // Валидация path/focus через Domain VO.
+        $probe = new ProductImage($normalized, 0, $focusX, $focusY);
+
         $maxSort = (int) CatalogItemImageModel::query()->where('item_id', $itemId)->max('sort_order');
+        [$rawX, $rawY] = $probe->rawFocusPair();
         $focus = null;
-        if ($focusX !== null && $focusY !== null) {
-            $focus = ['x' => $focusX, 'y' => $focusY];
+        if ($rawX !== null && $rawY !== null) {
+            $focus = ['x' => $rawX, 'y' => $rawY];
         }
 
         $row = CatalogItemImageModel::query()->create([
@@ -272,7 +213,7 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
             'focus' => $focus,
         ]);
 
-        return $this->presentImageRow($row);
+        return $this->imageRowPayload($row);
     }
 
     public function updateItemImage(
@@ -290,15 +231,22 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
             throw new \InvalidArgumentException('Изображение не найдено.');
         }
 
-        if ($focusX !== null && $focusY !== null) {
-            $row->focus = ['x' => $focusX, 'y' => $focusY];
+        if ($focusX !== null || $focusY !== null) {
+            $probe = new ProductImage(
+                path: CatalogStoredImagePath::normalize($row->path) ?? 'tmp',
+                sortOrder: (int) $row->sort_order,
+                focusX: $focusX,
+                focusY: $focusY,
+            );
+            [$rawX, $rawY] = $probe->rawFocusPair();
+            $row->focus = ($rawX !== null && $rawY !== null) ? ['x' => $rawX, 'y' => $rawY] : null;
         }
         if ($sortOrder !== null) {
             $row->sort_order = $sortOrder;
         }
         $row->save();
 
-        return $this->presentImageRow($row);
+        return $this->imageRowPayload($row);
     }
 
     public function deleteItemImage(int $itemId, int $imageId): void
@@ -313,17 +261,18 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
 
         $path = CatalogStoredImagePath::normalize($row->path);
         $row->delete();
-        if ($path !== null && Storage::disk('public')->exists($path)) {
-            Storage::disk('public')->delete($path);
+        if ($path !== null) {
+            $this->imageStorage->delete($path);
         }
     }
 
     public function deleteProduct(int $id): void
     {
-        $row = $this->requireItem($id);
-        if ((bool) $row->is_system) {
-            throw new \InvalidArgumentException('Системный товар нельзя удалить.');
+        $product = $this->findProductById($id);
+        if ($product === null) {
+            throw new \InvalidArgumentException('Товар не найден.');
         }
+        $product->assertCanDelete();
 
         $paths = [];
         $images = CatalogItemImageModel::query()->where('item_id', $id)->get();
@@ -337,13 +286,36 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
             }
         }
 
-        $row->delete();
+        $this->requireItem($id)->delete();
 
         foreach ($paths as $path) {
-            if (Storage::disk('public')->exists($path)) {
-                Storage::disk('public')->delete($path);
-            }
+            $this->imageStorage->delete($path);
         }
+    }
+
+    private function fillRowFromProduct(CatalogItemModel $row, Product $product, bool $preserveArchivedAt): void
+    {
+        $payload = $this->productMapper->toPersistence($product);
+        $archivedAt = $payload['archived_at'];
+        if ($preserveArchivedAt && $product->status() === ProductStatus::Archived) {
+            $archivedAt = $row->archived_at ?? $archivedAt;
+        }
+
+        $row->fill([
+            'name' => $payload['name'],
+            'status' => $payload['status'],
+            'description' => $payload['description'],
+            'weight' => $payload['weight'],
+            'is_roll' => $payload['is_roll'],
+            'archived_at' => $archivedAt,
+        ]);
+
+        if ($payload['sku'] !== null) {
+            $row->sku = $payload['sku'];
+        }
+
+        $row->ingredients = $payload['ingredients'];
+        $row->nutrition = $payload['nutrition'];
     }
 
     /**
@@ -469,16 +441,15 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
     }
 
     /**
-     * @return array{id: int, url: string, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}
+     * @return array{id: int, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}
      */
-    private function presentImageRow(CatalogItemImageModel $row): array
+    private function imageRowPayload(CatalogItemImageModel $row): array
     {
         $path = CatalogStoredImagePath::normalize($row->path) ?? '';
         [$focusX, $focusY] = $this->resolveImageFocus($row);
 
         return [
             'id' => (int) $row->id,
-            'url' => $this->imageUrl($path),
             'path' => $path,
             'sort_order' => (int) $row->sort_order,
             'focus_x' => $focusX,
@@ -520,17 +491,5 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
         }
 
         return $slug;
-    }
-
-    private function imageUrl(string $path): string
-    {
-        if ($path === '') {
-            return '';
-        }
-        if (preg_match('#^https?://#i', $path) === 1) {
-            return $path;
-        }
-
-        return Storage::disk('public')->url(ltrim($path, '/'));
     }
 }

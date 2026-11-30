@@ -9,17 +9,25 @@ use InvalidArgumentException;
  */
 final class ProductImage
 {
+    private readonly string $path;
+
     private readonly ?float $focusX;
 
     private readonly ?float $focusY;
 
     public function __construct(
-        private readonly string $path,
+        string $path,
         private readonly int $sortOrder,
         ?float $focusX = null,
         ?float $focusY = null,
     ) {
+        $normalizedPath = trim($path);
+        if ($normalizedPath === '') {
+            throw new InvalidArgumentException('Путь изображения обязателен.');
+        }
+
         $this->assertFocusPair($focusX, $focusY);
+        $this->path = $normalizedPath;
         $this->focusX = $focusX;
         $this->focusY = $focusY;
     }
@@ -72,6 +80,16 @@ final class ProductImage
             'x' => $this->focusX(),
             'y' => $this->focusY(),
         ];
+    }
+
+    /**
+     * Сырая пара focus из storage (без default 50) — для admin payload.
+     *
+     * @return array{0: float|null, 1: float|null}
+     */
+    public function rawFocusPair(): array
+    {
+        return [$this->focusX, $this->focusY];
     }
 
     private function assertFocusPair(?float $focusX, ?float $focusY): void

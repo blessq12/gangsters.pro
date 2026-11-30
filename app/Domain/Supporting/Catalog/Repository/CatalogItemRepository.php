@@ -4,6 +4,10 @@ namespace App\Domain\Supporting\Catalog\Repository;
 
 use App\Domain\Supporting\Catalog\Entity\Product;
 
+/**
+ * Persistence-порт товаров Catalog.
+ * CatalogItem* в Infra — alias таблицы; в Domain сущность — Product.
+ */
 interface CatalogItemRepository
 {
     public function findProductById(int $id): ?Product;
@@ -21,11 +25,6 @@ interface CatalogItemRepository
     public function findProductNamesByIds(array $ids): array;
 
     /**
-     * @return list<int>
-     */
-    public function findArchivedProductIds(): array;
-
-    /**
      * @return list<Product>
      */
     public function listAllProducts(): array;
@@ -38,48 +37,32 @@ interface CatalogItemRepository
     public function countProducts(?string $q = null): int;
 
     /**
-     * @param  list<string>|null  $ingredients
-     * @param  array{calories?: float|int, proteins?: float|int, fats?: float|int, carbs?: float|int, basis?: string}|null  $nutrition
+     * Создаёт или обновляет Product; новому назначает id через assignId.
      */
-    public function saveProduct(
-        ?int $id,
-        string $name,
-        ?int $weight,
-        string $status,
-        ?string $description,
-        ?string $sku,
-        ?array $ingredients = null,
-        ?array $nutrition = null,
-        bool $isRoll = false,
-    ): int;
+    public function save(Product $product): void;
 
     /**
-     * @return list<array{id: int, url: string, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}>
+     * Снимки изображений без presentation-url (url клеит Presenter).
+     *
+     * @return list<array{id: int, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}>
      */
     public function listItemImages(int $itemId): array;
 
     /**
-     * Первое фото по каждому item_id (для списков/меню без N+1).
+     * Первое фото по каждому product id (для списков без N+1).
      *
      * @param  list<int>  $itemIds
-     * @return array<int, array{url: string, focus_x: float|null, focus_y: float|null}>
+     * @return array<int, array{path: string, focus_x: float|null, focus_y: float|null}>
      */
     public function findPrimaryImagesByItemIds(array $itemIds): array;
 
     /**
-     * @return list<array{id: int, url: string, focus_x: float|null, focus_y: float|null}>
-     */
-    public function listProductImages(int $productId): array;
-
-    public function addProductImage(int $productId, string $path): void;
-
-    /**
-     * @return array{id: int, url: string, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}
+     * @return array{id: int, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}
      */
     public function addItemImage(int $itemId, string $path, ?float $focusX = null, ?float $focusY = null): array;
 
     /**
-     * @return array{id: int, url: string, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}
+     * @return array{id: int, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}
      */
     public function updateItemImage(
         int $itemId,

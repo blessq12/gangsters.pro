@@ -13,18 +13,6 @@ interface RouteSheetRepository
     /**
      * @return list<RouteSheet>
      */
-    public function listActive(): array;
-
-    /**
-     * @return list<RouteSheet>
-     */
-    public function listActivePage(int $offset, int $limit): array;
-
-    public function countActive(): int;
-
-    /**
-     * @return list<RouteSheet>
-     */
     public function listActivePageByBranch(int $branchId, int $offset, int $limit): array;
 
     public function countActiveByBranch(int $branchId): int;

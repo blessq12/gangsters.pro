@@ -2,18 +2,17 @@
 
 namespace App\Domain\Core\Delivery\Routing\Entity;
 
+use App\Domain\Core\Delivery\Routing\Enum\RouteStopOutcome;
+
 /**
  * Остановка маршрутного листа: заказ + исход.
  */
 final class RouteStop
 {
-    /** Заказ отменён после выпуска листа: курьер его не везёт. */
-    public const OUTCOME_CANCELLED = 'cancelled';
-
     public function __construct(
         private readonly int $orderId,
         private readonly int $position,
-        private readonly string $outcome,
+        private readonly RouteStopOutcome $outcome,
         private readonly string $reason,
     ) {
         if ($this->orderId < 1) {
@@ -35,7 +34,7 @@ final class RouteStop
         return $this->position;
     }
 
-    public function outcome(): string
+    public function outcome(): RouteStopOutcome
     {
         return $this->outcome;
     }
@@ -45,13 +44,22 @@ final class RouteStop
         return $this->reason;
     }
 
-    public function withOutcome(string $outcome, string $reason = ''): self
+    public function withOutcome(RouteStopOutcome|string $outcome, string $reason = ''): self
     {
         return new self(
             $this->orderId,
             $this->position,
-            $outcome,
+            self::normalizeOutcome($outcome),
             $reason,
         );
+    }
+
+    public static function normalizeOutcome(RouteStopOutcome|string $outcome): RouteStopOutcome
+    {
+        if ($outcome instanceof RouteStopOutcome) {
+            return $outcome;
+        }
+
+        return RouteStopOutcome::from($outcome);
     }
 }

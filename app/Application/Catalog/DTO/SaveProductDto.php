@@ -4,6 +4,9 @@ namespace App\Application\Catalog\DTO;
 
 use Illuminate\Http\UploadedFile;
 
+/**
+ * DTO записи Product (CatalogItem в persistence — alias таблицы).
+ */
 final readonly class SaveProductDto
 {
     /**
