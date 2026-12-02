@@ -62,11 +62,27 @@ export const catalogCardsDesign = {
     shared: {
         noPhotoText: "Нет фото",
         tagTone: {
-            red: "border-red-400/50 bg-red-500/20 text-red-100",
+            amber: "border-amber-400/50 bg-amber-500/20 text-amber-100",
+            blue: "border-blue-400/50 bg-blue-500/20 text-blue-100",
+            cyan: "border-cyan-400/50 bg-cyan-500/20 text-cyan-100",
+            emerald: "border-emerald-400/50 bg-emerald-500/20 text-emerald-100",
+            fuchsia: "border-fuchsia-400/50 bg-fuchsia-500/20 text-fuchsia-100",
+            gray: "border-gray-400/50 bg-gray-500/20 text-app-canvas-fg",
             green: "border-green-400/50 bg-green-500/20 text-green-100",
-            slate: "border-slate-400/50 bg-slate-500/20 text-app-canvas-fg",
+            indigo: "border-indigo-400/50 bg-indigo-500/20 text-indigo-100",
+            lime: "border-lime-400/50 bg-lime-500/20 text-lime-100",
+            orange: "border-orange-400/50 bg-orange-500/20 text-orange-100",
+            pink: "border-pink-400/50 bg-pink-500/20 text-pink-100",
+            purple: "border-purple-400/50 bg-purple-500/20 text-purple-100",
+            red: "border-red-400/50 bg-red-500/20 text-red-100",
+            rose: "border-rose-400/50 bg-rose-500/20 text-rose-100",
             sky: "border-sky-400/50 bg-sky-500/20 text-sky-100",
+            slate: "border-slate-400/50 bg-slate-500/20 text-app-canvas-fg",
+            stone: "border-stone-400/50 bg-stone-500/20 text-app-canvas-fg",
+            teal: "border-teal-400/50 bg-teal-500/20 text-teal-100",
             violet: "border-violet-400/50 bg-violet-500/20 text-violet-100",
+            yellow: "border-yellow-400/50 bg-yellow-500/20 text-yellow-100",
+            zinc: "border-zinc-400/50 bg-zinc-500/20 text-app-canvas-fg",
             default:
                 "border-app-accent/60 bg-app-accent/20 text-app-accent",
         },
@@ -174,7 +190,7 @@ export const catalogCardsDesign = {
         weightInline:
             "shrink-0 text-[11px] font-semibold tabular-nums text-app-canvas-fg/85",
         setBadgeInline:
-            "shrink-0 inline-flex w-fit items-center border border-violet-400/50 bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-100",
+            "shrink-0 inline-flex w-fit items-center border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide backdrop-blur",
         primaryTagInline: "self-start",
         actionsBar:
             "flex w-full min-w-0 shrink-0 flex-nowrap items-center gap-2",
