@@ -57,6 +57,7 @@ use App\Infrastructure\Order\Listener\MarkOrdersInTransitOnRouteSheetTaken;
 use App\Infrastructure\Order\Listener\SettleOrderOnRouteStopSettled;
 use App\Infrastructure\Production\Listener\CancelKitchenTicketOnOrderCancelled;
 use App\Infrastructure\Production\Listener\CreateKitchenTicketOnOrderConfirmed;
+use App\Infrastructure\Production\Support\KitchenToBeFlag;
 use DateTimeImmutable;
 use Illuminate\Container\Container;
 use Illuminate\Events\Dispatcher;
@@ -505,7 +506,7 @@ final class CoreFlowTest extends TestCase
         }
 
         $this->assertInstanceOf(OrderConfirmed::class, $confirmed);
-        (new CreateKitchenTicketOnOrderConfirmed($this->tickets))->handle($confirmed);
+        (new CreateKitchenTicketOnOrderConfirmed($this->tickets, $this->asIsFlag()))->handle($confirmed);
     }
 
     private function orderPresenter(): OrderPresenter
@@ -513,22 +514,27 @@ final class CoreFlowTest extends TestCase
         return new OrderPresenter(new InMemoryOrderPaymentSnapshotPort(new InMemoryPaymentRepository));
     }
 
+    private function asIsFlag(): KitchenToBeFlag
+    {
+        return new KitchenToBeFlag(false);
+    }
+
     private function react(object $event): void
     {
         if ($event instanceof OrderConfirmed) {
-            (new CreateKitchenTicketOnOrderConfirmed($this->tickets))->handle($event);
+            (new CreateKitchenTicketOnOrderConfirmed($this->tickets, $this->asIsFlag()))->handle($event);
         }
 
         if ($event instanceof KitchenTicketStarted) {
-            (new MarkOrderPreparingOnKitchenTicketStarted($this->orders))->handle($event);
+            (new MarkOrderPreparingOnKitchenTicketStarted($this->orders, $this->asIsFlag()))->handle($event);
         }
 
         if ($event instanceof KitchenTicketCompleted) {
-            (new MarkOrderReadyOnKitchenTicketCompleted($this->orders))->handle($event);
+            (new MarkOrderReadyOnKitchenTicketCompleted($this->orders, $this->asIsFlag()))->handle($event);
         }
 
         if ($event instanceof KitchenTicketLinePacked) {
-            (new MarkOrderPackedOnKitchenTicketFullyPacked($this->orders))->handle($event);
+            (new MarkOrderPackedOnKitchenTicketFullyPacked($this->orders, $this->asIsFlag()))->handle($event);
         }
 
         if ($event instanceof OrderAddedToRoute) {
@@ -544,7 +550,7 @@ final class CoreFlowTest extends TestCase
         }
 
         if ($event instanceof OrderCancelled) {
-            (new CancelKitchenTicketOnOrderCancelled($this->tickets))->handle($event);
+            (new CancelKitchenTicketOnOrderCancelled($this->tickets, $this->asIsFlag()))->handle($event);
             (new CancelRouteStopOnOrderCancelled($this->sheets))->handle($event);
         }
     }

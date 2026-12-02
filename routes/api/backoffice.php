@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\Backoffice\EmployeeController;
 use App\Http\Controllers\Api\Backoffice\MarketingController;
 use App\Http\Controllers\Api\Backoffice\OrderController;
 use App\Http\Controllers\Api\Backoffice\PaymentController;
+use App\Http\Controllers\Api\Backoffice\KitchenStationsController;
 use App\Http\Controllers\Api\Backoffice\ProductionController;
 use App\Http\Controllers\Api\Backoffice\WarehouseController;
 use App\Http\Middleware\EnsureBackofficeEnabled;
@@ -80,6 +81,18 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                 ->whereNumber('orderId')
                 ->whereNumber('lineId');
             Route::post('production/tickets/{orderId}/cancel', [ProductionController::class, 'cancel'])
+                ->whereNumber('orderId');
+
+            // кухня to-be (станции/единицы); flag OFF → 404 в контроллере
+            Route::post('production/kitchen/stations/claim', [KitchenStationsController::class, 'claim']);
+            Route::post('production/kitchen/stations/release', [KitchenStationsController::class, 'release']);
+            Route::get('production/kitchen/stations/{stationId}/board', [KitchenStationsController::class, 'board'])
+                ->whereNumber('stationId');
+            Route::get('production/kitchen/queue', [KitchenStationsController::class, 'queue']);
+            Route::get('production/kitchen/orders', [KitchenStationsController::class, 'orders']);
+            Route::post('production/kitchen/orders/{orderId}/units/{unitId}/cooked', [KitchenStationsController::class, 'markCooked'])
+                ->whereNumber('orderId');
+            Route::post('production/kitchen/orders/{orderId}/units/{unitId}/packed', [KitchenStationsController::class, 'markPacked'])
                 ->whereNumber('orderId');
 
             Route::get('dashboard/summary', [DashboardController::class, 'summary']);

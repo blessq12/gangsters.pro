@@ -4,18 +4,24 @@ namespace App\Infrastructure\Production\Listener;
 
 use App\Domain\Core\Order\Event\OrderCancelled;
 use App\Domain\Core\Production\Repository\KitchenTicketRepository;
+use App\Infrastructure\Production\Support\KitchenToBeFlag;
 
 /**
- * Order публикует отмену; Production отменяет свой тикет, не трогая Order.
+ * Order отмена → cancel KitchenTicket (OFF/PARALLEL). INSTEAD — skip.
  */
 final class CancelKitchenTicketOnOrderCancelled
 {
     public function __construct(
         private readonly KitchenTicketRepository $tickets,
+        private readonly KitchenToBeFlag $flag,
     ) {}
 
     public function handle(OrderCancelled $event): void
     {
+        if (! $this->flag->runsTicketFlow()) {
+            return;
+        }
+
         $ticket = $this->tickets->findByOrderId($event->orderId);
         if ($ticket === null) {
             return;

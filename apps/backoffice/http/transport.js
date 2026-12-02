@@ -50,7 +50,10 @@ function handleHttpError(status, payload) {
         unauthorizedHandler?.();
     }
     const message = status === 403 ? payload?.message || "Forbidden." : messageFrom(payload);
-    throw Object.assign(new Error(message), { status });
+    throw Object.assign(new Error(message), {
+        status,
+        code: typeof payload?.code === "string" ? payload.code : null,
+    });
 }
 
 /**

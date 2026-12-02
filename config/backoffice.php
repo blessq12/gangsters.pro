@@ -20,7 +20,16 @@ return [
         ['method' => 'GET', 'path' => 'orders/*', 'roles' => ['owner', 'administrator', 'kitchen', 'courier']],
         ['method' => 'GET', 'path' => 'orders', 'roles' => ['owner', 'administrator']],
 
-        // production
+        // production to-be (станции) — выше ticket-правил
+        ['method' => 'POST', 'path' => 'production/kitchen/stations/claim', 'roles' => ['kitchen']],
+        ['method' => 'POST', 'path' => 'production/kitchen/stations/release', 'roles' => ['kitchen']],
+        ['method' => 'GET', 'path' => 'production/kitchen/stations/*/board', 'roles' => ['owner', 'administrator', 'kitchen']],
+        ['method' => 'GET', 'path' => 'production/kitchen/queue', 'roles' => ['owner', 'administrator', 'kitchen']],
+        ['method' => 'GET', 'path' => 'production/kitchen/orders', 'roles' => ['owner', 'administrator', 'kitchen']],
+        ['method' => 'POST', 'path' => 'production/kitchen/orders/*/units/*/cooked', 'roles' => ['kitchen']],
+        ['method' => 'POST', 'path' => 'production/kitchen/orders/*/units/*/packed', 'roles' => ['kitchen']],
+
+        // production as-is ticket
         ['method' => 'POST', 'path' => 'production/tickets/*/lines/*/done', 'roles' => ['kitchen']],
         ['method' => 'POST', 'path' => 'production/tickets/*/lines/*/pack', 'roles' => ['owner', 'administrator']],
         ['method' => 'POST', 'path' => 'production/tickets/*/*', 'roles' => ['kitchen']],
