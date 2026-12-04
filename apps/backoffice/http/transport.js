@@ -1,4 +1,8 @@
-import { getBackofficeAuthToken, persistBackofficeAuthToken } from "../shell/authToken";
+import {
+    getBackofficeActiveRole,
+    getBackofficeAuthToken,
+    persistBackofficeAuthToken,
+} from "../shell/authToken";
 
 const API_BASE = "/api/backoffice";
 
@@ -41,13 +45,16 @@ function buildHeaders(extra = {}) {
     if (token) {
         headers.Authorization = `Bearer ${token}`;
     }
+    const activeRole = getBackofficeActiveRole();
+    if (activeRole) {
+        headers["X-Backoffice-Role"] = activeRole;
+    }
     return headers;
 }
 
 function handleHttpError(status, payload) {
     if (status === 401) {
         persistBackofficeAuthToken(null);
-        unauthorizedHandler?.();
     }
     const message = status === 403 ? payload?.message || "Forbidden." : messageFrom(payload);
     throw Object.assign(new Error(message), {

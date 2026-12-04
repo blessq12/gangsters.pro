@@ -24,8 +24,8 @@ final class Product
         private readonly string $slug,
         private readonly ?string $sku,
         private readonly ProductStatus $status,
-        private readonly bool $isSystem,
         private readonly bool $isRoll,
+        private readonly bool $isHot,
         private readonly ?string $description,
         private readonly ?Nutrition $nutrition,
         private readonly array $ingredients,
@@ -42,6 +42,7 @@ final class Product
         string $name,
         ProductStatus $status,
         bool $isRoll = false,
+        bool $isHot = false,
         ?string $description = null,
         ?string $sku = null,
         ?Nutrition $nutrition = null,
@@ -54,8 +55,8 @@ final class Product
             slug: '',
             sku: self::normalizeSku($sku),
             status: $status,
-            isSystem: false,
             isRoll: $isRoll,
+            isHot: $isHot,
             description: self::normalizeDescription($description),
             nutrition: $nutrition,
             ingredients: self::normalizeIngredients($ingredients),
@@ -76,8 +77,8 @@ final class Product
         string $slug,
         ?string $sku,
         ProductStatus $status,
-        bool $isSystem,
         bool $isRoll,
+        bool $isHot,
         ?string $description,
         ?Nutrition $nutrition,
         array $ingredients = [],
@@ -94,8 +95,8 @@ final class Product
             slug: trim($slug),
             sku: self::normalizeSku($sku),
             status: $status,
-            isSystem: $isSystem,
             isRoll: $isRoll,
+            isHot: $isHot,
             description: self::normalizeDescription($description),
             nutrition: $nutrition,
             ingredients: self::normalizeIngredients($ingredients),
@@ -156,14 +157,14 @@ final class Product
         return $this->status->isActive();
     }
 
-    public function isSystem(): bool
-    {
-        return $this->isSystem;
-    }
-
     public function isRoll(): bool
     {
         return $this->isRoll;
+    }
+
+    public function isHot(): bool
+    {
+        return $this->isHot;
     }
 
     public function weight(): ?int
@@ -195,16 +196,6 @@ final class Product
     public function images(): array
     {
         return $this->images;
-    }
-
-    /**
-     * Системный товар нельзя удалить из справочника.
-     */
-    public function assertCanDelete(): void
-    {
-        if ($this->isSystem) {
-            throw new InvalidArgumentException('Системный товар нельзя удалить.');
-        }
     }
 
     private static function requireName(string $name): string

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Domain\Supporting\Staff\Entity\Employee;
+use App\Domain\Supporting\Staff\Enum\StaffRole;
 use App\Domain\Supporting\Staff\Repository\EmployeeRepository;
 use App\Infrastructure\Staff\Model\EmployeeModel;
 use Closure;
@@ -34,17 +35,45 @@ final class EnsureBackofficeRole
             return response()->json(['message' => 'Требуется вход.'], 401);
         }
 
+        $activeRole = $this->resolveActiveRole($request, $employee);
+        if ($activeRole === null) {
+            return response()->json(['message' => 'Недостаточно прав.'], 403);
+        }
+
+        $request->attributes->set('backoffice_active_role', $activeRole->value);
+
         $relativePath = $this->relativePath($request);
         $roles = $this->matchRoles($request->method(), $relativePath);
         if ($roles === null) {
             return response()->json(['message' => 'Недостаточно прав.'], 403);
         }
 
-        if (! in_array($employee->role()->value, $roles, true)) {
+        if (! in_array($activeRole->value, $roles, true)) {
             return response()->json(['message' => 'Недостаточно прав.'], 403);
         }
 
         return $next($request);
+    }
+
+    private function resolveActiveRole(Request $request, Employee $employee): ?StaffRole
+    {
+        $header = trim((string) $request->header('X-Backoffice-Role', ''));
+        $owned = $employee->roles();
+
+        if ($header === '') {
+            if (count($owned) === 1) {
+                return $owned[0];
+            }
+
+            return null;
+        }
+
+        $active = StaffRole::tryFrom($header);
+        if (! $active instanceof StaffRole || ! $employee->hasRole($active)) {
+            return null;
+        }
+
+        return $active;
     }
 
     private function relativePath(Request $request): string

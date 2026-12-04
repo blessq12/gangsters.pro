@@ -10,9 +10,11 @@ use App\Domain\Supporting\Staff\Repository\EmployeeRepository;
 
 final class LoginEmployeeUseCase
 {
+    /** @param  (\Closure(int): string)|null  $issueToken */
     public function __construct(
         private readonly EmployeeRepository $employees,
         private readonly EmployeePresenter $presenter,
+        private readonly ?\Closure $issueToken = null,
     ) {}
 
     /**
@@ -38,8 +40,10 @@ final class LoginEmployeeUseCase
             throw new \InvalidArgumentException('Учётная запись деактивирована.');
         }
 
+        $issuer = $this->issueToken ?? static fn (int $id): string => EmployeeAccessToken::issue($id);
+
         return [
-            'token' => EmployeeAccessToken::issue($employee->id()),
+            'token' => $issuer($employee->id()),
             'employee' => $this->presenter->present($employee),
         ];
     }

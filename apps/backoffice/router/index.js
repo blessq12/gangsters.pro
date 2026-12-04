@@ -18,7 +18,67 @@ router.beforeEach(async (to) => {
     const session = useSessionStore();
     await auth.bootstrap();
 
-    if (auth.authRequired && auth.isAuthenticated && auth.role && isRegisteredRole(auth.role)) {
+    // I1: без PIN — только setup-pin (независимо от authRequired).
+    if (auth.isAuthenticated && auth.needsPinSetup) {
+        if (to.name === "backoffice-setup-pin") {
+            return true;
+        }
+        return { name: "backoffice-setup-pin" };
+    }
+
+    if (to.name === "backoffice-setup-pin") {
+        if (!auth.isAuthenticated) {
+            return { name: "backoffice-login" };
+        }
+        // Не activateRole при stale/отсутствии PIN.
+        if (auth.needsPinSetup || auth.employee?.has_pin !== true) {
+            return true;
+        }
+        if (!auth.assertCanEnterPanel()) {
+            return { name: "backoffice-login" };
+        }
+        if (auth.needsPanelSelect) {
+            return { name: "backoffice-select-panel" };
+        }
+        if (auth.role) {
+            const module = await session.activateRole(auth.role, router);
+            return { name: module.home };
+        }
+        return { name: "backoffice-login" };
+    }
+
+    if (auth.isAuthenticated && auth.employee?.has_pin !== true) {
+        return { name: "backoffice-setup-pin" };
+    }
+
+    if (auth.authRequired && auth.isAuthenticated && auth.needsPanelSelect) {
+        if (to.name === "backoffice-select-panel" || to.meta.guest) {
+            return true;
+        }
+        return { name: "backoffice-select-panel" };
+    }
+
+    if (to.name === "backoffice-select-panel") {
+        if (!auth.isAuthenticated) {
+            return { name: "backoffice-login" };
+        }
+        if (auth.needsPinSetup || !auth.assertCanEnterPanel()) {
+            return { name: "backoffice-setup-pin" };
+        }
+        if (!auth.needsPanelSelect && auth.role) {
+            const module = await session.activateRole(auth.role, router);
+            return { name: module.home };
+        }
+        return true;
+    }
+
+    if (
+        auth.authRequired &&
+        auth.isAuthenticated &&
+        auth.role &&
+        isRegisteredRole(auth.role) &&
+        auth.assertCanEnterPanel()
+    ) {
         const routesJustMounted = session.routesMountedFor !== auth.role;
         if (routesJustMounted) {
             await session.activateRole(auth.role, router);
@@ -42,6 +102,9 @@ router.beforeEach(async (to) => {
             ...session.allowedRouteNames,
             "backoffice-login",
             "backoffice-forgot-password",
+            "backoffice-setup-pin",
+            "backoffice-select-panel",
+            "backoffice-account",
             "backoffice-root",
             "backoffice-not-found",
         ]),

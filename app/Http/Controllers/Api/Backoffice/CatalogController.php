@@ -7,7 +7,11 @@ use App\Application\Catalog\Command\DeleteCatalogItemImageUseCase;
 use App\Application\Catalog\Command\DeleteProductUseCase;
 use App\Application\Catalog\Command\SaveProductUseCase;
 use App\Application\Catalog\Command\UpdateCatalogItemImageUseCase;
+use App\Application\Catalog\Command\UpdateProductActiveUseCase;
+use App\Application\Catalog\Command\UpdateProductFlagsUseCase;
 use App\Application\Catalog\DTO\SaveProductDto;
+use App\Application\Catalog\DTO\UpdateProductActiveDto;
+use App\Application\Catalog\DTO\UpdateProductFlagsDto;
 use App\Application\Catalog\Query\GetAdminCatalogUseCase;
 use App\Application\Catalog\Query\GetAdminProductUseCase;
 use App\Application\Catalog\Query\ListAdminProductsUseCase;
@@ -51,6 +55,55 @@ final class CatalogController extends Controller
     public function updateProduct(Request $request, int $id, SaveProductUseCase $useCase): JsonResponse
     {
         return $this->saveProduct($request, $useCase, $id);
+    }
+
+    public function updateProductFlags(Request $request, int $id, UpdateProductFlagsUseCase $useCase): JsonResponse
+    {
+        $payload = $request->json()->all();
+        if (! is_array($payload)) {
+            return response()->json(['message' => 'Ожидается JSON-объект.'], 422);
+        }
+
+        foreach (['is_roll', 'is_hot'] as $key) {
+            if (! array_key_exists($key, $payload)) {
+                return response()->json(['message' => "Поле {$key} обязательно."], 422);
+            }
+        }
+
+        try {
+            return response()->json($useCase->execute(new UpdateProductFlagsDto(
+                productId: $id,
+                isRoll: (bool) $payload['is_roll'],
+                isHot: (bool) $payload['is_hot'],
+            )));
+        } catch (InvalidArgumentException $exception) {
+            $status = $exception->getMessage() === 'Товар не найден.' ? 404 : 422;
+
+            return response()->json(['message' => $exception->getMessage()], $status);
+        }
+    }
+
+    public function updateProductActive(Request $request, int $id, UpdateProductActiveUseCase $useCase): JsonResponse
+    {
+        $payload = $request->json()->all();
+        if (! is_array($payload)) {
+            return response()->json(['message' => 'Ожидается JSON-объект.'], 422);
+        }
+
+        if (! array_key_exists('is_active', $payload)) {
+            return response()->json(['message' => 'Поле is_active обязательно.'], 422);
+        }
+
+        try {
+            return response()->json($useCase->execute(new UpdateProductActiveDto(
+                productId: $id,
+                isActive: (bool) $payload['is_active'],
+            )));
+        } catch (InvalidArgumentException $exception) {
+            $status = $exception->getMessage() === 'Товар не найден.' ? 404 : 422;
+
+            return response()->json(['message' => $exception->getMessage()], $status);
+        }
     }
 
     public function destroyProduct(int $id, DeleteProductUseCase $useCase): JsonResponse
@@ -248,6 +301,7 @@ final class CatalogController extends Controller
                 existingImages: $existingNormalized,
                 deletedImageIds: $deletedNormalized,
                 isRoll: (bool) ($payload['is_roll'] ?? false),
+                isHot: (bool) ($payload['is_hot'] ?? false),
                 techCardLines: $techCardLines,
             ));
         } catch (InvalidArgumentException $exception) {

@@ -157,7 +157,8 @@ final class WarehouseController extends Controller
             return null;
         }
 
-        if ((string) $user->role !== 'kitchen') {
+        $activeRole = (string) $request->attributes->get('backoffice_active_role', '');
+        if ($activeRole !== 'kitchen') {
             return null;
         }
 

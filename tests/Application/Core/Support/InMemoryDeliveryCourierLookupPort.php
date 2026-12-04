@@ -18,7 +18,7 @@ final class InMemoryDeliveryCourierLookupPort implements DeliveryCourierLookupPo
         if ($courier === null) {
             throw new \InvalidArgumentException('Курьер не найден.');
         }
-        if ($courier->role() !== StaffRole::Courier) {
+        if (! $courier->hasRole(StaffRole::Courier)) {
             throw new \InvalidArgumentException('Сотрудник не является курьером.');
         }
         if (! $courier->isActive()) {

@@ -11,9 +11,17 @@ final class InMemoryEmployeeRepository implements EmployeeRepository
     /** @var array<int, Employee> */
     private array $employees = [];
 
+    private int $nextId = 1;
+
     public function save(Employee $employee): void
     {
+        if (! $employee->hasId()) {
+            $employee->assignId($this->nextId);
+            $this->nextId++;
+        }
+
         $this->employees[$employee->id()] = $employee;
+        $this->nextId = max($this->nextId, $employee->id() + 1);
     }
 
     public function findById(int $id): ?Employee
@@ -37,7 +45,7 @@ final class InMemoryEmployeeRepository implements EmployeeRepository
         return array_values(array_filter(
             $this->employees,
             static function (Employee $employee) use ($role, $isActive, $branchId): bool {
-                if ($role !== null && $employee->role() !== $role) {
+                if ($role !== null && ! $employee->hasRole($role)) {
                     return false;
                 }
                 if ($isActive !== null && $employee->isActive() !== $isActive) {

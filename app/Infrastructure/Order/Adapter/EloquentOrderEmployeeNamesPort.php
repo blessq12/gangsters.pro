@@ -23,14 +23,25 @@ final class EloquentOrderEmployeeNamesPort implements OrderEmployeeNamesPort
 
         $map = [];
         $rows = EmployeeModel::query()
+            ->with('roleRows')
             ->whereIn('id', $normalized)
-            ->get(['id', 'name', 'role']);
+            ->get(['id', 'name']);
 
         foreach ($rows as $row) {
-            $role = StaffRole::tryFrom((string) $row->role);
+            if (! $row instanceof EmployeeModel) {
+                continue;
+            }
+            $roleValue = null;
+            foreach ($row->roleRows as $roleRow) {
+                $parsed = StaffRole::tryFrom((string) $roleRow->role);
+                if ($parsed instanceof StaffRole) {
+                    $roleValue = $parsed->value;
+                    break;
+                }
+            }
             $map[(int) $row->id] = [
                 'name' => trim((string) $row->name),
-                'role' => $role?->value,
+                'role' => $roleValue,
             ];
         }
 

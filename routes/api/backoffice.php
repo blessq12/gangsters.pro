@@ -13,7 +13,6 @@ use App\Http\Controllers\Api\Backoffice\EmployeeController;
 use App\Http\Controllers\Api\Backoffice\MarketingController;
 use App\Http\Controllers\Api\Backoffice\OrderController;
 use App\Http\Controllers\Api\Backoffice\PaymentController;
-use App\Http\Controllers\Api\Backoffice\KitchenStationsController;
 use App\Http\Controllers\Api\Backoffice\ProductionController;
 use App\Http\Controllers\Api\Backoffice\WarehouseController;
 use App\Http\Middleware\EnsureBackofficeEnabled;
@@ -25,12 +24,16 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(function (): void {
     Route::post('auth/login', [AuthController::class, 'login']);
+    Route::post('auth/login-pin', [AuthController::class, 'loginPin']);
     Route::post('auth/forgot-password', [AuthController::class, 'forgotPassword'])
         ->middleware('throttle:5,1');
     Route::get('auth/me', [AuthController::class, 'me']);
 
     Route::middleware('backoffice.auth')->group(function (): void {
         Route::post('auth/logout', [AuthController::class, 'logout']);
+        Route::post('auth/pin', [AuthController::class, 'setPin']);
+        Route::patch('auth/profile', [AuthController::class, 'updateProfile']);
+        Route::post('auth/password', [AuthController::class, 'changePassword']);
 
         Route::get('ping', static function () {
             return response()->json(['ok' => true]);
@@ -83,18 +86,6 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
             Route::post('production/tickets/{orderId}/cancel', [ProductionController::class, 'cancel'])
                 ->whereNumber('orderId');
 
-            // кухня to-be (станции/единицы); flag OFF → 404 в контроллере
-            Route::post('production/kitchen/stations/claim', [KitchenStationsController::class, 'claim']);
-            Route::post('production/kitchen/stations/release', [KitchenStationsController::class, 'release']);
-            Route::get('production/kitchen/stations/{stationId}/board', [KitchenStationsController::class, 'board'])
-                ->whereNumber('stationId');
-            Route::get('production/kitchen/queue', [KitchenStationsController::class, 'queue']);
-            Route::get('production/kitchen/orders', [KitchenStationsController::class, 'orders']);
-            Route::post('production/kitchen/orders/{orderId}/units/{unitId}/cooked', [KitchenStationsController::class, 'markCooked'])
-                ->whereNumber('orderId');
-            Route::post('production/kitchen/orders/{orderId}/units/{unitId}/packed', [KitchenStationsController::class, 'markPacked'])
-                ->whereNumber('orderId');
-
             Route::get('dashboard/summary', [DashboardController::class, 'summary']);
 
             Route::get('payments', [PaymentController::class, 'index']);
@@ -113,6 +104,10 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
 
             Route::post('catalog/products', [CatalogController::class, 'storeProduct']);
             Route::put('catalog/products/{id}', [CatalogController::class, 'updateProduct'])
+                ->whereNumber('id');
+            Route::patch('catalog/products/{id}/flags', [CatalogController::class, 'updateProductFlags'])
+                ->whereNumber('id');
+            Route::patch('catalog/products/{id}/active', [CatalogController::class, 'updateProductActive'])
                 ->whereNumber('id');
             Route::delete('catalog/products/{id}', [CatalogController::class, 'destroyProduct'])
                 ->whereNumber('id');

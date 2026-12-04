@@ -91,7 +91,9 @@ final class PaymentController extends Controller
             return false;
         }
 
-        return (string) $user->role === StaffRole::Owner->value;
+        $activeRole = (string) $request->attributes->get('backoffice_active_role', '');
+
+        return $activeRole === StaffRole::Owner->value;
     }
 
     private function queryString(Request $request, string $key): ?string

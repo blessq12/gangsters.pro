@@ -32,14 +32,18 @@ const form = reactive({
     name: "",
     email: "",
     phone: "",
-    role: "administrator",
+    roles: ["administrator"],
     branch_id: "",
     password: "",
+    pin: "",
+    has_pin: false,
     is_active: true,
 });
 
-const roles = ["owner", "administrator", "kitchen", "courier"];
-const branchRequired = computed(() => form.role === "kitchen" || form.role === "courier");
+const roleOptions = ["owner", "administrator", "kitchen", "courier"];
+const branchRequired = computed(
+    () => form.roles.includes("kitchen") || form.roles.includes("courier"),
+);
 
 const title = computed(() => {
     if (isNew.value) {
@@ -55,13 +59,30 @@ function clearErrors() {
     });
 }
 
+function toggleRole(role) {
+    const idx = form.roles.indexOf(role);
+    if (idx >= 0) {
+        if (form.roles.length === 1) {
+            return;
+        }
+        form.roles.splice(idx, 1);
+        return;
+    }
+    form.roles.push(role);
+}
+
 function applyDetail(payload) {
     form.name = payload?.name ?? "";
     form.email = payload?.email ?? "";
     form.phone = payload?.phone ?? "";
-    form.role = payload?.role ?? "administrator";
+    form.roles =
+        Array.isArray(payload?.roles) && payload.roles.length > 0
+            ? [...payload.roles]
+            : [payload?.role ?? "administrator"];
     form.branch_id = payload?.branch_id != null ? String(payload.branch_id) : "";
     form.password = "";
+    form.pin = "";
+    form.has_pin = Boolean(payload?.has_pin);
     form.is_active = payload?.is_active ?? true;
     clearErrors();
 }
@@ -70,9 +91,10 @@ async function load() {
     clearErrors();
     if (isNew.value) {
         applyDetail({
-            role: "administrator",
+            roles: ["administrator"],
             is_active: true,
             branch_id: selectedBranchId.value || null,
+            has_pin: false,
         });
         return;
     }
@@ -93,19 +115,23 @@ function validate() {
     if (!String(form.email).trim()) {
         fieldErrors.email = "Обязательное поле";
     }
-    if (!form.role) {
-        fieldErrors.role = "Обязательное поле";
+    if (!Array.isArray(form.roles) || form.roles.length === 0) {
+        fieldErrors.roles = "Нужна хотя бы одна роль";
     }
     if (branchRequired.value && !String(form.branch_id).trim()) {
-        fieldErrors.branch_id = "Для этой роли нужен филиал";
+        fieldErrors.branch_id = "Для kitchen/courier нужен филиал";
     }
     if (isNew.value && !String(form.password).trim()) {
         fieldErrors.password = "Обязательное поле";
     }
+    const pin = String(form.pin).trim();
+    if (pin !== "" && !/^\d{4,6}$/.test(pin)) {
+        fieldErrors.pin = "PIN: 4–6 цифр";
+    }
     return Object.keys(fieldErrors).length === 0;
 }
 
-async function save() {
+async function save(options = {}) {
     if (!validate()) {
         toast.error("Проверьте обязательные поля");
         return;
@@ -115,19 +141,26 @@ async function save() {
         name: form.name.trim(),
         email: form.email.trim(),
         phone: form.phone || null,
-        role: form.role,
+        roles: [...form.roles],
         branch_id: form.branch_id ? Number(form.branch_id) : null,
         is_active: Boolean(form.is_active),
+        clear_pin: Boolean(options.clearPin),
     };
     if (isNew.value || form.password) {
         body.password = form.password;
+    }
+    const pin = String(form.pin).trim();
+    if (!options.clearPin && pin !== "") {
+        body.pin = pin;
     }
 
     try {
         const result = await saveApi.run(() =>
             employeeId.value ? updateEmployee(employeeId.value, body) : storeEmployee(body),
         );
-        toast.success(employeeId.value ? "Сохранено" : "Создано");
+        toast.success(
+            options.clearPin ? "PIN сброшен" : employeeId.value ? "Сохранено" : "Создано",
+        );
         if (isNew.value && result?.id) {
             await router.replace({
                 name: "owner-staff-employee",
@@ -139,6 +172,11 @@ async function save() {
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Ошибка сохранения");
     }
+}
+
+async function clearPin() {
+    form.pin = "";
+    await save({ clearPin: true });
 }
 
 async function onToggleActive() {
@@ -156,9 +194,9 @@ async function onToggleActive() {
 
 watch(() => route.params.id, load);
 watch(
-    () => form.role,
-    (role) => {
-        if (role === "owner" || role === "administrator") {
+    () => [...form.roles],
+    (roles) => {
+        if (roles.includes("owner") || roles.includes("administrator")) {
             return;
         }
         if (!form.branch_id && selectedBranchId.value) {
@@ -203,7 +241,7 @@ onMounted(async () => {
                     label-off="Уволен"
                     :disabled="loadApi.loading"
                 />
-                <UiButton :disabled="saveApi.loading || loadApi.loading" @click="save">
+                <UiButton :disabled="saveApi.loading || loadApi.loading" @click="save()">
                     Сохранить
                 </UiButton>
             </div>
@@ -222,15 +260,23 @@ onMounted(async () => {
                 <UiFormField label="Телефон">
                     <UiInput v-model="form.phone" type="tel" />
                 </UiFormField>
-                <UiFormField label="Роль" required :error="fieldErrors.role">
-                    <select
-                        v-model="form.role"
-                        class="mt-1 w-full border border-bo-border bg-bo-field px-4 py-2.5 transition-colors hover:border-bo-border-strong focus:border-bo-accent focus:outline-none"
-                    >
-                        <option v-for="role in roles" :key="role" :value="role">
+                <UiFormField label="Роли" required :error="fieldErrors.roles">
+                    <div class="mt-1 flex flex-wrap gap-2">
+                        <button
+                            v-for="role in roleOptions"
+                            :key="role"
+                            type="button"
+                            class="border px-3 py-1.5 text-sm transition-colors"
+                            :class="
+                                form.roles.includes(role)
+                                    ? 'border-bo-accent bg-bo-accent-soft text-bo-fg'
+                                    : 'border-bo-border bg-bo-field text-bo-muted hover:border-bo-border-strong'
+                            "
+                            @click="toggleRole(role)"
+                        >
                             {{ role }}
-                        </option>
-                    </select>
+                        </button>
+                    </div>
                 </UiFormField>
                 <UiFormField
                     label="Филиал"
@@ -259,6 +305,27 @@ onMounted(async () => {
                         type="password"
                         :placeholder="isNew ? '' : 'Оставь пустым, чтобы не менять'"
                     />
+                </UiFormField>
+                <UiFormField label="PIN" :error="fieldErrors.pin">
+                    <UiInput
+                        v-model="form.pin"
+                        inputmode="numeric"
+                        maxlength="6"
+                        :placeholder="
+                            form.has_pin
+                                ? 'Задан — введи новый, чтобы сменить'
+                                : 'Опционально, 4–6 цифр'
+                        "
+                    />
+                    <div v-if="!isNew && form.has_pin" class="mt-2">
+                        <UiButton
+                            class="!bg-white/10 !text-bo-fg"
+                            :disabled="saveApi.loading"
+                            @click="clearPin"
+                        >
+                            Сбросить PIN
+                        </UiButton>
+                    </div>
                 </UiFormField>
             </div>
         </UiCard>

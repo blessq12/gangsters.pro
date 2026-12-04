@@ -11,14 +11,21 @@ final class EmployeePresenter
      */
     public function present(Employee $employee): array
     {
+        $roles = array_map(
+            static fn ($role): string => $role->value,
+            $employee->roles(),
+        );
+
         return [
             'id' => $employee->hasId() ? $employee->id() : null,
             'name' => $employee->name(),
             'email' => $employee->email(),
             'phone' => $employee->phone(),
-            'role' => $employee->role()->value,
+            'roles' => $roles,
+            'role' => $roles[0] ?? null,
             'branch_id' => $employee->branchId(),
             'is_active' => $employee->isActive(),
+            'has_pin' => $employee->hasPin(),
             'created_at' => $employee->createdAt()->format(DATE_ATOM),
         ];
     }
@@ -36,4 +43,5 @@ final class EmployeePresenter
 
         return $result;
     }
+
 }

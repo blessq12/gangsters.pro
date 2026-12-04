@@ -136,8 +136,7 @@ onMounted(async () => {
     <div class="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
         <UiCard title="Тикеты">
             <p class="mb-4 text-sm text-bo-muted">
-                Тикеты as-is: статусы и сборка линий (packed) здесь. Станции и гейты to-be — у роли
-                кухни («Станции (пилот)» / «Заказы кухни»).
+                Тикеты кухни: статусы и сборка линий (packed) здесь.
             </p>
             <label class="mb-6 block max-w-md text-sm text-bo-muted" for="admin-branch">
                 Филиал

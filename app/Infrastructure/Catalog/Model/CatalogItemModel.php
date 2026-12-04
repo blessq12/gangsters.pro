@@ -13,8 +13,8 @@ use Illuminate\Support\Carbon;
  * @property string $sku
  * @property string $description
  * @property string $status
- * @property bool $is_system
  * @property bool $is_roll
+ * @property bool $is_hot
  * @property int $weight
  * @property array $nutrition
  * @property array $ingredients
@@ -35,8 +35,8 @@ final class CatalogItemModel extends Model
         'sku',
         'description',
         'status',
-        'is_system',
         'is_roll',
+        'is_hot',
         'weight',
         'nutrition',
         'ingredients',
@@ -47,8 +47,8 @@ final class CatalogItemModel extends Model
      * @var array<string, string>
      */
     protected $casts = [
-        'is_system' => 'boolean',
         'is_roll' => 'boolean',
+        'is_hot' => 'boolean',
         'weight' => 'integer',
         'nutrition' => 'array',
         'ingredients' => 'array',

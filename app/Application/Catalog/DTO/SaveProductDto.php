@@ -30,6 +30,7 @@ final readonly class SaveProductDto
         public array $existingImages = [],
         public array $deletedImageIds = [],
         public bool $isRoll = false,
+        public bool $isHot = false,
         public array $techCardLines = [],
     ) {}
 }

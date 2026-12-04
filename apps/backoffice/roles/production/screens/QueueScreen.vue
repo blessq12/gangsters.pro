@@ -128,7 +128,7 @@ onUnmounted(() => {
     <div class="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
         <UiCard title="Очередь">
             <p class="mb-4 text-sm text-bo-muted">
-                Классические тикеты (as-is). В пилоте часть готовки может идти на «Станции (пилот)».
+                Очередь кухонных тикетов филиала — свободный пул поваров.
             </p>
             <p v-if="!branchId" class="text-sm text-bo-muted">
                 У сотрудника не указан филиал смены — очередь недоступна.

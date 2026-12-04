@@ -11,11 +11,10 @@ use App\Domain\Supporting\Warehouse\Port\ProductRecipeSnapshotPort;
 use App\Domain\Supporting\Warehouse\Repository\IngredientRepository;
 use App\Domain\Supporting\Warehouse\Repository\StockLevelRepository;
 use App\Domain\Supporting\Warehouse\Repository\StockWriteOffRepository;
-use App\Infrastructure\Production\Support\KitchenToBeFlag;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Завершение тикета → списание (OFF/PARALLEL). INSTEAD — skip (якорь = WorkUnitCooked).
+ * Завершение тикета → списание склада.
  */
 final class WriteOffStockOnKitchenTicketCompleted
 {
@@ -25,15 +24,10 @@ final class WriteOffStockOnKitchenTicketCompleted
         private readonly IngredientRepository $ingredients,
         private readonly StockLevelRepository $levels,
         private readonly StockWriteOffRepository $writeOffs,
-        private readonly KitchenToBeFlag $flag,
     ) {}
 
     public function handle(KitchenTicketCompleted $event): void
     {
-        if (! $this->flag->writeOffOnTicketCompleted()) {
-            return;
-        }
-
         $snapshot = $this->tickets->findCompletedTicket($event->ticketId, $event->orderId);
         if ($snapshot === null) {
             Log::info('Warehouse write-off skipped: ticket snapshot missing', [

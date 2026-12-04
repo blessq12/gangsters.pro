@@ -29,7 +29,7 @@ const columns = [
     { key: "sku", label: "SKU", width: "120px" },
     { key: "weight", label: "Вес, г", width: "90px", align: "right" },
     { key: "is_roll", label: "Ролл", width: "90px" },
-    { key: "is_system", label: "Системный", width: "110px" },
+    { key: "is_hot", label: "Горячее", width: "100px" },
     { key: "status", label: "Статус", width: "110px" },
 ];
 
@@ -40,7 +40,7 @@ const rows = computed(() =>
         sku: item.sku || "—",
         weight: item.weight != null ? item.weight : "—",
         is_roll: Boolean(item.is_roll),
-        is_system: Boolean(item.is_system),
+        is_hot: Boolean(item.is_hot),
         is_active: item.is_active ?? item.status === "active",
     })),
 );
@@ -203,11 +203,8 @@ onBeforeUnmount(() => {
                 <template #cell-is_roll="{ value }">
                     <UiBadge variant="neutral" :text="value ? 'да' : 'нет'" />
                 </template>
-                <template #cell-is_system="{ value }">
-                    <UiBadge
-                        :variant="value ? 'warning' : 'neutral'"
-                        :text="value ? 'да' : 'нет'"
-                    />
+                <template #cell-is_hot="{ value }">
+                    <UiBadge variant="neutral" :text="value ? 'да' : 'нет'" />
                 </template>
                 <template #cell-status="{ row }">
                     <UiBadge
@@ -309,7 +306,7 @@ onBeforeUnmount(() => {
                             :text="isActiveDetail ? 'активен' : 'в архиве'"
                         />
                         <UiBadge v-if="product.is_roll" variant="neutral" text="ролл" />
-                        <UiBadge v-if="product.is_system" variant="warning" text="системный" />
+                        <UiBadge v-if="product.is_hot" variant="neutral" text="горячее" />
                     </div>
 
                     <dl class="grid gap-3 sm:grid-cols-2">

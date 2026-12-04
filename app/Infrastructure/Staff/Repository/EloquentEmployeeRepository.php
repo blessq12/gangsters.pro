@@ -6,45 +6,58 @@ use App\Domain\Supporting\Staff\Entity\Employee;
 use App\Domain\Supporting\Staff\Enum\StaffRole;
 use App\Domain\Supporting\Staff\Repository\EmployeeRepository;
 use App\Infrastructure\Staff\Model\EmployeeModel;
+use App\Infrastructure\Staff\Model\EmployeeRoleModel;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\DB;
 
 final class EloquentEmployeeRepository implements EmployeeRepository
 {
     public function save(Employee $employee): void
     {
-        $row = $employee->hasId()
-            ? EmployeeModel::query()->find($employee->id())
-            : new EmployeeModel;
+        DB::transaction(function () use ($employee): void {
+            $row = $employee->hasId()
+                ? EmployeeModel::query()->find($employee->id())
+                : new EmployeeModel;
 
-        if (! $row instanceof EmployeeModel) {
-            throw new \InvalidArgumentException('Сотрудник не найден.');
-        }
+            if (! $row instanceof EmployeeModel) {
+                throw new \InvalidArgumentException('Сотрудник не найден.');
+            }
 
-        $row->name = $employee->name();
-        $row->email = $employee->email();
-        $row->phone = $employee->phone();
-        $row->role = $employee->role()->value;
-        $row->branch_id = $employee->branchId();
-        $row->is_active = $employee->isActive();
-        $row->password_hash = $employee->passwordHash();
-        $row->save();
+            $row->name = $employee->name();
+            $row->email = $employee->email();
+            $row->phone = $employee->phone();
+            $row->branch_id = $employee->branchId();
+            $row->is_active = $employee->isActive();
+            $row->password_hash = $employee->passwordHash();
+            $row->pin_hash = $employee->pinHash();
+            $row->save();
 
-        if (! $employee->hasId()) {
-            $employee->assignId((int) $row->id);
-        }
+            if (! $employee->hasId()) {
+                $employee->assignId((int) $row->id);
+            }
+
+            $employeeId = $employee->id();
+            EmployeeRoleModel::query()->where('employee_id', $employeeId)->delete();
+            foreach ($employee->roles() as $role) {
+                EmployeeRoleModel::query()->create([
+                    'employee_id' => $employeeId,
+                    'role' => $role->value,
+                ]);
+            }
+        });
     }
 
     public function findById(int $id): ?Employee
     {
-        $row = EmployeeModel::query()->find($id);
+        $row = EmployeeModel::query()->with('roleRows')->find($id);
 
         return $row instanceof EmployeeModel ? $this->map($row) : null;
     }
 
     public function findByEmail(string $email): ?Employee
     {
-        $row = EmployeeModel::query()->where('email', trim($email))->first();
+        $row = EmployeeModel::query()->with('roleRows')->where('email', trim($email))->first();
 
         return $row instanceof EmployeeModel ? $this->map($row) : null;
     }
@@ -62,6 +75,7 @@ final class EloquentEmployeeRepository implements EmployeeRepository
         ?int $branchId = null,
     ): array {
         return $this->filteredQuery($role, $isActive, $branchId)
+            ->with('roleRows')
             ->offset(max(0, $offset))
             ->limit(max(1, $limit))
             ->get()
@@ -86,7 +100,9 @@ final class EloquentEmployeeRepository implements EmployeeRepository
         $query = EmployeeModel::query()->orderBy('id');
 
         if ($role instanceof StaffRole) {
-            $query->where('role', $role->value);
+            $query->whereHas('roleRows', function (Builder $roles) use ($role): void {
+                $roles->where('role', $role->value);
+            });
         }
         if ($isActive !== null) {
             $query->where('is_active', $isActive);
@@ -100,18 +116,31 @@ final class EloquentEmployeeRepository implements EmployeeRepository
 
     private function map(EmployeeModel $row): Employee
     {
-        $role = StaffRole::tryFrom((string) $row->role) ?? StaffRole::Administrator;
+        $roles = [];
+        foreach ($row->roleRows as $roleRow) {
+            if (! $roleRow instanceof EmployeeRoleModel) {
+                continue;
+            }
+            $parsed = StaffRole::tryFrom((string) $roleRow->role);
+            if ($parsed instanceof StaffRole) {
+                $roles[] = $parsed;
+            }
+        }
+        if ($roles === []) {
+            $roles[] = StaffRole::Administrator;
+        }
 
         return Employee::restore(
             id: (int) $row->id,
             name: (string) $row->name,
             email: (string) $row->email,
             phone: $row->phone !== null && $row->phone !== '' ? (string) $row->phone : null,
-            role: $role,
+            roles: $roles,
             passwordHash: (string) $row->password_hash,
             isActive: (bool) $row->is_active,
             createdAt: $row->created_at?->toDateTimeImmutable() ?? new DateTimeImmutable,
             branchId: $row->branch_id !== null ? (int) $row->branch_id : null,
+            pinHash: $row->pin_hash !== null && $row->pin_hash !== '' ? (string) $row->pin_hash : null,
         );
     }
 }

@@ -87,10 +87,13 @@ final class EmployeeController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32'],
-            'role' => ['required', 'string', 'max:64'],
+            'roles' => ['required', 'array', 'min:1'],
+            'roles.*' => ['required', 'string', 'max:64'],
             'branch_id' => ['nullable', 'integer', 'min:1'],
             'password' => [$id === null ? 'required' : 'nullable', 'string'],
             'is_active' => ['sometimes', 'boolean'],
+            'pin' => ['nullable', 'string', 'max:6'],
+            'clear_pin' => ['sometimes', 'boolean'],
         ]);
 
         try {
@@ -99,12 +102,14 @@ final class EmployeeController extends Controller
                 name: $validated['name'],
                 email: $validated['email'],
                 phone: $validated['phone'] ?? null,
-                role: $validated['role'],
+                roles: array_values($validated['roles']),
                 password: $validated['password'] ?? null,
                 isActive: array_key_exists('is_active', $validated)
                     ? (bool) $validated['is_active']
                     : null,
                 branchId: isset($validated['branch_id']) ? (int) $validated['branch_id'] : null,
+                pin: $validated['pin'] ?? null,
+                clearPin: (bool) ($validated['clear_pin'] ?? false),
             ));
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);

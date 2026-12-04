@@ -11,10 +11,24 @@ const router = useRouter();
 
 onMounted(async () => {
     await auth.bootstrap();
+
+    if (auth.isAuthenticated && auth.needsPinSetup) {
+        await router.replace({ name: "backoffice-setup-pin" });
+        return;
+    }
+
     if (!auth.authRequired) {
         return;
     }
-    if (!auth.isAuthenticated || !auth.role) {
+    if (!auth.isAuthenticated) {
+        await router.replace({ name: "backoffice-login" });
+        return;
+    }
+    if (auth.needsPanelSelect) {
+        await router.replace({ name: "backoffice-select-panel" });
+        return;
+    }
+    if (!auth.role) {
         await router.replace({ name: "backoffice-login" });
         return;
     }

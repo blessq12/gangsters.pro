@@ -9,6 +9,13 @@ return [
     'auth_required' => filter_var(env('BACKOFFICE_AUTH_REQUIRED', false), FILTER_VALIDATE_BOOLEAN),
 
     'access' => [
+        // self auth (если попадёт под role middleware)
+        ['method' => 'GET', 'path' => 'auth/me', 'roles' => ['owner', 'administrator', 'kitchen', 'courier']],
+        ['method' => 'POST', 'path' => 'auth/logout', 'roles' => ['owner', 'administrator', 'kitchen', 'courier']],
+        ['method' => 'POST', 'path' => 'auth/pin', 'roles' => ['owner', 'administrator', 'kitchen', 'courier']],
+        ['method' => 'PATCH', 'path' => 'auth/profile', 'roles' => ['owner', 'administrator', 'kitchen', 'courier']],
+        ['method' => 'POST', 'path' => 'auth/password', 'roles' => ['owner', 'administrator', 'kitchen', 'courier']],
+
         // orders — операции
         ['method' => 'POST', 'path' => 'orders/*/accept', 'roles' => ['administrator']],
         ['method' => 'POST', 'path' => 'orders/*/status', 'roles' => ['owner', 'administrator']],
@@ -20,16 +27,7 @@ return [
         ['method' => 'GET', 'path' => 'orders/*', 'roles' => ['owner', 'administrator', 'kitchen', 'courier']],
         ['method' => 'GET', 'path' => 'orders', 'roles' => ['owner', 'administrator']],
 
-        // production to-be (станции) — выше ticket-правил
-        ['method' => 'POST', 'path' => 'production/kitchen/stations/claim', 'roles' => ['kitchen']],
-        ['method' => 'POST', 'path' => 'production/kitchen/stations/release', 'roles' => ['kitchen']],
-        ['method' => 'GET', 'path' => 'production/kitchen/stations/*/board', 'roles' => ['owner', 'administrator', 'kitchen']],
-        ['method' => 'GET', 'path' => 'production/kitchen/queue', 'roles' => ['owner', 'administrator', 'kitchen']],
-        ['method' => 'GET', 'path' => 'production/kitchen/orders', 'roles' => ['owner', 'administrator', 'kitchen']],
-        ['method' => 'POST', 'path' => 'production/kitchen/orders/*/units/*/cooked', 'roles' => ['kitchen']],
-        ['method' => 'POST', 'path' => 'production/kitchen/orders/*/units/*/packed', 'roles' => ['kitchen']],
-
-        // production as-is ticket
+        // production ticket
         ['method' => 'POST', 'path' => 'production/tickets/*/lines/*/done', 'roles' => ['kitchen']],
         ['method' => 'POST', 'path' => 'production/tickets/*/lines/*/pack', 'roles' => ['owner', 'administrator']],
         ['method' => 'POST', 'path' => 'production/tickets/*/*', 'roles' => ['kitchen']],
@@ -50,6 +48,8 @@ return [
         ['method' => 'POST', 'path' => 'catalog/items/*/images', 'roles' => ['owner']],
         ['method' => 'PATCH', 'path' => 'catalog/items/*/images/*', 'roles' => ['owner']],
         ['method' => 'DELETE', 'path' => 'catalog/items/*/images/*', 'roles' => ['owner']],
+        ['method' => 'PATCH', 'path' => 'catalog/products/*/flags', 'roles' => ['owner']],
+        ['method' => 'PATCH', 'path' => 'catalog/products/*/active', 'roles' => ['owner']],
         ['method' => 'POST', 'path' => 'catalog/*', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'catalog/*/*', 'roles' => ['owner']],
         ['method' => 'DELETE', 'path' => 'catalog/*/*', 'roles' => ['owner']],

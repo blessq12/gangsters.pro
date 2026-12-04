@@ -20,7 +20,13 @@ const isDesktop = ref(true);
 /** @type {MediaQueryList|null} */
 let media = null;
 
-const showChrome = computed(() => !route.meta.guest && auth.isAuthenticated);
+const showChrome = computed(
+    () =>
+        !route.meta.guest &&
+        !route.meta.selectPanel &&
+        !route.meta.setupPin &&
+        auth.isAuthenticated,
+);
 
 function readCollapsed() {
     try {

@@ -6,9 +6,7 @@ const module = {
     home: "production-queue",
     nav: [
         { label: "Очередь", routeName: "production-queue", icon: "production", order: 0 },
-        { label: "Станции (пилот)", routeName: "production-stations", icon: "production", order: 1 },
-        { label: "Заказы кухни", routeName: "production-kitchen-orders", icon: "production", order: 2 },
-        { label: "Склад", routeName: "production-warehouse", icon: "warehouse", order: 3 },
+        { label: "Склад", routeName: "production-warehouse", icon: "warehouse", order: 1 },
     ],
     routes: [
         {
@@ -30,18 +28,6 @@ const module = {
                     path: "ticket/:orderId",
                     name: "production-ticket",
                     component: () => import("./screens/TicketScreen.vue"),
-                    meta: { role: "kitchen" },
-                },
-                {
-                    path: "stations",
-                    name: "production-stations",
-                    component: () => import("./screens/StationScreen.vue"),
-                    meta: { role: "kitchen" },
-                },
-                {
-                    path: "kitchen-orders",
-                    name: "production-kitchen-orders",
-                    component: () => import("./screens/KitchenOrdersScreen.vue"),
                     meta: { role: "kitchen" },
                 },
                 {

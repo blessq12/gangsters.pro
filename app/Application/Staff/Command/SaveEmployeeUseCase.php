@@ -7,7 +7,6 @@ use App\Application\Staff\Presenter\EmployeePresenter;
 use App\Domain\Supporting\Staff\Entity\Employee;
 use App\Domain\Supporting\Staff\Enum\StaffRole;
 use App\Domain\Supporting\Staff\Repository\EmployeeRepository;
-use Illuminate\Support\Facades\Hash;
 
 final class SaveEmployeeUseCase
 {
@@ -33,38 +32,38 @@ final class SaveEmployeeUseCase
             throw new \InvalidArgumentException('Некорректный email.');
         }
 
-        $role = StaffRole::tryFrom(trim($dto->role));
-        if (! $role instanceof StaffRole) {
-            throw new \InvalidArgumentException('Некорректная роль.');
-        }
+        $roles = $this->parseRoles($dto->roles);
 
         $branchId = $dto->branchId;
         if ($branchId !== null && $branchId < 1) {
             throw new \InvalidArgumentException('Некорректный филиал.');
         }
 
-        if (
-            ($role === StaffRole::Kitchen || $role === StaffRole::Courier)
-            && $branchId === null
-        ) {
-            throw new \InvalidArgumentException('Для ролей kitchen и courier нужен филиал.');
+        foreach ($roles as $role) {
+            if (
+                ($role === StaffRole::Kitchen || $role === StaffRole::Courier)
+                && $branchId === null
+            ) {
+                throw new \InvalidArgumentException('Для ролей kitchen и courier нужен филиал.');
+            }
         }
 
         if ($dto->id === null) {
-            return $this->create($name, $email, $phone, $role, $branchId, $dto);
+            return $this->create($name, $email, $phone, $roles, $branchId, $dto);
         }
 
-        return $this->update($dto->id, $name, $email, $phone, $role, $branchId, $dto);
+        return $this->update($dto->id, $name, $email, $phone, $roles, $branchId, $dto);
     }
 
     /**
+     * @param  list<StaffRole>  $roles
      * @return array{employee: array<string, mixed>, created: bool}
      */
     private function create(
         string $name,
         string $email,
         ?string $phone,
-        StaffRole $role,
+        array $roles,
         ?int $branchId,
         SaveEmployeeDto $dto,
     ): array {
@@ -77,13 +76,16 @@ final class SaveEmployeeUseCase
             throw new \InvalidArgumentException('Сотрудник с таким email уже существует.');
         }
 
+        $pinHash = $this->resolvePinHashForCreate($dto, $branchId);
+
         $employee = Employee::hire(
             name: $name,
             email: $email,
             phone: $phone,
-            role: $role,
-            passwordHash: Hash::make($password),
+            roles: $roles,
+            passwordHash: password_hash($password, PASSWORD_DEFAULT),
             branchId: $branchId,
+            pinHash: $pinHash,
         );
 
         if ($dto->isActive === false) {
@@ -99,6 +101,7 @@ final class SaveEmployeeUseCase
     }
 
     /**
+     * @param  list<StaffRole>  $roles
      * @return array{employee: array<string, mixed>, created: bool}
      */
     private function update(
@@ -106,7 +109,7 @@ final class SaveEmployeeUseCase
         string $name,
         string $email,
         ?string $phone,
-        StaffRole $role,
+        array $roles,
         ?int $branchId,
         SaveEmployeeDto $dto,
     ): array {
@@ -125,9 +128,10 @@ final class SaveEmployeeUseCase
             if (strlen($dto->password) < 6) {
                 throw new \InvalidArgumentException('Пароль должен быть не короче 6 символов.');
             }
-            $passwordHash = Hash::make($dto->password);
+            $passwordHash = password_hash($dto->password, PASSWORD_DEFAULT);
         }
 
+        $pinHash = $this->resolvePinHashForUpdate($existing, $dto, $branchId);
         $isActive = $dto->isActive ?? $existing->isActive();
 
         $employee = Employee::restore(
@@ -135,11 +139,12 @@ final class SaveEmployeeUseCase
             name: $name,
             email: $email,
             phone: $phone,
-            role: $role,
+            roles: $roles,
             passwordHash: $passwordHash,
             isActive: $isActive,
             createdAt: $existing->createdAt(),
             branchId: $branchId,
+            pinHash: $pinHash,
         );
 
         $this->employees->save($employee);
@@ -148,6 +153,63 @@ final class SaveEmployeeUseCase
             'employee' => $this->presenter->present($employee),
             'created' => false,
         ];
+    }
+
+    /**
+     * @param  list<string>  $raw
+     * @return list<StaffRole>
+     */
+    private function parseRoles(array $raw): array
+    {
+        if ($raw === []) {
+            throw new \InvalidArgumentException('Нужна хотя бы одна роль.');
+        }
+
+        $roles = [];
+        foreach ($raw as $value) {
+            $role = StaffRole::tryFrom(trim((string) $value));
+            if (! $role instanceof StaffRole) {
+                throw new \InvalidArgumentException('Некорректная роль.');
+            }
+            $roles[] = $role;
+        }
+
+        return $roles;
+    }
+
+    private function resolvePinHashForCreate(SaveEmployeeDto $dto, ?int $branchId): ?string
+    {
+        $pin = trim((string) ($dto->pin ?? ''));
+        if ($pin === '') {
+            return null;
+        }
+
+        $this->assertValidPin($pin);
+
+        return password_hash($pin, PASSWORD_DEFAULT);
+    }
+
+    private function resolvePinHashForUpdate(Employee $existing, SaveEmployeeDto $dto, ?int $branchId): ?string
+    {
+        if ($dto->clearPin) {
+            return null;
+        }
+
+        $pin = trim((string) ($dto->pin ?? ''));
+        if ($pin === '') {
+            return $existing->pinHash();
+        }
+
+        $this->assertValidPin($pin);
+
+        return password_hash($pin, PASSWORD_DEFAULT);
+    }
+
+    private function assertValidPin(string $pin): void
+    {
+        if (! preg_match('/^\d{4,6}$/', $pin)) {
+            throw new \InvalidArgumentException('PIN должен быть 4–6 цифр.');
+        }
     }
 
     private function nullable(?string $value): ?string

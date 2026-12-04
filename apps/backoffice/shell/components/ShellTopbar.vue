@@ -1,10 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
-import { useRouter } from "vue-router";
 import { createSearchContext } from "../search/createSearchContext.js";
 import { roleHasGlobalSearch } from "../search/providers/index.js";
-import { useAuthStore } from "../store/authStore";
-import { useSessionStore } from "../store/sessionStore";
+import AccountMenu from "./AccountMenu.vue";
 import BranchMenuModal from "./menu/BranchMenuModal.vue";
 import GlobalSearchPanel from "./search/GlobalSearchPanel.vue";
 import ShellIcon from "./ShellIcon.vue";
@@ -17,28 +15,9 @@ const props = defineProps({
 
 const emit = defineEmits(["toggle-sidebar"]);
 
-const auth = useAuthStore();
-const session = useSessionStore();
-const router = useRouter();
 const { role, branchId, ensureContext } = createSearchContext();
 
 const menuOpen = ref(false);
-
-const roleLabels = {
-    owner: "Владелец",
-    administrator: "Администратор",
-    kitchen: "Кухня",
-    courier: "Курьер",
-};
-
-const roleLabel = computed(() => roleLabels[auth.role] ?? "");
-
-const userInitial = computed(() =>
-    String(auth.employee?.name ?? "")
-        .trim()
-        .charAt(0)
-        .toUpperCase(),
-);
 
 const showBranchMenu = computed(
     () => (role.value === "administrator" || role.value === "owner") && branchId.value != null,
@@ -56,12 +35,6 @@ const toggleLabel = computed(() => {
 onMounted(() => {
     ensureContext();
 });
-
-async function logout() {
-    await auth.logout();
-    session.clear();
-    await router.push({ name: "backoffice-login" });
-}
 </script>
 
 <template>
@@ -103,26 +76,7 @@ async function logout() {
             >
                 <ShellIcon name="catalog" class="h-5 w-5" />
             </button>
-            <div v-if="auth.employee" class="flex min-w-0 items-center gap-3">
-                <div class="hidden min-w-0 text-right sm:block">
-                    <p class="truncate text-sm font-medium text-bo-fg">{{ auth.employee.name }}</p>
-                    <p v-if="roleLabel" class="truncate text-xs text-bo-muted">{{ roleLabel }}</p>
-                </div>
-                <span
-                    class="flex h-10 w-10 shrink-0 items-center justify-center bg-bo-elevated text-sm font-semibold text-bo-fg"
-                    aria-hidden="true"
-                >
-                    {{ userInitial }}
-                </span>
-            </div>
-            <span class="hidden h-6 w-px bg-bo-border sm:block" aria-hidden="true" />
-            <button
-                type="button"
-                class="inline-flex h-10 items-center px-4 text-sm font-medium text-bo-muted transition-colors hover:bg-bo-accent-soft hover:text-bo-fg"
-                @click="logout"
-            >
-                Выход
-            </button>
+            <AccountMenu />
         </div>
     </header>
 

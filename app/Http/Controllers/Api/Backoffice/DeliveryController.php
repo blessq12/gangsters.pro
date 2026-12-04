@@ -120,7 +120,8 @@ final class DeliveryController extends Controller
     {
         $forCourierId = null;
         $user = $request->user('sanctum');
-        if ($user instanceof EmployeeModel && (string) $user->role === StaffRole::Courier->value) {
+        $activeRole = (string) $request->attributes->get('backoffice_active_role', '');
+        if ($user instanceof EmployeeModel && $activeRole === StaffRole::Courier->value) {
             $forCourierId = (int) $user->id;
         }
 

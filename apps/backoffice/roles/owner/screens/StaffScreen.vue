@@ -24,7 +24,7 @@ const filterBranchId = ref("");
 const columns = [
     { key: "name", label: "Имя" },
     { key: "email", label: "Email" },
-    { key: "role", label: "Роль", width: "130px" },
+    { key: "roles", label: "Роли", width: "220px" },
     { key: "branch", label: "Филиал", width: "220px" },
     { key: "is_active", label: "Активен", width: "100px" },
     { key: "actions", label: "", width: "72px" },
@@ -42,6 +42,7 @@ const branchById = computed(() => {
 const tableRows = computed(() =>
     rows.value.map((row) => ({
         ...row,
+        roles: Array.isArray(row.roles) && row.roles.length > 0 ? row.roles : [row.role].filter(Boolean),
         branch: formatBranch(row.branch_id),
     })),
 );
@@ -132,8 +133,15 @@ onMounted(async () => {
                 :loading="listApi.loading"
                 empty-text="Нет сотрудников"
             >
-                <template #cell-role="{ value }">
-                    <UiBadge :variant="roleVariant(value)" :text="String(value)" />
+                <template #cell-roles="{ value }">
+                    <div class="flex flex-wrap gap-1">
+                        <UiBadge
+                            v-for="role in value"
+                            :key="role"
+                            :variant="roleVariant(role)"
+                            :text="String(role)"
+                        />
+                    </div>
                 </template>
                 <template #cell-is_active="{ value }">
                     <UiBadge

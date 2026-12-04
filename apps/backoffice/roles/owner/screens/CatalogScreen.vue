@@ -1,12 +1,11 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
-import { deleteProduct } from "../../../api/catalog.js";
+import { deleteProduct, updateProductActive, updateProductFlags } from "../../../api/catalog.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useClientList } from "../../../shell/composables/useClientList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
 import ShellIcon from "../../../shell/components/ShellIcon.vue";
-import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
 import UiConfirmDialog from "../../../shell/components/ui/UiConfirmDialog.vue";
@@ -32,6 +31,8 @@ const { searchQuery, page, perPage, total, pageItems, setItems } = useClientList
 const confirmOpen = ref(false);
 /** @type {import('vue').Ref<{ id: number, title: string }|null>} */
 const deleteTarget = ref(null);
+/** @type {Record<number, boolean>} */
+const flagsBusyById = reactive({});
 
 const columns = [
     { key: "name", label: "Название" },
@@ -40,6 +41,13 @@ const columns = [
     { key: "actions", label: "", width: "112px" },
 ];
 
+/** @param {boolean} on */
+function flagChipClass(on) {
+    return on
+        ? "border-bo-accent/60 bg-bo-accent/15 text-bo-fg"
+        : "border-bo-border bg-white/[0.04] text-bo-muted hover:border-bo-border-strong hover:text-bo-fg";
+}
+
 const deleteConfirmMessage = computed(() => {
     const target = deleteTarget.value;
     if (!target) {
@@ -47,6 +55,71 @@ const deleteConfirmMessage = computed(() => {
     }
     return `Удалить «${target.title}»? Это действие нельзя отменить.`;
 });
+
+function isRowBusy(rowId) {
+    return Boolean(flagsBusyById[Number(rowId)]);
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ * @param {'is_roll'|'is_hot'} key
+ * @param {boolean} nextValue
+ */
+async function toggleFlag(row, key, nextValue) {
+    const id = Number(row.id);
+    if (!Number.isFinite(id) || id < 1 || isRowBusy(id)) {
+        return;
+    }
+
+    const previous = {
+        is_roll: Boolean(row.is_roll),
+        is_hot: Boolean(row.is_hot),
+    };
+
+    row[key] = nextValue;
+    const payload = {
+        is_roll: Boolean(row.is_roll),
+        is_hot: Boolean(row.is_hot),
+    };
+
+    flagsBusyById[id] = true;
+    try {
+        const saved = await updateProductFlags(id, payload);
+        row.is_roll = Boolean(saved?.is_roll ?? payload.is_roll);
+        row.is_hot = Boolean(saved?.is_hot ?? payload.is_hot);
+    } catch (err) {
+        row.is_roll = previous.is_roll;
+        row.is_hot = previous.is_hot;
+        toast.error(err instanceof Error ? err.message : "Не удалось сохранить флаги");
+    } finally {
+        delete flagsBusyById[id];
+    }
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ * @param {boolean} nextActive
+ */
+async function toggleActive(row, nextActive) {
+    const id = Number(row.id);
+    if (!Number.isFinite(id) || id < 1 || isRowBusy(id)) {
+        return;
+    }
+
+    const previousStatus = String(row.status ?? "archived");
+    row.status = nextActive ? "active" : "archived";
+
+    flagsBusyById[id] = true;
+    try {
+        const saved = await updateProductActive(id, { is_active: nextActive });
+        row.status = String(saved?.status ?? (nextActive ? "active" : "archived"));
+    } catch (err) {
+        row.status = previousStatus;
+        toast.error(err instanceof Error ? err.message : "Не удалось сохранить активность");
+    } finally {
+        delete flagsBusyById[id];
+    }
+}
 
 async function load() {
     try {
@@ -66,10 +139,6 @@ function openEdit(row) {
 }
 
 function askDelete(row) {
-    if (row.is_system) {
-        toast.error("Системный товар нельзя удалить");
-        return;
-    }
     deleteTarget.value = { id: Number(row.id), title: String(row.name || `#${row.id}`) };
     confirmOpen.value = true;
 }
@@ -121,16 +190,48 @@ onMounted(load);
                 empty-text="Ничего не найдено"
             >
                 <template #cell-flags="{ row }">
-                    <div class="flex flex-wrap gap-1">
-                        <UiBadge v-if="row.is_roll" variant="neutral" text="ролл" />
-                        <span v-if="!row.is_roll" class="text-bo-muted">—</span>
+                    <div class="flex flex-wrap gap-1.5" @click.stop>
+                        <button
+                            type="button"
+                            role="switch"
+                            class="inline-flex h-7 items-center border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                            :class="flagChipClass(Boolean(row.is_roll))"
+                            :aria-checked="Boolean(row.is_roll) ? 'true' : 'false'"
+                            :aria-label="Boolean(row.is_roll) ? 'Ролл: да' : 'Ролл: нет'"
+                            :disabled="isRowBusy(row.id)"
+                            @click="toggleFlag(row, 'is_roll', !Boolean(row.is_roll))"
+                        >
+                            ролл
+                        </button>
+                        <button
+                            type="button"
+                            role="switch"
+                            class="inline-flex h-7 items-center border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                            :class="flagChipClass(Boolean(row.is_hot))"
+                            :aria-checked="Boolean(row.is_hot) ? 'true' : 'false'"
+                            :aria-label="Boolean(row.is_hot) ? 'Горячее: да' : 'Горячее: нет'"
+                            :disabled="isRowBusy(row.id)"
+                            @click="toggleFlag(row, 'is_hot', !Boolean(row.is_hot))"
+                        >
+                            горячее
+                        </button>
                     </div>
                 </template>
-                <template #cell-status="{ value }">
-                    <UiBadge
-                        :variant="value === 'active' ? 'success' : 'neutral'"
-                        :text="String(value)"
-                    />
+                <template #cell-status="{ row }">
+                    <div @click.stop>
+                        <button
+                            type="button"
+                            role="switch"
+                            class="inline-flex h-7 items-center border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                            :class="flagChipClass(row.status === 'active')"
+                            :aria-checked="row.status === 'active' ? 'true' : 'false'"
+                            :aria-label="row.status === 'active' ? 'Активен: да' : 'Активен: нет'"
+                            :disabled="isRowBusy(row.id)"
+                            @click="toggleActive(row, row.status !== 'active')"
+                        >
+                            активен
+                        </button>
+                    </div>
                 </template>
                 <template #cell-actions="{ row }">
                     <div class="flex flex-wrap gap-1">
@@ -146,7 +247,6 @@ onMounted(load);
                             class="!h-9 !px-2.5"
                             title="Удалить"
                             aria-label="Удалить"
-                            :disabled="row.is_system"
                             @click.stop="askDelete(row)"
                         >
                             <ShellIcon name="trash" class="h-4 w-4" />

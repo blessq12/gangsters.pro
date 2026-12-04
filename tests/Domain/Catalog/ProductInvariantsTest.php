@@ -18,22 +18,24 @@ final class ProductInvariantsTest extends TestCase
         Product::create(name: '  ', status: ProductStatus::Active);
     }
 
-    public function test_assert_can_delete_блокирует_system(): void
+    public function test_флаги_is_roll_и_is_hot_по_умолчанию_false(): void
     {
-        $product = Product::restore(
-            id: 1,
-            name: 'Системный',
-            slug: 'system',
-            sku: null,
+        $product = Product::create(name: 'Ролл', status: ProductStatus::Active);
+
+        $this->assertFalse($product->isHot());
+        $this->assertFalse($product->isRoll());
+    }
+
+    public function test_флаг_is_hot_на_create(): void
+    {
+        $product = Product::create(
+            name: 'Суп',
             status: ProductStatus::Active,
-            isSystem: true,
-            isRoll: false,
-            description: null,
-            nutrition: null,
+            isHot: true,
         );
 
-        $this->expectException(\InvalidArgumentException::class);
-        $product->assertCanDelete();
+        $this->assertTrue($product->isHot());
+        $this->assertFalse($product->isRoll());
     }
 
     public function test_assign_id_один_раз(): void

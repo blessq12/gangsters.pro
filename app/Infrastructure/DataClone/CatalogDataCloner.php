@@ -105,8 +105,8 @@ final class CatalogDataCloner
                     'sku' => $product->sku,
                     'description' => $product->description,
                     'status' => (string) $product->status,
-                    'is_system' => (bool) $product->is_system,
                     'is_roll' => (bool) $product->meta_counts_as_roll,
+                    'is_hot' => false,
                     'weight' => $product->weight !== null ? (int) $product->weight : null,
                     'nutrition' => json_encode([
                         'calories' => (float) $product->calories,

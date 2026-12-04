@@ -88,3 +88,26 @@ export function updateProduct(id, payload, images = {}) {
 export function deleteProduct(id) {
     return request("DELETE", `/catalog/products/${id}`);
 }
+
+/**
+ * Точечное обновление флагов товара (листинг owner).
+ * @param {number|string} id
+ * @param {{ is_roll: boolean, is_hot: boolean }} flags
+ */
+export function updateProductFlags(id, flags) {
+    return request("PATCH", `/catalog/products/${id}/flags`, {
+        is_roll: Boolean(flags.is_roll),
+        is_hot: Boolean(flags.is_hot),
+    });
+}
+
+/**
+ * Точечное обновление активности товара (status active|archived).
+ * @param {number|string} id
+ * @param {{ is_active: boolean }} payload
+ */
+export function updateProductActive(id, payload) {
+    return request("PATCH", `/catalog/products/${id}/active`, {
+        is_active: Boolean(payload.is_active),
+    });
+}

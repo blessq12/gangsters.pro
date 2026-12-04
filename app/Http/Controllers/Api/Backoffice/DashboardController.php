@@ -34,7 +34,8 @@ final class DashboardController extends Controller
     private function resolveBranchId(Request $request): int|null|false
     {
         $user = $request->user('sanctum');
-        if ($user instanceof EmployeeModel && (string) $user->role === StaffRole::Administrator->value) {
+        $activeRole = (string) $request->attributes->get('backoffice_active_role', '');
+        if ($user instanceof EmployeeModel && $activeRole === StaffRole::Administrator->value) {
             $id = (int) ($user->branch_id ?? 0);
 
             return $id > 0 ? $id : false;

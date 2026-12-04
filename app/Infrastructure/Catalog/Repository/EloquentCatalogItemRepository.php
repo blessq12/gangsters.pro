@@ -121,7 +121,6 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
         if (! $product->hasId()) {
             $row = new CatalogItemModel;
             $row->slug = $this->uniqueItemSlug($product->name());
-            $row->is_system = false;
             $this->fillRowFromProduct($row, $product, preserveArchivedAt: false);
             if ($row->sku === null || trim((string) $row->sku) === '') {
                 $row->sku = $row->slug;
@@ -272,7 +271,6 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
         if ($product === null) {
             throw new \InvalidArgumentException('Товар не найден.');
         }
-        $product->assertCanDelete();
 
         $paths = [];
         $images = CatalogItemImageModel::query()->where('item_id', $id)->get();
@@ -307,6 +305,7 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
             'description' => $payload['description'],
             'weight' => $payload['weight'],
             'is_roll' => $payload['is_roll'],
+            'is_hot' => $payload['is_hot'],
             'archived_at' => $archivedAt,
         ]);
 
