@@ -29,8 +29,11 @@ final class OrderCommercialRulesPresenter
             ],
             'complement' => [
                 'is_active' => (bool) ($complement['is_active'] ?? false),
-                'rolls_per_set' => (int) ($complement['rolls_per_set'] ?? 0),
+                'trigger_tag' => $rules->complementTriggerTag(),
+                'units_per_set' => $rules->complementUnitsPerSet(),
+                'rolls_per_set' => $rules->complementUnitsPerSet(),
                 'max_sets' => (int) ($complement['max_sets'] ?? 0),
+                'offer_tag' => $rules->complementOfferTag(),
             ],
         ];
     }

@@ -535,7 +535,7 @@ final class Order
     }
 
     /**
-     * @return list<array{product_id: int, name: string, quantity: int}>
+     * @return list<array{product_id: int, name: string, quantity: int, is_hot: bool, line_type: string, size_code: string|null, size_label: string|null}>
      */
     private function productionLineSnapshots(): array
     {
@@ -545,6 +545,10 @@ final class Order
                 'product_id' => $line->productId(),
                 'name' => $line->name(),
                 'quantity' => $line->quantity(),
+                'is_hot' => $line->isHot(),
+                'line_type' => $line->lineType()->value,
+                'size_code' => $line->sizeCode(),
+                'size_label' => $line->sizeLabel(),
             ];
         }
 

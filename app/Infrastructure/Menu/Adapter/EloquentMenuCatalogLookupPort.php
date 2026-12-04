@@ -52,4 +52,21 @@ final class EloquentMenuCatalogLookupPort implements MenuCatalogLookupPort
 
         return $weights;
     }
+
+    public function activeSizeCodes(int $productId): array
+    {
+        $product = $this->catalog->findProductById($productId);
+        if (! $product instanceof Product) {
+            return [];
+        }
+
+        $codes = [];
+        foreach ($product->sizeGrid() as $size) {
+            if ($size->isActive()) {
+                $codes[] = $size->code();
+            }
+        }
+
+        return $codes;
+    }
 }

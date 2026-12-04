@@ -3,23 +3,24 @@
 namespace App\Infrastructure\Warehouse\Adapter;
 
 use App\Domain\Supporting\Catalog\Entity\Product;
+use App\Domain\Supporting\Catalog\Entity\Set;
 use App\Domain\Supporting\Catalog\Entity\TechCard;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
+use App\Domain\Supporting\Catalog\Repository\SetRepository;
 use App\Domain\Supporting\Catalog\Repository\TechCardRepository;
-use App\Domain\Supporting\Menu\Entity\BranchSet;
-use App\Domain\Supporting\Menu\Repository\BranchSetRepository;
 use App\Domain\Supporting\Warehouse\Port\ProductRecipeSnapshotPort;
 use Illuminate\Support\Facades\Log;
 
 /**
- * ACL: раскрытие техкарт Catalog (+ сеты Menu) в потребности ингредиентов для Warehouse.
+ * ACL: раскрытие техкарт Catalog (+ сеты Catalog) в потребности ингредиентов для Warehouse.
+ * TechCard выбирается по (product_id, size_code).
  */
 final class CatalogProductRecipeSnapshotPort implements ProductRecipeSnapshotPort
 {
     public function __construct(
         private readonly CatalogItemRepository $catalog,
         private readonly TechCardRepository $techCards,
-        private readonly BranchSetRepository $branchSets,
+        private readonly SetRepository $sets,
     ) {}
 
     public function resolveNeeds(int $branchId, array $lines): array
@@ -33,8 +34,10 @@ final class CatalogProductRecipeSnapshotPort implements ProductRecipeSnapshotPor
             if ($entryId < 1 || $quantity < 1) {
                 continue;
             }
+            $sizeCode = isset($line['size_code']) ? trim((string) $line['size_code']) : '';
+            $sizeCode = $sizeCode !== '' ? $sizeCode : null;
 
-            foreach ($this->needsForEntry($branchId, $entryId, (float) $quantity) as $need) {
+            foreach ($this->needsForEntry($branchId, $entryId, (float) $quantity, $sizeCode) as $need) {
                 $key = $need['ingredient_ref'].'|'.$need['unit'];
                 if (! isset($aggregated[$key])) {
                     $aggregated[$key] = $need;
@@ -51,19 +54,33 @@ final class CatalogProductRecipeSnapshotPort implements ProductRecipeSnapshotPor
     /**
      * @return list<array{ingredient_ref: string, quantity: float, unit: string}>
      */
-    private function needsForEntry(int $branchId, int $entryId, float $lineQuantity): array
+    private function needsForEntry(int $branchId, int $entryId, float $lineQuantity, ?string $sizeCode): array
     {
         $product = $this->catalog->findProductById($entryId);
         if ($product instanceof Product) {
+            $resolvedSize = $sizeCode;
+            if ($product->hasSizeGrid()) {
+                if ($resolvedSize === null) {
+                    Log::info('Warehouse recipe: size_code required for sized product', [
+                        'product_id' => $entryId,
+                    ]);
+
+                    return [];
+                }
+            } else {
+                $resolvedSize = null;
+            }
+
             return $this->scaleCard(
-                $this->techCards->findByProductId($entryId),
+                $this->techCards->findByProductAndSize($entryId, $resolvedSize),
                 $lineQuantity,
                 $entryId,
+                $resolvedSize,
             );
         }
 
-        $set = $this->branchSets->findById($branchId, $entryId);
-        if (! $set instanceof BranchSet) {
+        $set = $this->sets->findById($entryId);
+        if (! $set instanceof Set) {
             Log::info('Warehouse recipe: entry not product or set', [
                 'branch_id' => $branchId,
                 'entry_id' => $entryId,
@@ -73,17 +90,11 @@ final class CatalogProductRecipeSnapshotPort implements ProductRecipeSnapshotPor
         }
 
         $needs = [];
-        $memberIds = [];
         foreach ($set->lines() as $setLine) {
-            $memberIds[] = $setLine->catalogItemId();
-        }
-        $cards = $this->techCards->findByProductIds($memberIds);
-
-        foreach ($set->lines() as $setLine) {
-            $memberId = $setLine->catalogItemId();
+            $memberId = $setLine->productId();
             $qty = $lineQuantity * (float) $setLine->quantity();
-            $card = $cards[$memberId] ?? null;
-            foreach ($this->scaleCard($card, $qty, $memberId) as $need) {
+            $card = $this->techCards->findByProductAndSize($memberId, $setLine->sizeCode());
+            foreach ($this->scaleCard($card, $qty, $memberId, $setLine->sizeCode()) as $need) {
                 $needs[] = $need;
             }
         }
@@ -94,11 +105,12 @@ final class CatalogProductRecipeSnapshotPort implements ProductRecipeSnapshotPor
     /**
      * @return list<array{ingredient_ref: string, quantity: float, unit: string}>
      */
-    private function scaleCard(?TechCard $card, float $multiplier, int $productId): array
+    private function scaleCard(?TechCard $card, float $multiplier, int $productId, ?string $sizeCode): array
     {
         if (! $card instanceof TechCard || $card->isEmpty()) {
             Log::info('Warehouse recipe: no tech card for product', [
                 'product_id' => $productId,
+                'size_code' => $sizeCode,
             ]);
 
             return [];

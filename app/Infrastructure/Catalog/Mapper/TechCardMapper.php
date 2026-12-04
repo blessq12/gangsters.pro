@@ -23,6 +23,12 @@ final class TechCardMapper
             );
         }
 
-        return TechCard::forProduct((int) $row->product_id, $lines);
+        $sizeCode = $row->size_code !== null ? trim((string) $row->size_code) : null;
+
+        return TechCard::forProduct(
+            (int) $row->product_id,
+            $lines,
+            $sizeCode !== '' ? $sizeCode : null,
+        );
     }
 }

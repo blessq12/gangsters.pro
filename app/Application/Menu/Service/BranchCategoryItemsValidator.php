@@ -2,18 +2,20 @@
 
 namespace App\Application\Menu\Service;
 
+use App\Domain\Supporting\Catalog\Repository\SetRepository;
 use App\Domain\Supporting\Menu\Enum\BranchMenuEntryKind;
 use App\Domain\Supporting\Menu\Port\MenuCatalogLookupPort;
-use App\Domain\Supporting\Menu\Repository\BranchSetRepository;
+use App\Domain\Supporting\Menu\Repository\BranchSetOfferRepository;
 
 /**
- * Проверяет, что позиции категории ссылаются на существующие товары каталога и наборы филиала.
+ * Позиции категории: product из Catalog; set — Catalog Set + offer на филиале.
  */
 final class BranchCategoryItemsValidator
 {
     public function __construct(
         private readonly MenuCatalogLookupPort $catalog,
-        private readonly BranchSetRepository $sets,
+        private readonly SetRepository $sets,
+        private readonly BranchSetOfferRepository $setOffers,
     ) {}
 
     /**
@@ -32,8 +34,11 @@ final class BranchCategoryItemsValidator
                     }
                     break;
                 case BranchMenuEntryKind::Set:
-                    if ($this->sets->findById($branchId, $entryId) === null) {
-                        throw new \InvalidArgumentException('Набор филиала не найден: '.$entryId.'.');
+                    if ($this->sets->findById($entryId) === null) {
+                        throw new \InvalidArgumentException('Набор каталога не найден: '.$entryId.'.');
+                    }
+                    if ($this->setOffers->find($branchId, $entryId) === null) {
+                        throw new \InvalidArgumentException('Оффер набора на филиале не найден: '.$entryId.'.');
                     }
                     break;
                 case null:

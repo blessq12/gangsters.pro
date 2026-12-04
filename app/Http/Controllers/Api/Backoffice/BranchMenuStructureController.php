@@ -7,7 +7,9 @@ use App\Application\Menu\Command\DeleteBranchSetUseCase;
 use App\Application\Menu\Command\DeleteBranchTagUseCase;
 use App\Application\Menu\Command\ReorderBranchCategoriesUseCase;
 use App\Application\Menu\Command\ReplaceBranchCategoryItemsUseCase;
+use App\Application\Menu\Command\SaveBranchCategoryPlacementUseCase;
 use App\Application\Menu\Command\SaveBranchCategoryUseCase;
+use App\Application\Menu\Command\SaveBranchSetOfferUseCase;
 use App\Application\Menu\Command\SaveBranchSetUseCase;
 use App\Application\Menu\Command\SaveBranchTagUseCase;
 use App\Application\Menu\DTO\SaveBranchCategoryDto;
@@ -115,6 +117,52 @@ final class BranchMenuStructureController extends Controller
         }
     }
 
+    public function upsertCategoryPlacement(
+        int $branchId,
+        Request $request,
+        SaveBranchCategoryPlacementUseCase $useCase,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'category_id' => ['required', 'integer', 'min:1'],
+            'sort_order' => ['required', 'integer', 'min:0'],
+            'is_included' => ['required', 'boolean'],
+        ]);
+
+        try {
+            return response()->json($useCase->execute(
+                $branchId,
+                (int) $validated['category_id'],
+                (int) $validated['sort_order'],
+                (bool) $validated['is_included'],
+            ));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function upsertSetOffer(
+        int $branchId,
+        int $id,
+        Request $request,
+        SaveBranchSetOfferUseCase $useCase,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'is_available' => ['required', 'boolean'],
+            'price_kopecks' => ['required', 'integer', 'min:0'],
+        ]);
+
+        try {
+            return response()->json($useCase->execute(
+                $branchId,
+                $id,
+                (bool) $validated['is_available'],
+                (int) $validated['price_kopecks'],
+            ));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
     // ───────── Теги ─────────
 
     public function indexTags(int $branchId, ListBranchTagsUseCase $useCase): JsonResponse
@@ -205,9 +253,6 @@ final class BranchMenuStructureController extends Controller
             'slug' => ['nullable', 'string', 'max:255'],
             'sort_order' => ['required', 'integer', 'min:0'],
             'is_active' => ['required', 'boolean'],
-            'is_accompanying' => ['sometimes', 'boolean'],
-            'is_complement' => ['sometimes', 'boolean'],
-            'is_gift' => ['sometimes', 'boolean'],
             'items' => ['sometimes', 'array'],
             'items.*.entry_kind' => ['required', 'string', 'in:product,set'],
             'items.*.entry_id' => ['required', 'integer', 'min:1'],
@@ -222,9 +267,6 @@ final class BranchMenuStructureController extends Controller
                 slug: $validated['slug'] ?? null,
                 sortOrder: (int) $validated['sort_order'],
                 isActive: (bool) $validated['is_active'],
-                isAccompanying: (bool) ($validated['is_accompanying'] ?? false),
-                isComplement: (bool) ($validated['is_complement'] ?? false),
-                isGift: (bool) ($validated['is_gift'] ?? false),
                 items: array_key_exists('items', $validated)
                     ? $this->normalizeCategoryItems($validated['items'])
                     : null,

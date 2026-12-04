@@ -29,6 +29,7 @@ final class KitchenTicketAssigneeTest extends TestCase
         $ticket->assignId(5);
         $ticket->start(77, 2);
 
+        $ticket->markLineStartWork(101, 99, 2);
         $ticket->markLineDone(101, 99, 2);
 
         $this->assertSame(KitchenTicketStatus::Completed, $ticket->status());

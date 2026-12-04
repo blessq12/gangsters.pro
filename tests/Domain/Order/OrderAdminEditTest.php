@@ -57,10 +57,10 @@ final class OrderAdminEditTest extends TestCase
         $order->recalculate(
             rules: $this->rules(),
             facts: new OrderFormationFacts(
-                isRollByProductId: [1 => true],
                 complements: [],
                 giftCandidates: [['product_id' => 20, 'name' => 'Подарок']],
                 gift: ['product_id' => 20, 'name' => 'Подарок'],
+                rollsPerUnitByLineId: [1 => 1],
             ),
             channel: 'pickup',
             at: new DateTimeImmutable('2026-11-19 12:00:00'),
@@ -171,7 +171,7 @@ final class OrderAdminEditTest extends TestCase
                 'is_active' => false,
             ],
             complementSetBenefit: [
-                'rolls_per_set' => 4,
+                'units_per_set' => 4,
                 'max_sets' => 0,
                 'is_active' => false,
             ],

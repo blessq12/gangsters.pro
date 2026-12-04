@@ -15,7 +15,15 @@ final class KitchenTicketLine
         private readonly int $productId,
         private readonly string $name,
         private readonly int $quantity,
+        private readonly bool $isHot,
+        private readonly ?int $setId,
+        private readonly ?string $setName,
+        private readonly ?string $setRef,
+        private readonly ?string $sizeCode,
+        private readonly ?string $sizeLabel,
         private KitchenTicketLineStatus $status,
+        private ?int $inProgressBy,
+        private ?DateTimeImmutable $inProgressAt,
         private ?int $doneBy,
         private ?DateTimeImmutable $doneAt,
         private ?int $packedBy,
@@ -32,16 +40,53 @@ final class KitchenTicketLine
         if ($this->quantity < 1) {
             throw new \InvalidArgumentException('Количество в тикете должно быть не меньше 1.');
         }
+
+        if ($this->setId !== null && $this->setId < 1) {
+            throw new \InvalidArgumentException('setId должен быть положительным.');
+        }
+
+        if ($this->setName !== null && trim($this->setName) === '') {
+            throw new \InvalidArgumentException('setName не может быть пустым.');
+        }
+
+        if ($this->setRef !== null && trim($this->setRef) === '') {
+            throw new \InvalidArgumentException('setRef не может быть пустым.');
+        }
+
+        if ($this->sizeCode !== null && trim($this->sizeCode) === '') {
+            throw new \InvalidArgumentException('sizeCode не может быть пустым.');
+        }
+
+        if ($this->sizeLabel !== null && trim($this->sizeLabel) === '') {
+            throw new \InvalidArgumentException('sizeLabel не может быть пустым.');
+        }
     }
 
-    public static function snapshot(int $productId, string $name, int $quantity): self
-    {
+    public static function snapshot(
+        int $productId,
+        string $name,
+        int $quantity,
+        bool $isHot = false,
+        ?int $setId = null,
+        ?string $setName = null,
+        ?string $setRef = null,
+        ?string $sizeCode = null,
+        ?string $sizeLabel = null,
+    ): self {
         return new self(
             id: null,
             productId: $productId,
             name: $name,
             quantity: $quantity,
+            isHot: $isHot,
+            setId: $setId,
+            setName: $setName,
+            setRef: $setRef,
+            sizeCode: $sizeCode,
+            sizeLabel: $sizeLabel,
             status: KitchenTicketLineStatus::Queued,
+            inProgressBy: null,
+            inProgressAt: null,
             doneBy: null,
             doneAt: null,
             packedBy: null,
@@ -54,18 +99,34 @@ final class KitchenTicketLine
         int $productId,
         string $name,
         int $quantity,
+        bool $isHot,
         KitchenTicketLineStatus $status,
+        ?int $inProgressBy,
+        ?DateTimeImmutable $inProgressAt,
         ?int $doneBy,
         ?DateTimeImmutable $doneAt,
         ?int $packedBy,
         ?DateTimeImmutable $packedAt,
+        ?int $setId = null,
+        ?string $setName = null,
+        ?string $setRef = null,
+        ?string $sizeCode = null,
+        ?string $sizeLabel = null,
     ): self {
         return new self(
             id: $id,
             productId: $productId,
             name: $name,
             quantity: $quantity,
+            isHot: $isHot,
+            setId: $setId,
+            setName: $setName,
+            setRef: $setRef,
+            sizeCode: $sizeCode,
+            sizeLabel: $sizeLabel,
             status: $status,
+            inProgressBy: $inProgressBy,
+            inProgressAt: $inProgressAt,
             doneBy: $doneBy,
             doneAt: $doneAt,
             packedBy: $packedBy,
@@ -115,9 +176,49 @@ final class KitchenTicketLine
         return $this->quantity;
     }
 
+    public function isHot(): bool
+    {
+        return $this->isHot;
+    }
+
+    public function setId(): ?int
+    {
+        return $this->setId;
+    }
+
+    public function setName(): ?string
+    {
+        return $this->setName;
+    }
+
+    public function setRef(): ?string
+    {
+        return $this->setRef;
+    }
+
+    public function sizeCode(): ?string
+    {
+        return $this->sizeCode !== null ? trim($this->sizeCode) : null;
+    }
+
+    public function sizeLabel(): ?string
+    {
+        return $this->sizeLabel !== null ? trim($this->sizeLabel) : null;
+    }
+
     public function status(): KitchenTicketLineStatus
     {
         return $this->status;
+    }
+
+    public function inProgressBy(): ?int
+    {
+        return $this->inProgressBy;
+    }
+
+    public function inProgressAt(): ?DateTimeImmutable
+    {
+        return $this->inProgressAt;
     }
 
     public function doneBy(): ?int
@@ -145,6 +246,37 @@ final class KitchenTicketLine
         return $this->packedBy !== null && $this->packedAt !== null;
     }
 
+    public function startWork(int $employeeId, ?DateTimeImmutable $at = null): void
+    {
+        if ($employeeId < 1) {
+            throw new \InvalidArgumentException('employeeId должен быть положительным.');
+        }
+
+        if ($this->status === KitchenTicketLineStatus::Cancelled) {
+            throw new \LogicException('Отменённую позицию нельзя взять в работу.');
+        }
+
+        if ($this->status === KitchenTicketLineStatus::Done) {
+            throw new \LogicException('Позиция уже приготовлена.');
+        }
+
+        if ($this->status === KitchenTicketLineStatus::InProgress) {
+            throw new \LogicException(
+                $this->inProgressBy === $employeeId
+                    ? 'Позиция уже в вашей работе.'
+                    : 'Позицию уже взял другой повар.',
+            );
+        }
+
+        if ($this->status !== KitchenTicketLineStatus::Queued) {
+            throw new \LogicException('Взять в работу можно только позицию из очереди.');
+        }
+
+        $this->status = KitchenTicketLineStatus::InProgress;
+        $this->inProgressBy = $employeeId;
+        $this->inProgressAt = $at ?? new DateTimeImmutable;
+    }
+
     public function markDone(int $employeeId, ?DateTimeImmutable $at = null): void
     {
         if ($employeeId < 1) {
@@ -157,6 +289,36 @@ final class KitchenTicketLine
 
         if ($this->status === KitchenTicketLineStatus::Done) {
             throw new \LogicException('Позиция уже приготовлена.');
+        }
+
+        if ($this->status === KitchenTicketLineStatus::Queued) {
+            throw new \LogicException('Сначала возьми позицию в работу.');
+        }
+
+        if ($this->status !== KitchenTicketLineStatus::InProgress) {
+            throw new \LogicException('Готовой можно отметить только позицию в работе.');
+        }
+
+        if ($this->inProgressBy !== $employeeId) {
+            throw new \LogicException('Готовой можно отметить только свою позицию.');
+        }
+
+        $this->status = KitchenTicketLineStatus::Done;
+        $this->doneBy = $employeeId;
+        $this->doneAt = $at ?? new DateTimeImmutable;
+    }
+
+    /**
+     * Deprecated complete(): queued → done без claim. Не трогает in_progress чужих линий.
+     */
+    public function forceDoneFromQueued(int $employeeId, ?DateTimeImmutable $at = null): void
+    {
+        if ($employeeId < 1) {
+            throw new \InvalidArgumentException('employeeId должен быть положительным.');
+        }
+
+        if ($this->status !== KitchenTicketLineStatus::Queued) {
+            return;
         }
 
         $this->status = KitchenTicketLineStatus::Done;
@@ -189,6 +351,8 @@ final class KitchenTicketLine
         }
 
         $this->status = KitchenTicketLineStatus::Cancelled;
+        $this->inProgressBy = null;
+        $this->inProgressAt = null;
         $this->doneBy = null;
         $this->doneAt = null;
         $this->packedBy = null;

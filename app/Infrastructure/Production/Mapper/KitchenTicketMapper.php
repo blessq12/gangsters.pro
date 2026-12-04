@@ -34,6 +34,30 @@ final class KitchenTicketMapper
             if ($packedBy !== null && $packedBy < 1) {
                 $packedBy = null;
             }
+            $inProgressBy = $lineRow->in_progress_by !== null ? (int) $lineRow->in_progress_by : null;
+            if ($inProgressBy !== null && $inProgressBy < 1) {
+                $inProgressBy = null;
+            }
+            $setId = $lineRow->set_id !== null ? (int) $lineRow->set_id : null;
+            if ($setId !== null && $setId < 1) {
+                $setId = null;
+            }
+            $setName = $lineRow->set_name !== null ? trim((string) $lineRow->set_name) : null;
+            if ($setName === '') {
+                $setName = null;
+            }
+            $setRef = $lineRow->set_ref !== null ? trim((string) $lineRow->set_ref) : null;
+            if ($setRef === '') {
+                $setRef = null;
+            }
+            $sizeCode = $lineRow->size_code !== null ? trim((string) $lineRow->size_code) : null;
+            if ($sizeCode === '') {
+                $sizeCode = null;
+            }
+            $sizeLabel = $lineRow->size_label !== null ? trim((string) $lineRow->size_label) : null;
+            if ($sizeLabel === '') {
+                $sizeLabel = null;
+            }
 
             $statusValue = (string) ($lineRow->status ?? KitchenTicketLineStatus::Queued->value);
             $lineStatus = KitchenTicketLineStatus::tryFrom($statusValue) ?? KitchenTicketLineStatus::Queued;
@@ -43,7 +67,12 @@ final class KitchenTicketMapper
                 productId: (int) $lineRow->product_id,
                 name: (string) $lineRow->name,
                 quantity: (int) $lineRow->quantity,
+                isHot: (bool) ($lineRow->is_hot ?? false),
                 status: $lineStatus,
+                inProgressBy: $inProgressBy,
+                inProgressAt: $lineRow->in_progress_at !== null
+                    ? DateTimeImmutable::createFromInterface($lineRow->in_progress_at)
+                    : null,
                 doneBy: $doneBy,
                 doneAt: $lineRow->done_at !== null
                     ? DateTimeImmutable::createFromInterface($lineRow->done_at)
@@ -52,6 +81,11 @@ final class KitchenTicketMapper
                 packedAt: $lineRow->packed_at !== null
                     ? DateTimeImmutable::createFromInterface($lineRow->packed_at)
                     : null,
+                setId: $setId,
+                setName: $setName,
+                setRef: $setRef,
+                sizeCode: $sizeCode,
+                sizeLabel: $sizeLabel,
             );
         }
 
@@ -87,8 +121,16 @@ final class KitchenTicketMapper
                 'product_id' => $line->productId(),
                 'name' => $line->name(),
                 'quantity' => $line->quantity(),
+                'is_hot' => $line->isHot(),
+                'set_id' => $line->setId(),
+                'set_name' => $line->setName(),
+                'set_ref' => $line->setRef(),
+                'size_code' => $line->sizeCode(),
+                'size_label' => $line->sizeLabel(),
                 'position' => $index,
                 'status' => $line->status()->value,
+                'in_progress_by' => $line->inProgressBy(),
+                'in_progress_at' => $line->inProgressAt()?->format('Y-m-d H:i:s'),
                 'done_by' => $line->doneBy(),
                 'done_at' => $line->doneAt()?->format('Y-m-d H:i:s'),
                 'packed_by' => $line->packedBy(),

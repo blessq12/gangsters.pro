@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
-import { deleteProduct, updateProductActive, updateProductFlags } from "../../../api/catalog.js";
+import { deleteProduct, updateProductActive } from "../../../api/catalog.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useClientList } from "../../../shell/composables/useClientList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
@@ -36,10 +36,16 @@ const flagsBusyById = reactive({});
 
 const columns = [
     { key: "name", label: "Название" },
-    { key: "flags", label: "Флаги", width: "160px" },
+    { key: "sizes", label: "Размеры", width: "110px" },
     { key: "status", label: "Статус", width: "110px" },
     { key: "actions", label: "", width: "112px" },
 ];
+
+/** @param {Record<string, unknown>} row */
+function sizeCount(row) {
+    const grid = Array.isArray(row?.size_grid) ? row.size_grid : [];
+    return grid.filter((size) => size?.is_active !== false).length;
+}
 
 /** @param {boolean} on */
 function flagChipClass(on) {
@@ -58,42 +64,6 @@ const deleteConfirmMessage = computed(() => {
 
 function isRowBusy(rowId) {
     return Boolean(flagsBusyById[Number(rowId)]);
-}
-
-/**
- * @param {Record<string, unknown>} row
- * @param {'is_roll'|'is_hot'} key
- * @param {boolean} nextValue
- */
-async function toggleFlag(row, key, nextValue) {
-    const id = Number(row.id);
-    if (!Number.isFinite(id) || id < 1 || isRowBusy(id)) {
-        return;
-    }
-
-    const previous = {
-        is_roll: Boolean(row.is_roll),
-        is_hot: Boolean(row.is_hot),
-    };
-
-    row[key] = nextValue;
-    const payload = {
-        is_roll: Boolean(row.is_roll),
-        is_hot: Boolean(row.is_hot),
-    };
-
-    flagsBusyById[id] = true;
-    try {
-        const saved = await updateProductFlags(id, payload);
-        row.is_roll = Boolean(saved?.is_roll ?? payload.is_roll);
-        row.is_hot = Boolean(saved?.is_hot ?? payload.is_hot);
-    } catch (err) {
-        row.is_roll = previous.is_roll;
-        row.is_hot = previous.is_hot;
-        toast.error(err instanceof Error ? err.message : "Не удалось сохранить флаги");
-    } finally {
-        delete flagsBusyById[id];
-    }
 }
 
 /**
@@ -189,33 +159,14 @@ onMounted(load);
                 :loading="catalogApi.loading"
                 empty-text="Ничего не найдено"
             >
-                <template #cell-flags="{ row }">
-                    <div class="flex flex-wrap gap-1.5" @click.stop>
-                        <button
-                            type="button"
-                            role="switch"
-                            class="inline-flex h-7 items-center border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                            :class="flagChipClass(Boolean(row.is_roll))"
-                            :aria-checked="Boolean(row.is_roll) ? 'true' : 'false'"
-                            :aria-label="Boolean(row.is_roll) ? 'Ролл: да' : 'Ролл: нет'"
-                            :disabled="isRowBusy(row.id)"
-                            @click="toggleFlag(row, 'is_roll', !Boolean(row.is_roll))"
-                        >
-                            ролл
-                        </button>
-                        <button
-                            type="button"
-                            role="switch"
-                            class="inline-flex h-7 items-center border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                            :class="flagChipClass(Boolean(row.is_hot))"
-                            :aria-checked="Boolean(row.is_hot) ? 'true' : 'false'"
-                            :aria-label="Boolean(row.is_hot) ? 'Горячее: да' : 'Горячее: нет'"
-                            :disabled="isRowBusy(row.id)"
-                            @click="toggleFlag(row, 'is_hot', !Boolean(row.is_hot))"
-                        >
-                            горячее
-                        </button>
-                    </div>
+                <template #cell-sizes="{ row }">
+                    <span
+                        v-if="sizeCount(row) > 0"
+                        class="inline-flex h-7 items-center border border-bo-accent/40 bg-bo-accent/10 px-2.5 text-xs text-bo-fg"
+                    >
+                        {{ sizeCount(row) }} порц.
+                    </span>
+                    <span v-else class="text-xs text-bo-muted">—</span>
                 </template>
                 <template #cell-status="{ row }">
                     <div @click.stop>

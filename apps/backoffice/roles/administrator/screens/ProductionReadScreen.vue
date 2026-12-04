@@ -12,6 +12,10 @@ import UiModal from "../../../shell/components/ui/UiModal.vue";
 import UiPagination from "../../../shell/components/ui/UiPagination.vue";
 import UiTable from "../../../shell/components/ui/UiTable.vue";
 import {
+    groupTicketLinesBySet,
+    setPackedProgress,
+} from "../../../shell/domain/groupTicketLinesBySet.js";
+import {
     orderStatusLabel,
     orderStatusVariant,
     ticketHint,
@@ -102,6 +106,21 @@ function canPackLine(line) {
         !line.packed_by
     );
 }
+
+/**
+ * @param {Array<Record<string, unknown>>} groupLines
+ */
+function setProgressLabel(groupLines) {
+    const progress = setPackedProgress(groupLines);
+    if (progress.complete) {
+        return "набор собран";
+    }
+    return `собрано ${progress.packed}/${progress.total}`;
+}
+
+const detailSections = computed(() =>
+    groupTicketLinesBySet(Array.isArray(detail.value?.lines) ? detail.value.lines : []),
+);
 
 async function onPackLine(line) {
     if (!canPackLine(line) || !detail.value?.order_id) {
@@ -213,31 +232,88 @@ onMounted(async () => {
                 <p v-if="detail.order?.status">
                     Заказ: {{ orderStatusLabel(detail.order.status) }}
                 </p>
-                <ul class="space-y-2">
-                    <li
-                        v-for="line in detail.lines ?? []"
-                        :key="line.id ?? `${line.product_id}-${line.name}`"
-                        class="flex flex-wrap items-center justify-between gap-2 border border-bo-border px-3 py-2"
-                    >
-                        <span>
-                            {{ line.name || `Позиция #${line.product_id}` }} × {{ line.quantity }}
-                            <span class="ml-2 text-bo-muted">{{ line.status || "queued" }}</span>
-                            <span v-if="line.done_by" class="ml-2 text-emerald-300">
-                                кухня #{{ line.done_by }}
-                            </span>
-                            <span v-if="line.packed_by" class="ml-2 text-amber-300">
-                                сборка #{{ line.packed_by }}
-                            </span>
-                        </span>
-                        <UiButton
-                            v-if="canPackLine(line)"
-                            :disabled="actionApi.loading"
-                            @click="onPackLine(line)"
+                <div class="space-y-3">
+                    <template v-for="section in detailSections" :key="section.key">
+                        <div
+                            v-if="section.type === 'set'"
+                            class="space-y-2 border border-bo-border bg-black/10 p-3"
                         >
-                            На месте
-                        </UiButton>
-                    </li>
-                </ul>
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex min-w-0 flex-wrap items-center gap-2">
+                                    <UiBadge variant="warning" text="Набор" />
+                                    <span class="truncate font-medium text-bo-fg">{{
+                                        section.set_name
+                                    }}</span>
+                                </div>
+                                <span
+                                    class="shrink-0 text-xs"
+                                    :class="
+                                        setPackedProgress(section.lines).complete
+                                            ? 'text-emerald-300'
+                                            : 'text-bo-muted'
+                                    "
+                                >
+                                    {{ setProgressLabel(section.lines) }}
+                                </span>
+                            </div>
+                            <ul class="space-y-2">
+                                <li
+                                    v-for="line in section.lines"
+                                    :key="line.id ?? `${line.product_id}-${line.name}`"
+                                    class="flex flex-wrap items-center justify-between gap-2 border border-bo-border bg-black/20 px-3 py-2"
+                                >
+                                    <span>
+                                        {{ line.name || `Позиция #${line.product_id}` }} ×
+                                        {{ line.quantity }}
+                                        <span class="ml-2 text-bo-muted">{{
+                                            line.status || "queued"
+                                        }}</span>
+                                        <span v-if="line.done_by" class="ml-2 text-emerald-300">
+                                            кухня #{{ line.done_by }}
+                                        </span>
+                                        <span v-if="line.packed_by" class="ml-2 text-amber-300">
+                                            сборка #{{ line.packed_by }}
+                                        </span>
+                                    </span>
+                                    <UiButton
+                                        v-if="canPackLine(line)"
+                                        :disabled="actionApi.loading"
+                                        @click="onPackLine(line)"
+                                    >
+                                        На месте
+                                    </UiButton>
+                                </li>
+                            </ul>
+                        </div>
+                        <div
+                            v-else
+                            class="flex flex-wrap items-center justify-between gap-2 border border-bo-border bg-black/20 px-3 py-2"
+                        >
+                            <span>
+                                {{
+                                    section.line.name || `Позиция #${section.line.product_id}`
+                                }}
+                                × {{ section.line.quantity }}
+                                <span class="ml-2 text-bo-muted">{{
+                                    section.line.status || "queued"
+                                }}</span>
+                                <span v-if="section.line.done_by" class="ml-2 text-emerald-300">
+                                    кухня #{{ section.line.done_by }}
+                                </span>
+                                <span v-if="section.line.packed_by" class="ml-2 text-amber-300">
+                                    сборка #{{ section.line.packed_by }}
+                                </span>
+                            </span>
+                            <UiButton
+                                v-if="canPackLine(section.line)"
+                                :disabled="actionApi.loading"
+                                @click="onPackLine(section.line)"
+                            >
+                                На месте
+                            </UiButton>
+                        </div>
+                    </template>
+                </div>
                 <p v-if="detail.order?.comment" class="text-bo-muted">
                     Комментарий: {{ detail.order.comment }}
                 </p>

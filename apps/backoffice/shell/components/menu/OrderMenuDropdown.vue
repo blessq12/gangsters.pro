@@ -14,10 +14,16 @@ const props = defineProps({
     disabled: { type: Boolean, default: false },
 });
 
+/**
+ * Emit add: BranchMenuSelectPayload
+ */
 const emit = defineEmits(["add"]);
 
 const pickerOpen = ref(false);
 const rootEl = ref(/** @type {HTMLElement|null} */ (null));
+/** @type {import('vue').Ref<Record<string, unknown>|null>} */
+const sizePickItem = ref(null);
+const sizeCode = ref("");
 
 const categoriesForSearch = computed(() => {
     if (Array.isArray(props.categories) && props.categories.length > 0) {
@@ -34,27 +40,67 @@ const { query, dropdownHits, resetSearch } = useBranchMenuSearch({
     categories: categoriesForSearch,
 });
 
+const sizeOptions = computed(() =>
+    Array.isArray(sizePickItem.value?.sizes) ? sizePickItem.value.sizes : [],
+);
+
 function openPicker() {
     if (props.disabled) {
         return;
     }
     pickerOpen.value = true;
+    sizePickItem.value = null;
+    sizeCode.value = "";
     resetSearch();
 }
 
 function closePicker() {
     pickerOpen.value = false;
+    sizePickItem.value = null;
+    sizeCode.value = "";
     resetSearch();
 }
 
 /**
  * @param {Record<string, unknown>} item
  */
-function pickItem(item) {
+function openItem(item) {
+    if (item.kind === "product" && item.has_sizes) {
+        sizePickItem.value = item;
+        sizeCode.value = String(item.sizes?.[0]?.code || "");
+        return;
+    }
     emit("add", {
-        id: Number(item.id),
         kind: String(item.kind || "product"),
+        id: Number(item.id),
+        product_id: Number(item.id),
         name: String(item.name || `Товар #${item.id}`),
+        size_code: null,
+        size_label: null,
+        price_rubles: item.price_rubles ?? null,
+        price_kopecks: item.price_kopecks ?? null,
+    });
+    closePicker();
+}
+
+function confirmSize() {
+    const item = sizePickItem.value;
+    if (!item) {
+        return;
+    }
+    const size = sizeOptions.value.find((row) => String(row.code) === sizeCode.value);
+    if (!size) {
+        return;
+    }
+    emit("add", {
+        kind: "product",
+        id: Number(item.id),
+        product_id: Number(item.id),
+        name: `${item.name} · ${size.label}`,
+        size_code: String(size.code),
+        size_label: String(size.label),
+        price_rubles: size.price_rubles ?? null,
+        price_kopecks: size.price_kopecks ?? null,
     });
     closePicker();
 }
@@ -112,15 +158,46 @@ onBeforeUnmount(() => {
                     placeholder="Поиск: название, состав, техкарта"
                 />
             </div>
-            <p v-if="loading" class="px-3 py-4 text-sm text-bo-muted">Загрузка меню…</p>
-            <p v-else-if="dropdownHits.length === 0" class="px-3 py-4 text-sm text-bo-muted">
-                Ничего не найдено
-            </p>
-            <ul v-else class="max-h-64 overflow-y-auto">
-                <li v-for="item in dropdownHits" :key="item.key || `${item.kind}:${item.id}`">
-                    <BranchMenuProductTile :item="item" dense @select="pickItem" />
-                </li>
-            </ul>
+
+            <div v-if="sizePickItem" class="space-y-3 border-b border-bo-border p-3">
+                <button
+                    type="button"
+                    class="text-sm text-bo-muted hover:text-bo-fg"
+                    @click="sizePickItem = null"
+                >
+                    ← {{ sizePickItem.name }}
+                </button>
+                <p class="text-xs uppercase tracking-wide text-bo-muted">Выбери размер</p>
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        v-for="size in sizeOptions"
+                        :key="size.code"
+                        type="button"
+                        class="border px-3 py-2 text-sm"
+                        :class="
+                            sizeCode === size.code
+                                ? 'border-bo-accent bg-bo-accent/15 text-bo-fg'
+                                : 'border-bo-border text-bo-muted'
+                        "
+                        @click="sizeCode = size.code"
+                    >
+                        {{ size.label }} · {{ size.price_rubles }} ₽
+                    </button>
+                </div>
+                <UiButton :disabled="!sizeCode" @click="confirmSize">Добавить</UiButton>
+            </div>
+
+            <template v-else>
+                <p v-if="loading" class="px-3 py-4 text-sm text-bo-muted">Загрузка меню…</p>
+                <p v-else-if="dropdownHits.length === 0" class="px-3 py-4 text-sm text-bo-muted">
+                    Ничего не найдено
+                </p>
+                <ul v-else class="max-h-64 overflow-y-auto">
+                    <li v-for="item in dropdownHits" :key="item.key || `${item.kind}:${item.id}`">
+                        <BranchMenuProductTile :item="item" dense @open="openItem" />
+                    </li>
+                </ul>
+            </template>
         </div>
     </div>
 </template>

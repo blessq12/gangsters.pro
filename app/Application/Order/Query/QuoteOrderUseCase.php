@@ -200,7 +200,6 @@ class QuoteOrderUseCase
             }
         }
 
-        $menuById = $this->menu->findByBranchAndItemIds($branchId, array_values(array_unique($productIds)));
         $products = $this->menu->findActiveProductsByIds(array_values(array_unique($productIds)));
         $sets = $this->menu->findAvailableSetsByBranchAndIds($branchId, array_values(array_unique($setIds)));
 
@@ -229,18 +228,51 @@ class QuoteOrderUseCase
                 continue;
             }
 
-            $menuItem = $menuById[$id] ?? null;
-            if ($menuItem === null || ! ($menuItem['is_available'] ?? false)) {
-                throw new \InvalidArgumentException(sprintf('Товар #%d недоступен в меню филиала.', $id));
-            }
             $product = $products[$id] ?? null;
             if ($product === null) {
                 throw new \InvalidArgumentException(sprintf('Товар #%d недоступен.', $id));
             }
+
+            $sizeGrid = is_array($product['size_grid'] ?? null) ? $product['size_grid'] : [];
+            $sizeCode = isset($line['size_code']) ? trim((string) $line['size_code']) : '';
+            $sizeCode = $sizeCode !== '' ? $sizeCode : null;
+            $sizeLabel = null;
+
+            if ($sizeGrid !== []) {
+                if ($sizeCode === null) {
+                    throw new \InvalidArgumentException(sprintf('Для товара #%d нужен size_code.', $id));
+                }
+                $matched = null;
+                foreach ($sizeGrid as $size) {
+                    if (! is_array($size)) {
+                        continue;
+                    }
+                    if ((string) ($size['code'] ?? '') === $sizeCode && (bool) ($size['is_active'] ?? true)) {
+                        $matched = $size;
+                        break;
+                    }
+                }
+                if ($matched === null) {
+                    throw new \InvalidArgumentException(sprintf('Размер %s недоступен для товара #%d.', $sizeCode, $id));
+                }
+                $sizeLabel = (string) ($matched['label'] ?? $sizeCode);
+            } elseif ($sizeCode !== null) {
+                throw new \InvalidArgumentException(sprintf('Товар #%d не имеет сетки размеров.', $id));
+            }
+
+            $menuItem = $this->menu->findOffer($branchId, $id, $sizeCode);
+            if ($menuItem === null || ! ($menuItem['is_available'] ?? false)) {
+                throw new \InvalidArgumentException(sprintf('Товар #%d недоступен в меню филиала.', $id));
+            }
+
             $unitKopecks = (int) $menuItem['price_kopecks'];
             $unit = intdiv($unitKopecks, 100);
             $itemsTotalRubles += $unit * $quantity;
-            $cartLine = $this->productLine($product, $quantity, $unit, 'regular');
+            $displayName = $product['name'];
+            if ($sizeLabel !== null) {
+                $displayName = $displayName.' · '.$sizeLabel;
+            }
+            $cartLine = $this->productLine($product, $quantity, $unit, 'regular', $displayName, $sizeCode, $sizeLabel);
             $cartLine['unit_price_kopecks'] = $unitKopecks;
             $cartLines[] = $cartLine;
             $promoLines[] = ['product_id' => $id, 'quantity' => $quantity];
@@ -263,12 +295,16 @@ class QuoteOrderUseCase
             $kopecks = isset($raw['unit_price_kopecks'])
                 ? (int) $raw['unit_price_kopecks']
                 : (int) ($raw['unit_price_rubles'] ?? 0) * 100;
+            $sizeCode = isset($raw['size_code']) ? trim((string) $raw['size_code']) : '';
+            $sizeLabel = isset($raw['size_label']) ? trim((string) $raw['size_label']) : '';
             $lines[] = new OrderLine(
                 productId: (int) $raw['product_id'],
                 name: (string) ($raw['product_name'] ?? ''),
                 unitPriceKopecks: $kopecks,
                 quantity: max(1, (int) ($raw['quantity'] ?? 1)),
                 lineType: $type,
+                sizeCode: $sizeCode !== '' ? $sizeCode : null,
+                sizeLabel: $sizeLabel !== '' ? $sizeLabel : null,
             );
         }
 
@@ -490,19 +526,30 @@ class QuoteOrderUseCase
      * @param  array{id: int, name: string, sku: string|null, images: list<string>}  $product
      * @return array<string, mixed>
      */
-    private function productLine(array $product, int $quantity, int $unitPriceRubles, string $kind): array
-    {
+    private function productLine(
+        array $product,
+        int $quantity,
+        int $unitPriceRubles,
+        string $kind,
+        ?string $displayName = null,
+        ?string $sizeCode = null,
+        ?string $sizeLabel = null,
+    ): array {
         return [
             'product_id' => $product['id'],
-            'product_name' => $product['name'],
+            'product_name' => $displayName ?? $product['name'],
             'quantity' => $quantity,
             'unit_price_rubles' => $unitPriceRubles,
             'line_total_rubles' => $unitPriceRubles * $quantity,
             'sku' => $product['sku'],
             'images' => $product['images'],
+            'size_code' => $sizeCode,
+            'size_label' => $sizeLabel,
             'payload' => [
                 'kind' => $kind,
                 'catalog_kind' => 'product',
+                'size_code' => $sizeCode,
+                'size_label' => $sizeLabel,
             ],
         ];
     }

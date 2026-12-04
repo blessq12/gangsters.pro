@@ -2,11 +2,14 @@
 
 namespace App\Infrastructure\DataClone;
 
+use App\Domain\Supporting\Catalog\SystemTagCodes;
+use App\Infrastructure\Catalog\Support\SystemCatalogTags;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * PRD_* → CAT_items + CMP_branch_* (меню филиала).
+ * PRD_* → Catalog (CAT_items/categories/tags/sets) + Menu projection филиала.
+ * meta_counts_as_roll → тег roll; товары категорий is_addon/is_accompanying → complement_pool/accompanying_pool.
  */
 final class CatalogDataCloner
 {
@@ -64,32 +67,46 @@ final class CatalogDataCloner
         ): void {
             DB::statement('SET FOREIGN_KEY_CHECKS=0');
 
-            DB::table('CMP_branch_entry_tags')->delete();
-            DB::table('CMP_branch_category_items')->delete();
-            DB::table('CMP_branch_set_lines')->delete();
-            DB::table('CMP_branch_sets')->where('branch_id', $branchId)->delete();
-            DB::table('CMP_branch_tags')->where('branch_id', $branchId)->delete();
-            DB::table('CMP_branch_categories')->where('branch_id', $branchId)->delete();
+            DB::table('CMP_branch_entry_tag_assigns')->where('branch_id', $branchId)->delete();
+            DB::table('CMP_branch_category_entries')->where('branch_id', $branchId)->delete();
+            DB::table('CMP_branch_set_offers')->where('branch_id', $branchId)->delete();
+            DB::table('CMP_branch_category_placements')->where('branch_id', $branchId)->delete();
             DB::table('CMP_branch_menu_items')->where('branch_id', $branchId)->delete();
+            DB::table('CAT_set_lines')->delete();
+            DB::table('CAT_sets')->delete();
+            DB::table('CAT_product_tags')->delete();
+            DB::table('CAT_tags')->delete();
+            DB::table('CAT_categories')->delete();
             DB::table('CAT_tech_card_lines')->delete();
             DB::table('CAT_tech_cards')->delete();
             DB::table('CAT_item_images')->delete();
             DB::table('CAT_items')->delete();
+
+            $rollProductIds = [];
+            /** @var array<int, string> $poolTagByCategoryId */
+            $poolTagByCategoryId = [];
+            /** @var array<string, list<int>> $poolProductIds */
+            $poolProductIds = [];
 
             foreach ($products as $product) {
                 $id = (int) $product->id;
                 $kind = (string) $product->catalog_kind;
 
                 if ($kind === 'set') {
-                    DB::table('CMP_branch_sets')->insert([
+                    DB::table('CAT_sets')->insert([
                         'id' => $id,
-                        'branch_id' => $branchId,
                         'name' => (string) $product->name,
                         'slug' => (string) $product->slug,
                         'description' => $product->description,
+                        'status' => (string) $product->status,
+                        'created_at' => $product->created_at,
+                        'updated_at' => $product->updated_at,
+                    ]);
+                    DB::table('CMP_branch_set_offers')->insert([
+                        'branch_id' => $branchId,
+                        'set_id' => $id,
                         'is_available' => (string) $product->status === 'active',
                         'price_kopecks' => $this->rublesToKopecks($product->price),
-                        'status' => (string) $product->status,
                         'created_at' => $product->created_at,
                         'updated_at' => $product->updated_at,
                     ]);
@@ -105,8 +122,6 @@ final class CatalogDataCloner
                     'sku' => $product->sku,
                     'description' => $product->description,
                     'status' => (string) $product->status,
-                    'is_roll' => (bool) $product->meta_counts_as_roll,
-                    'is_hot' => false,
                     'weight' => $product->weight !== null ? (int) $product->weight : null,
                     'nutrition' => json_encode([
                         'calories' => (float) $product->calories,
@@ -121,6 +136,9 @@ final class CatalogDataCloner
                     'updated_at' => $product->updated_at,
                 ]);
                 $stats['products']++;
+                if ((bool) $product->meta_counts_as_roll) {
+                    $rollProductIds[] = $id;
+                }
 
                 if ($product->price !== null) {
                     DB::table('CMP_branch_menu_items')->insert([
@@ -163,16 +181,26 @@ final class CatalogDataCloner
             }
 
             foreach ($categories as $category) {
-                DB::table('CMP_branch_categories')->insert([
+                if ((bool) $category->is_accompanying) {
+                    $poolTagByCategoryId[(int) $category->id] = SystemTagCodes::ACCOMPANYING_POOL;
+                } elseif ((bool) $category->is_addon) {
+                    $poolTagByCategoryId[(int) $category->id] = SystemTagCodes::COMPLEMENT_POOL;
+                }
+
+                DB::table('CAT_categories')->insert([
                     'id' => (int) $category->id,
-                    'branch_id' => $branchId,
                     'name' => (string) $category->name,
                     'slug' => (string) $category->slug,
-                    'sort_order' => (int) $category->sort_order,
                     'is_active' => (bool) $category->is_active,
-                    'is_accompanying' => (bool) $category->is_accompanying,
-                    'is_complement' => (bool) $category->is_addon,
-                    'is_gift' => false,
+                    'sort_order' => (int) $category->sort_order,
+                    'created_at' => $category->created_at,
+                    'updated_at' => $category->updated_at,
+                ]);
+                DB::table('CMP_branch_category_placements')->insert([
+                    'branch_id' => $branchId,
+                    'category_id' => (int) $category->id,
+                    'sort_order' => (int) $category->sort_order,
+                    'is_included' => (bool) $category->is_active,
                     'created_at' => $category->created_at,
                     'updated_at' => $category->updated_at,
                 ]);
@@ -186,15 +214,18 @@ final class CatalogDataCloner
                     continue;
                 }
 
-                $entryKind = $kind === 'set' ? 'set' : 'product';
-                DB::table('CMP_branch_category_items')->insert([
-                    'id' => (int) $link->id,
+                DB::table('CMP_branch_category_entries')->insert([
+                    'branch_id' => $branchId,
                     'category_id' => (int) $link->category_id,
-                    'entry_kind' => $entryKind,
+                    'entry_kind' => $kind === 'set' ? 'set' : 'product',
                     'entry_id' => $productId,
                     'sort_order' => (int) $link->sort_order,
                 ]);
                 $stats['category_items']++;
+                $poolTag = $poolTagByCategoryId[(int) $link->category_id] ?? null;
+                if ($kind === 'product' && $poolTag !== null) {
+                    $poolProductIds[$poolTag][] = $productId;
+                }
             }
 
             foreach ($setLines as $line) {
@@ -207,19 +238,17 @@ final class CatalogDataCloner
                     continue;
                 }
 
-                DB::table('CMP_branch_set_lines')->insert([
-                    'id' => (int) $line->id,
+                DB::table('CAT_set_lines')->insert([
                     'set_id' => $setId,
-                    'catalog_item_id' => $catalogItemId,
+                    'product_id' => $catalogItemId,
                     'quantity' => (int) $line->quantity,
                 ]);
                 $stats['set_lines']++;
             }
 
             foreach ($tags as $tag) {
-                DB::table('CMP_branch_tags')->insert([
+                DB::table('CAT_tags')->insert([
                     'id' => (int) $tag->id,
-                    'branch_id' => $branchId,
                     'code' => (string) $tag->code,
                     'label' => (string) $tag->label,
                     'color' => (string) $tag->color,
@@ -231,6 +260,12 @@ final class CatalogDataCloner
                 $stats['tags']++;
             }
 
+            $systemTagIds = SystemCatalogTags::ensure();
+            SystemCatalogTags::assign($systemTagIds[SystemTagCodes::ROLL], $rollProductIds);
+            foreach ($poolProductIds as $poolTag => $productIds) {
+                SystemCatalogTags::assign($systemTagIds[$poolTag], $productIds);
+            }
+
             foreach ($productTags as $link) {
                 $productId = (int) $link->product_id;
                 $kind = $kindById[$productId] ?? null;
@@ -238,8 +273,8 @@ final class CatalogDataCloner
                     continue;
                 }
 
-                DB::table('CMP_branch_entry_tags')->insert([
-                    'id' => (int) $link->id,
+                DB::table('CMP_branch_entry_tag_assigns')->insert([
+                    'branch_id' => $branchId,
                     'tag_id' => (int) $link->tag_id,
                     'entry_kind' => $kind === 'set' ? 'set' : 'product',
                     'entry_id' => $productId,

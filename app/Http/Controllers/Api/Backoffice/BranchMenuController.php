@@ -36,6 +36,7 @@ final class BranchMenuController extends Controller
         $validated = $request->validate([
             'is_available' => ['required', 'boolean'],
             'price_kopecks' => ['required', 'integer', 'min:0'],
+            'size_code' => ['sometimes', 'nullable', 'string', 'max:64'],
         ]);
 
         try {
@@ -44,6 +45,7 @@ final class BranchMenuController extends Controller
                 catalogItemId: $catalogItemId,
                 isAvailable: (bool) $validated['is_available'],
                 priceKopecks: (int) $validated['price_kopecks'],
+                sizeCode: isset($validated['size_code']) ? (string) $validated['size_code'] : null,
             ));
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);

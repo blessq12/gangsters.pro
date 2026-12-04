@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\Api\Backoffice\AuthController;
 use App\Http\Controllers\Api\Backoffice\BranchMenuController;
+use App\Http\Controllers\Api\Backoffice\BranchEntryTagController;
 use App\Http\Controllers\Api\Backoffice\BranchMenuStructureController;
+use App\Http\Controllers\Api\Backoffice\CatalogReferenceController;
 use App\Http\Controllers\Api\Backoffice\CatalogController;
 use App\Http\Controllers\Api\Backoffice\ClientController;
 use App\Http\Controllers\Api\Backoffice\CompanyController;
@@ -77,6 +79,9 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                 ->whereNumber('orderId');
             Route::post('production/tickets/{orderId}/complete', [ProductionController::class, 'complete'])
                 ->whereNumber('orderId');
+            Route::post('production/tickets/{orderId}/lines/{lineId}/start', [ProductionController::class, 'markLineStart'])
+                ->whereNumber('orderId')
+                ->whereNumber('lineId');
             Route::post('production/tickets/{orderId}/lines/{lineId}/done', [ProductionController::class, 'markLineDone'])
                 ->whereNumber('orderId')
                 ->whereNumber('lineId');
@@ -105,8 +110,6 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
             Route::post('catalog/products', [CatalogController::class, 'storeProduct']);
             Route::put('catalog/products/{id}', [CatalogController::class, 'updateProduct'])
                 ->whereNumber('id');
-            Route::patch('catalog/products/{id}/flags', [CatalogController::class, 'updateProductFlags'])
-                ->whereNumber('id');
             Route::patch('catalog/products/{id}/active', [CatalogController::class, 'updateProductActive'])
                 ->whereNumber('id');
             Route::delete('catalog/products/{id}', [CatalogController::class, 'destroyProduct'])
@@ -120,6 +123,29 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
             Route::delete('catalog/items/{id}/images/{imageId}', [CatalogController::class, 'destroyItemImage'])
                 ->whereNumber('id')
                 ->whereNumber('imageId');
+
+            Route::get('catalog/categories', [CatalogReferenceController::class, 'indexCategories']);
+            Route::post('catalog/categories', [CatalogReferenceController::class, 'storeCategory']);
+            Route::put('catalog/categories/{id}', [CatalogReferenceController::class, 'updateCategory'])
+                ->whereNumber('id');
+            Route::delete('catalog/categories/{id}', [CatalogReferenceController::class, 'destroyCategory'])
+                ->whereNumber('id');
+
+            Route::get('catalog/tags', [CatalogReferenceController::class, 'indexTags']);
+            Route::post('catalog/tags', [CatalogReferenceController::class, 'storeTag']);
+            Route::put('catalog/tags/{id}', [CatalogReferenceController::class, 'updateTag'])
+                ->whereNumber('id');
+            Route::delete('catalog/tags/{id}', [CatalogReferenceController::class, 'destroyTag'])
+                ->whereNumber('id');
+
+            Route::get('catalog/sets', [CatalogReferenceController::class, 'indexSets']);
+            Route::post('catalog/sets', [CatalogReferenceController::class, 'storeSet']);
+            Route::get('catalog/sets/{id}', [CatalogReferenceController::class, 'showSet'])
+                ->whereNumber('id');
+            Route::put('catalog/sets/{id}', [CatalogReferenceController::class, 'updateSet'])
+                ->whereNumber('id');
+            Route::delete('catalog/sets/{id}', [CatalogReferenceController::class, 'destroySet'])
+                ->whereNumber('id');
 
             Route::get('company', [CompanyController::class, 'show']);
             Route::post('company', [CompanyController::class, 'store']);
@@ -154,6 +180,7 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                     ->whereNumber('id');
                 Route::put('categories/{id}/items', [BranchMenuStructureController::class, 'replaceCategoryItems'])
                     ->whereNumber('id');
+                Route::put('category-placements', [BranchMenuStructureController::class, 'upsertCategoryPlacement']);
 
                 Route::get('tags', [BranchMenuStructureController::class, 'indexTags']);
                 Route::post('tags', [BranchMenuStructureController::class, 'storeTag']);
@@ -168,8 +195,13 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                     ->whereNumber('id');
                 Route::put('sets/{id}', [BranchMenuStructureController::class, 'updateSet'])
                     ->whereNumber('id');
+                Route::put('sets/{id}/offer', [BranchMenuStructureController::class, 'upsertSetOffer'])
+                    ->whereNumber('id');
                 Route::delete('sets/{id}', [BranchMenuStructureController::class, 'destroySet'])
                     ->whereNumber('id');
+
+                Route::get('entry-tags', [BranchEntryTagController::class, 'show']);
+                Route::put('entry-tags', [BranchEntryTagController::class, 'sync']);
             });
 
             Route::get('company/documents', [CompanyController::class, 'listDocuments']);

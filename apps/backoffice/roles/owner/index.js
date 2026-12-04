@@ -7,7 +7,7 @@ const module = {
     nav: [
         { label: "Дашборд", routeName: "owner-dashboard", icon: "dashboard", order: 1 },
         { label: "Заказы", routeName: "owner-orders", icon: "orders", order: 2 },
-        { label: "Каталог", routeName: "owner-menu", icon: "menu", order: 3 },
+        { label: "Каталог", routeName: "owner-catalog", icon: "catalog", order: 3 },
         { label: "Компания", routeName: "owner-company", icon: "company", order: 4 },
         { label: "Доставка", routeName: "owner-delivery", icon: "delivery", order: 5 },
         { label: "Маркетинг", routeName: "owner-marketing", icon: "marketing", order: 6 },
@@ -46,14 +46,45 @@ const module = {
                     meta: { role: "owner" },
                 },
                 {
-                    path: "menu",
-                    name: "owner-menu",
+                    path: "catalog",
+                    name: "owner-catalog",
                     component: () => import("./screens/CatalogMenuHubScreen.vue"),
                     meta: { role: "owner" },
                 },
+                /** Legacy: Меню филиала → тот же хаб, ctx=branch */
                 {
-                    path: "catalog",
-                    redirect: { name: "owner-menu" },
+                    path: "branch-menu",
+                    name: "owner-branch-menu",
+                    redirect: (to) => ({
+                        name: "owner-catalog",
+                        query: {
+                            ctx: "branch",
+                            section: to.query.section || "prices",
+                        },
+                    }),
+                },
+                /** Старые URL: закладки / deep-links */
+                {
+                    path: "menu",
+                    name: "owner-menu",
+                    redirect: (to) => {
+                        if (String(to.query.ctx) === "branch") {
+                            return {
+                                name: "owner-catalog",
+                                query: {
+                                    ctx: "branch",
+                                    section: to.query.section || "prices",
+                                },
+                            };
+                        }
+                        return {
+                            name: "owner-catalog",
+                            query: {
+                                ctx: "catalog",
+                                ...(to.query.section ? { section: to.query.section } : {}),
+                            },
+                        };
+                    },
                 },
                 {
                     path: "catalog/products/:id",

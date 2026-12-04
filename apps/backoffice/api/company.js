@@ -78,7 +78,7 @@ export function getBranchMenu(branchId) {
 /**
  * @param {number|string} branchId
  * @param {number|string} catalogItemId
- * @param {{ is_available: boolean, price_kopecks: number }} data
+ * @param {{ is_available: boolean, price_kopecks: number, size_code?: string|null }} data
  */
 export function saveBranchMenuItem(branchId, catalogItemId, data) {
     return request("PUT", `/company/branches/${branchId}/menu/${catalogItemId}`, data);
@@ -116,7 +116,6 @@ export function listBranchCategories(branchId) {
  *   slug?: string|null,
  *   sort_order: number,
  *   is_active: boolean,
- *   is_accompanying: boolean,
  *   items?: Array<{ entry_kind: 'product'|'set', entry_id: number, sort_order: number }>,
  * }} data
  */
@@ -141,6 +140,17 @@ export function deleteBranchCategory(branchId, id) {
 /** @param {number|string} branchId @param {number[]} ids Порядок категорий */
 export function reorderBranchCategories(branchId, ids) {
     return request("PUT", `/company/branches/${branchId}/categories/order`, { ids });
+}
+
+/**
+ * @param {number|string} branchId
+ * @param {number|string} categoryId
+ * @param {Array<{ entry_kind: 'product'|'set', entry_id: number, sort_order?: number }>} items
+ */
+export function replaceBranchCategoryItems(branchId, categoryId, items) {
+    return request("PUT", `/company/branches/${branchId}/categories/${categoryId}/items`, {
+        items,
+    });
 }
 
 /** @param {number|string} branchId */
@@ -204,4 +214,43 @@ export function updateBranchSet(branchId, id, data) {
 /** @param {number|string} branchId @param {number|string} id */
 export function deleteBranchSet(branchId, id) {
     return request("DELETE", `/company/branches/${branchId}/sets/${id}`);
+}
+
+/**
+ * Витрина: включить/обновить placement глобальной категории.
+ * @param {number|string} branchId
+ * @param {{ category_id: number, sort_order: number, is_included: boolean }} data
+ */
+export function upsertBranchCategoryPlacement(branchId, data) {
+    return request("PUT", `/company/branches/${branchId}/category-placements`, data);
+}
+
+/**
+ * Оффер набора: только price/availability.
+ * @param {number|string} branchId
+ * @param {number|string} setId
+ * @param {{ is_available: boolean, price_kopecks: number }} data
+ */
+export function upsertBranchSetOffer(branchId, setId, data) {
+    return request("PUT", `/company/branches/${branchId}/sets/${setId}/offer`, data);
+}
+
+/**
+ * @param {number|string} branchId
+ * @param {{ entry_kind: 'product'|'set', entry_id: number }} query
+ */
+export function getBranchEntryTags(branchId, query) {
+    const params = new URLSearchParams({
+        entry_kind: query.entry_kind,
+        entry_id: String(query.entry_id),
+    });
+    return request("GET", `/company/branches/${branchId}/entry-tags?${params}`);
+}
+
+/**
+ * @param {number|string} branchId
+ * @param {{ entry_kind: 'product'|'set', entry_id: number, tag_ids: number[] }} data
+ */
+export function syncBranchEntryTags(branchId, data) {
+    return request("PUT", `/company/branches/${branchId}/entry-tags`, data);
 }

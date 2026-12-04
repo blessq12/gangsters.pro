@@ -4,29 +4,30 @@ namespace App\Domain\Core\Order\ValueObject;
 
 /**
  * Входные факты для OrderFormation без хождения в другие контексты.
+ * Все признаки товаров выведены из тегов каталога на момент оформления.
  */
 final readonly class OrderFormationFacts
 {
     /**
-     * @param  array<int, bool>  $isRollByProductId  флаги is_roll по id товара
-     * @param  list<array{product_id: int, name: string}>  $complements
-     * @param  list<array{product_id: int, name: string}>  $giftCandidates
-     * @param  array{product_id: int, name: string}|null  $gift  выбранный кандидат
-     * @param  array<int, int>  $rollsPerUnitByLineId  сколько роллов даёт 1 шт. линии (товар или сет)
-     * @param  array<int, int>  $complementSelections  productId → выбранное кол-во комплектного; пусто = максимум
+     * @param  list<array{product_id: int, name: string, is_hot?: bool}>  $complements
+     * @param  list<array{product_id: int, name: string, is_hot?: bool}>  $giftCandidates
+     * @param  array{product_id: int, name: string, is_hot?: bool}|null  $gift  выбранный кандидат
+     * @param  array<int, int>  $rollsPerUnitByLineId  сколько единиц trigger_tag даёт 1 шт. линии (товар или сет)
+     * @param  array<int, int>  $complementSelections  productId → желаемое кол-во комплектного; пусто = максимум
+     * @param  array<int, bool>  $isHotByProductId  тег hot по id товара
      */
     public function __construct(
-        private array $isRollByProductId,
         private array $complements,
         private array $giftCandidates = [],
         private ?array $gift = null,
         private array $rollsPerUnitByLineId = [],
         private array $complementSelections = [],
+        private array $isHotByProductId = [],
     ) {}
 
     public static function empty(): self
     {
-        return new self([], [], [], null, [], []);
+        return new self([], [], null, [], [], []);
     }
 
     /**
@@ -43,25 +44,21 @@ final readonly class OrderFormationFacts
         return max(0, min($entitledSets, $selected));
     }
 
-    public function isRoll(int $productId): bool
+    public function isHot(int $productId): bool
     {
-        return (bool) ($this->isRollByProductId[$productId] ?? false);
+        return (bool) ($this->isHotByProductId[$productId] ?? false);
     }
 
     /**
-     * Сколько роллов даёт одна единица линии корзины (regular или set).
+     * Сколько единиц trigger_tag даёт одна единица линии корзины (regular или set).
      */
     public function rollUnitsPerLineUnit(int $lineProductId): int
     {
-        if (array_key_exists($lineProductId, $this->rollsPerUnitByLineId)) {
-            return max(0, (int) $this->rollsPerUnitByLineId[$lineProductId]);
-        }
-
-        return $this->isRoll($lineProductId) ? 1 : 0;
+        return max(0, (int) ($this->rollsPerUnitByLineId[$lineProductId] ?? 0));
     }
 
     /**
-     * @return list<array{product_id: int, name: string}>
+     * @return list<array{product_id: int, name: string, is_hot?: bool}>
      */
     public function complements(): array
     {
@@ -69,7 +66,7 @@ final readonly class OrderFormationFacts
     }
 
     /**
-     * @return list<array{product_id: int, name: string}>
+     * @return list<array{product_id: int, name: string, is_hot?: bool}>
      */
     public function giftCandidates(): array
     {
@@ -77,7 +74,7 @@ final readonly class OrderFormationFacts
     }
 
     /**
-     * @return array{product_id: int, name: string}|null
+     * @return array{product_id: int, name: string, is_hot?: bool}|null
      */
     public function gift(): ?array
     {

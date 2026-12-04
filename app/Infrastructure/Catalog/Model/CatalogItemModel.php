@@ -13,8 +13,6 @@ use Illuminate\Support\Carbon;
  * @property string $sku
  * @property string $description
  * @property string $status
- * @property bool $is_roll
- * @property bool $is_hot
  * @property int $weight
  * @property array $nutrition
  * @property array $ingredients
@@ -35,8 +33,6 @@ final class CatalogItemModel extends Model
         'sku',
         'description',
         'status',
-        'is_roll',
-        'is_hot',
         'weight',
         'nutrition',
         'ingredients',
@@ -47,8 +43,6 @@ final class CatalogItemModel extends Model
      * @var array<string, string>
      */
     protected $casts = [
-        'is_roll' => 'boolean',
-        'is_hot' => 'boolean',
         'weight' => 'integer',
         'nutrition' => 'array',
         'ingredients' => 'array',
@@ -58,5 +52,12 @@ final class CatalogItemModel extends Model
     public function images(): HasMany
     {
         return $this->hasMany(CatalogItemImageModel::class, 'item_id');
+    }
+
+    public function sizes(): HasMany
+    {
+        return $this->hasMany(CatalogItemSizeModel::class, 'product_id')
+            ->orderBy('sort_order')
+            ->orderBy('id');
     }
 }

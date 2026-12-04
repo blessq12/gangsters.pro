@@ -5,6 +5,9 @@ namespace App\Domain\Supporting\Menu\Repository;
 use App\Domain\Supporting\Menu\Entity\BranchTag;
 use App\Domain\Supporting\Menu\Enum\BranchMenuEntryKind;
 
+/**
+ * @deprecated W4: словарь — Catalog\TagRepository; назначение на филиале — BranchEntryTagRepository.
+ */
 interface BranchTagRepository
 {
     /**

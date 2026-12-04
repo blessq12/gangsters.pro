@@ -3,18 +3,21 @@
 namespace App\Application\Menu\Query;
 
 use App\Application\Menu\Presenter\BranchMenuStructurePresenter;
-use App\Domain\Supporting\Menu\Entity\BranchCategory;
+use App\Domain\Supporting\Catalog\Repository\CategoryRepository;
 use App\Domain\Supporting\Menu\Port\MenuBranchLookupPort;
-use App\Domain\Supporting\Menu\Repository\BranchCategoryRepository;
+use App\Domain\Supporting\Menu\Repository\BranchCategoryEntryRepository;
+use App\Domain\Supporting\Menu\Repository\BranchCategoryPlacementRepository;
 
 /**
- * Категории филиала для админки (включая неактивные) с их позициями.
+ * Витрина филиала: placements + справочные категории + entries.
  */
 final class ListBranchCategoriesUseCase
 {
     public function __construct(
         private readonly MenuBranchLookupPort $branches,
-        private readonly BranchCategoryRepository $categories,
+        private readonly CategoryRepository $categories,
+        private readonly BranchCategoryPlacementRepository $placements,
+        private readonly BranchCategoryEntryRepository $entries,
         private readonly BranchMenuStructurePresenter $presenter,
     ) {}
 
@@ -25,15 +28,22 @@ final class ListBranchCategoriesUseCase
     {
         $this->branches->assertBranchExists($branchId);
 
+        $items = [];
+        foreach ($this->placements->listByBranch($branchId) as $placement) {
+            $category = $this->categories->findById($placement->categoryId());
+            if ($category === null) {
+                continue;
+            }
+            $items[] = $this->presenter->category(
+                $category,
+                $placement,
+                $this->entries->listByBranchAndCategory($branchId, $category->id()),
+            );
+        }
+
         return [
             'branch_id' => $branchId,
-            'items' => array_map(
-                fn (BranchCategory $category): array => $this->presenter->category(
-                    $category,
-                    $this->categories->findItemsByCategoryId($category->id()),
-                ),
-                $this->categories->listByBranch($branchId),
-            ),
+            'items' => $items,
         ];
     }
 }

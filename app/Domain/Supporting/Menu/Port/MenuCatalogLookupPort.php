@@ -28,4 +28,11 @@ interface MenuCatalogLookupPort
      * @return array<int, int|null> weight by product id
      */
     public function findProductWeightsByIds(array $ids): array;
+
+    /**
+     * Активные size codes товара (пусто = сетки нет).
+     *
+     * @return list<string>
+     */
+    public function activeSizeCodes(int $productId): array;
 }

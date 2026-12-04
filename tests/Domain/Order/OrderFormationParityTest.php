@@ -98,7 +98,6 @@ final class OrderFormationParityTest extends TestCase
                 complementSetBenefit: $context['commercial_rules']['complement_set_benefit'],
             ),
             facts: new OrderFormationFacts(
-                isRollByProductId: [],
                 complements: $context['commercial_rules']['complements'],
                 giftCandidates: $context['commercial_rules']['gift_candidates'],
                 gift: $gift,

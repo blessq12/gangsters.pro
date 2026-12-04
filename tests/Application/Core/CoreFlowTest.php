@@ -26,10 +26,12 @@ use App\Domain\Core\Order\ValueObject\OrderDeliveryInfo;
 use App\Domain\Core\Order\ValueObject\OrderFormationFacts;
 use DateTimeInterface;
 use App\Application\Production\Command\MarkTicketLineDoneUseCase;
+use App\Application\Production\Command\MarkTicketLineStartWorkUseCase;
 use App\Application\Production\Command\MarkTicketLinePackedUseCase;
 use App\Application\Production\Command\StartWorkUseCase;
 use App\Application\Production\DTO\MarkTicketLineDoneDto;
 use App\Application\Production\DTO\MarkTicketLinePackedDto;
+use App\Application\Production\DTO\MarkTicketLineStartWorkDto;
 use App\Application\Production\DTO\StartWorkDto;
 use App\Application\Production\Presenter\KitchenTicketPresenter;
 use App\Domain\Core\Delivery\Event\OrderAddedToRoute;
@@ -61,6 +63,7 @@ use DateTimeImmutable;
 use Illuminate\Container\Container;
 use Illuminate\Events\Dispatcher;
 use PHPUnit\Framework\TestCase;
+use Tests\Application\Core\Support\IdentityKitchenTicketProductionLinesExpander;
 use Tests\Application\Core\Support\ImmediateTransactionManager;
 use Tests\Application\Core\Support\InMemoryBranchRepository;
 use Tests\Application\Core\Support\InMemoryDeliveryCourierLookupPort;
@@ -336,7 +339,7 @@ final class CoreFlowTest extends TestCase
                             'is_active' => false,
                         ],
                         complementSetBenefit: [
-                            'rolls_per_set' => 4,
+                            'units_per_set' => 4,
                             'max_sets' => 0,
                             'is_active' => false,
                         ],
@@ -412,7 +415,14 @@ final class CoreFlowTest extends TestCase
         $ticket = $this->tickets->findByOrderId($orderId);
         $this->assertNotNull($ticket);
 
-        $useCase = new MarkTicketLineDoneUseCase(
+        $startUseCase = new MarkTicketLineStartWorkUseCase(
+            $this->tickets,
+            $this->productionOrders(),
+            new KitchenTicketPresenter,
+            $this->events,
+            $this->transaction,
+        );
+        $doneUseCase = new MarkTicketLineDoneUseCase(
             $this->tickets,
             $this->productionOrders(),
             new KitchenTicketPresenter,
@@ -421,7 +431,12 @@ final class CoreFlowTest extends TestCase
         );
 
         foreach ($ticket->lines() as $line) {
-            $useCase->execute(new MarkTicketLineDoneDto(
+            $startUseCase->execute(new MarkTicketLineStartWorkDto(
+                orderId: $orderId,
+                lineId: $line->id(),
+                employeeId: 1,
+            ));
+            $doneUseCase->execute(new MarkTicketLineDoneDto(
                 orderId: $orderId,
                 lineId: $line->id(),
                 employeeId: 1,
@@ -505,7 +520,10 @@ final class CoreFlowTest extends TestCase
         }
 
         $this->assertInstanceOf(OrderConfirmed::class, $confirmed);
-        (new CreateKitchenTicketOnOrderConfirmed($this->tickets))->handle($confirmed);
+        (new CreateKitchenTicketOnOrderConfirmed(
+            $this->tickets,
+            new IdentityKitchenTicketProductionLinesExpander,
+        ))->handle($confirmed);
     }
 
     private function orderPresenter(): OrderPresenter
@@ -516,7 +534,10 @@ final class CoreFlowTest extends TestCase
     private function react(object $event): void
     {
         if ($event instanceof OrderConfirmed) {
-            (new CreateKitchenTicketOnOrderConfirmed($this->tickets))->handle($event);
+            (new CreateKitchenTicketOnOrderConfirmed(
+                $this->tickets,
+                new IdentityKitchenTicketProductionLinesExpander,
+            ))->handle($event);
         }
 
         if ($event instanceof KitchenTicketStarted) {

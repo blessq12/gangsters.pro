@@ -275,6 +275,12 @@ final class CreateOrderUseCase
 
             $name = (string) ($raw['product_name'] ?? $raw['name'] ?? '');
             $quantity = max(1, (int) ($raw['quantity'] ?? 1));
+            $sizeCode = isset($raw['size_code'])
+                ? trim((string) $raw['size_code'])
+                : (isset($payload['size_code']) ? trim((string) $payload['size_code']) : '');
+            $sizeLabel = isset($raw['size_label'])
+                ? trim((string) $raw['size_label'])
+                : (isset($payload['size_label']) ? trim((string) $payload['size_label']) : '');
 
             $lines[] = new OrderLine(
                 productId: $productId,
@@ -282,6 +288,8 @@ final class CreateOrderUseCase
                 unitPriceKopecks: max(0, $unitPriceKopecks),
                 quantity: $quantity,
                 lineType: $lineType,
+                sizeCode: $sizeCode !== '' ? $sizeCode : null,
+                sizeLabel: $sizeLabel !== '' ? $sizeLabel : null,
             );
         }
 

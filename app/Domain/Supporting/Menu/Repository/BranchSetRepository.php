@@ -4,6 +4,9 @@ namespace App\Domain\Supporting\Menu\Repository;
 
 use App\Domain\Supporting\Menu\Entity\BranchSet;
 
+/**
+ * @deprecated W4: SoT состава — Catalog\SetRepository; цена/наличие — BranchSetOfferRepository.
+ */
 interface BranchSetRepository
 {
     /**

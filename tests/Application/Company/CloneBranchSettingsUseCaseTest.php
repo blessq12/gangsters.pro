@@ -12,10 +12,11 @@ use App\Domain\Supporting\Branch\Port\BranchDeliveryConfigClonePort;
 use App\Domain\Supporting\Branch\Repository\BranchRepository;
 use App\Domain\Supporting\Menu\Entity\BranchMenuItem;
 use App\Domain\Supporting\Menu\Port\MenuBranchLookupPort;
-use App\Domain\Supporting\Menu\Repository\BranchCategoryRepository;
+use App\Domain\Supporting\Menu\Repository\BranchCategoryEntryRepository;
+use App\Domain\Supporting\Menu\Repository\BranchCategoryPlacementRepository;
+use App\Domain\Supporting\Menu\Repository\BranchEntryTagRepository;
 use App\Domain\Supporting\Menu\Repository\BranchMenuRepository;
-use App\Domain\Supporting\Menu\Repository\BranchSetRepository;
-use App\Domain\Supporting\Menu\Repository\BranchTagRepository;
+use App\Domain\Supporting\Menu\Repository\BranchSetOfferRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Application\Core\Support\ImmediateTransactionManager;
 
@@ -242,6 +243,9 @@ final class CloneBranchSettingsUseCaseTest extends TestCase
             {
                 $out = [];
                 foreach ($this->listByBranch($branchId) as $item) {
+                    if ($item->sizeCode() !== null) {
+                        continue;
+                    }
                     if (in_array($item->catalogItemId(), $catalogItemIds, true)) {
                         $out[$item->catalogItemId()] = $item;
                     }
@@ -250,12 +254,33 @@ final class CloneBranchSettingsUseCaseTest extends TestCase
                 return $out;
             }
 
+            public function listByBranchAndProduct(int $branchId, int $catalogItemId): array
+            {
+                return array_values(array_filter(
+                    $this->listByBranch($branchId),
+                    static fn (BranchMenuItem $item): bool => $item->catalogItemId() === $catalogItemId,
+                ));
+            }
+
+            public function findOffer(int $branchId, int $catalogItemId, ?string $sizeCode): ?BranchMenuItem
+            {
+                foreach ($this->listByBranch($branchId) as $item) {
+                    if ($item->catalogItemId() === $catalogItemId && $item->sizeCode() === $sizeCode) {
+                        return $item;
+                    }
+                }
+
+                return null;
+            }
+
             public function upsert(BranchMenuItem $item): BranchMenuItem
             {
                 $list = $this->byBranch[$item->branchId()] ?? [];
                 $replaced = false;
                 foreach ($list as $index => $existing) {
-                    if ($existing->catalogItemId() === $item->catalogItemId()) {
+                    if ($existing->catalogItemId() === $item->catalogItemId()
+                        && $existing->sizeCode() === $item->sizeCode()
+                    ) {
                         $list[$index] = $item;
                         $replaced = true;
                         break;
@@ -276,11 +301,20 @@ final class CloneBranchSettingsUseCaseTest extends TestCase
                 }
             }
 
-            public function delete(int $branchId, int $catalogItemId): void
+            public function delete(int $branchId, int $catalogItemId, ?string $sizeCode = null): void
             {
                 $this->byBranch[$branchId] = array_values(array_filter(
                     $this->listByBranch($branchId),
-                    static fn (BranchMenuItem $item): bool => $item->catalogItemId() !== $catalogItemId,
+                    static function (BranchMenuItem $item) use ($catalogItemId, $sizeCode): bool {
+                        if ($item->catalogItemId() !== $catalogItemId) {
+                            return true;
+                        }
+                        if ($sizeCode === null) {
+                            return false;
+                        }
+
+                        return $item->sizeCode() !== $sizeCode;
+                    },
                 ));
             }
         };
@@ -291,25 +325,29 @@ final class CloneBranchSettingsUseCaseTest extends TestCase
         $branches = $this->createMock(MenuBranchLookupPort::class);
         $branches->method('assertBranchExists');
 
-        $categories = $this->createMock(BranchCategoryRepository::class);
-        $categories->method('listByBranch')->willReturn([]);
-        $categories->method('findItemsByCategoryId')->willReturn([]);
+        $placements = $this->createMock(BranchCategoryPlacementRepository::class);
+        $placements->method('listByBranch')->willReturn([]);
+        $placements->method('replaceForBranch');
 
-        $tags = $this->createMock(BranchTagRepository::class);
-        $tags->method('listByBranch')->willReturn([]);
-        $tags->method('findTagIdsForEntries')->willReturn([]);
-        $tags->method('replaceAllForBranch')->willReturn([]);
+        $entries = $this->createMock(BranchCategoryEntryRepository::class);
+        $entries->method('listByBranch')->willReturn([]);
+        $entries->method('replaceForBranchCategory');
 
-        $sets = $this->createMock(BranchSetRepository::class);
-        $sets->method('listByBranch')->willReturn([]);
-        $sets->method('replaceAllForBranch')->willReturn([]);
+        $offers = $this->createMock(BranchSetOfferRepository::class);
+        $offers->method('listByBranch')->willReturn([]);
+        $offers->method('save');
+
+        $entryTags = $this->createMock(BranchEntryTagRepository::class);
+        $entryTags->method('findTagIdsForEntries')->willReturn([]);
+        $entryTags->method('syncEntryTags');
 
         return new CloneBranchMenuUseCase(
             branches: $branches,
             menu: $menu,
-            categories: $categories,
-            tags: $tags,
-            sets: $sets,
+            placements: $placements,
+            entries: $entries,
+            setOffers: $offers,
+            entryTags: $entryTags,
         );
     }
 }

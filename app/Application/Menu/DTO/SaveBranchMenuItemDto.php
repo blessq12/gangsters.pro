@@ -4,6 +4,7 @@ namespace App\Application\Menu\DTO;
 
 /**
  * Входные данные upsert позиции меню филиала. Цена — в копейках.
+ * size_code: null = товар без сетки; иначе offer на конкретный размер.
  */
 final readonly class SaveBranchMenuItemDto
 {
@@ -12,5 +13,6 @@ final readonly class SaveBranchMenuItemDto
         public int $catalogItemId,
         public bool $isAvailable,
         public int $priceKopecks,
+        public ?string $sizeCode = null,
     ) {}
 }

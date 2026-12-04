@@ -43,7 +43,7 @@ final class EloquentBranchCommercialRulesClonePort implements BranchCommercialRu
             'delivery_outside_zone_surcharge_kopecks' => 0,
             'delivery_benefit_active' => (bool) ($delivery['is_active'] ?? false),
             'complement_set_benefit_active' => (bool) ($complement['is_active'] ?? false),
-            'complement_set_rolls_per_set' => max(1, (int) ($complement['rolls_per_set'] ?? 1)),
+            'complement_set_rolls_per_set' => $rules->complementUnitsPerSet(),
             'complement_set_max_sets' => max(1, (int) ($complement['max_sets'] ?? 1)),
         ];
     }

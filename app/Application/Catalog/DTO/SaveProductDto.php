@@ -15,7 +15,10 @@ final readonly class SaveProductDto
      * @param  list<array{file: UploadedFile, focus_x: float|null, focus_y: float|null, sort_order?: int|null}>  $newImages
      * @param  list<array{id: int, focus_x: float|null, focus_y: float|null, sort_order: int|null}>  $existingImages
      * @param  list<int>  $deletedImageIds
-     * @param  list<array{ingredient_ref: string, quantity: float, unit: string}>  $techCardLines
+     * @param  list<array{ingredient_ref: string, quantity: float, unit: string}>  $techCardLines  legacy без сетки
+     * @param  list<array{code: string, label: string, unit: string, amount?: float|null, sort_order?: int, is_active?: bool}>  $sizeGrid
+     * @param  list<array{size_code: string|null, lines: list<array{ingredient_ref: string, quantity: float, unit: string}>}>  $techCards
+     * @param  list<int>  $tagIds  полный набор тегов товара
      */
     public function __construct(
         public ?int $id,
@@ -29,8 +32,9 @@ final readonly class SaveProductDto
         public array $newImages = [],
         public array $existingImages = [],
         public array $deletedImageIds = [],
-        public bool $isRoll = false,
-        public bool $isHot = false,
         public array $techCardLines = [],
+        public array $sizeGrid = [],
+        public array $techCards = [],
+        public array $tagIds = [],
     ) {}
 }

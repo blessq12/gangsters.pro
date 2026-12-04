@@ -28,6 +28,8 @@ final class OrderPresenter
                 'quantity' => $line->quantity(),
                 'line_type' => $line->lineType()->value,
                 'line_total_kopecks' => $line->lineTotalKopecks(),
+                'size_code' => $line->sizeCode(),
+                'size_label' => $line->sizeLabel(),
             ];
         }
 

@@ -3,18 +3,18 @@
 namespace App\Application\Menu\Query;
 
 use App\Application\Menu\Presenter\BranchMenuStructurePresenter;
-use App\Domain\Supporting\Menu\Entity\BranchTag;
+use App\Domain\Supporting\Catalog\Entity\Tag;
+use App\Domain\Supporting\Catalog\Repository\TagRepository;
 use App\Domain\Supporting\Menu\Port\MenuBranchLookupPort;
-use App\Domain\Supporting\Menu\Repository\BranchTagRepository;
 
 /**
- * Теги филиала для админки (включая неактивные).
+ * Словарь тегов сети (глобальный); branch_id — контекст экрана филиала.
  */
 final class ListBranchTagsUseCase
 {
     public function __construct(
         private readonly MenuBranchLookupPort $branches,
-        private readonly BranchTagRepository $tags,
+        private readonly TagRepository $tags,
         private readonly BranchMenuStructurePresenter $presenter,
     ) {}
 
@@ -28,8 +28,8 @@ final class ListBranchTagsUseCase
         return [
             'branch_id' => $branchId,
             'items' => array_map(
-                fn (BranchTag $tag): array => $this->presenter->tag($tag),
-                $this->tags->listByBranch($branchId),
+                fn (Tag $tag): array => $this->presenter->tag($tag, $branchId),
+                $this->tags->listAll(),
             ),
         ];
     }

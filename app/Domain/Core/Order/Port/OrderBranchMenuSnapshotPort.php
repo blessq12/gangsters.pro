@@ -9,21 +9,31 @@ namespace App\Domain\Core\Order\Port;
  * @phpstan-type OrderMenuItemSnapshot array{
  *     catalog_item_id: int,
  *     is_available: bool,
- *     price_kopecks: int
+ *     price_kopecks: int,
+ *     size_code: string|null
  * }
  * @phpstan-type OrderBranchSetSnapshot array{
  *     id: int,
  *     name: string,
  *     is_available: bool,
  *     price_kopecks: int,
- *     composition: list<array{product_id: int, quantity: int}>
+ *     composition: list<array{product_id: int, quantity: int, size_code: string|null}>
+ * }
+ * @phpstan-type OrderProductSizeSnapshot array{
+ *     code: string,
+ *     label: string,
+ *     unit: string,
+ *     amount: float|null,
+ *     sort_order: int,
+ *     is_active: bool
  * }
  * @phpstan-type OrderProductSnapshot array{
  *     id: int,
  *     name: string,
  *     sku: string|null,
- *     is_roll: bool,
- *     images: list<string>
+ *     tags: list<string>,
+ *     images: list<string>,
+ *     size_grid: list<OrderProductSizeSnapshot>
  * }
  */
 interface OrderBranchMenuSnapshotPort
@@ -34,10 +44,14 @@ interface OrderBranchMenuSnapshotPort
     public function listAvailableByBranch(int $branchId): array;
 
     /**
+     * Legacy: offers с size_code=null.
+     *
      * @param  list<int>  $catalogItemIds
      * @return array<int, OrderMenuItemSnapshot> keyed by catalog_item_id
      */
     public function findByBranchAndItemIds(int $branchId, array $catalogItemIds): array;
+
+    public function findOffer(int $branchId, int $catalogItemId, ?string $sizeCode): ?array;
 
     /**
      * @param  list<int>  $ids
@@ -51,11 +65,11 @@ interface OrderBranchMenuSnapshotPort
     public function listAvailableSetsByBranch(int $branchId): array;
 
     /**
-     * Product id из ролевой категории меню филиала (complement|gift).
+     * Product id каталога (глобально, без филиала) с тегом $tagCode.
      *
      * @return list<int>
      */
-    public function listProductIdsByRole(int $branchId, string $role): array;
+    public function listProductIdsByTagCode(string $tagCode): array;
 
     /**
      * @param  list<int>  $ids

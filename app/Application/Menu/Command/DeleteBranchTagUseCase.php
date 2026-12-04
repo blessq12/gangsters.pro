@@ -2,17 +2,19 @@
 
 namespace App\Application\Menu\Command;
 
+use App\Domain\Supporting\Catalog\Repository\TagRepository;
 use App\Domain\Supporting\Menu\Port\MenuBranchLookupPort;
-use App\Domain\Supporting\Menu\Repository\BranchTagRepository;
+use App\Domain\Supporting\Menu\Repository\BranchEntryTagRepository;
 
 /**
- * Удаление тега филиала вместе с его привязками.
+ * Удаление тега из словаря Catalog (+ все branch assigns).
  */
 final class DeleteBranchTagUseCase
 {
     public function __construct(
         private readonly MenuBranchLookupPort $branches,
-        private readonly BranchTagRepository $tags,
+        private readonly TagRepository $tags,
+        private readonly BranchEntryTagRepository $entryTags,
     ) {}
 
     /**
@@ -22,7 +24,8 @@ final class DeleteBranchTagUseCase
     {
         $this->branches->assertBranchExists($branchId);
 
-        $this->tags->delete($branchId, $id);
+        $this->entryTags->deleteByTagId($id);
+        $this->tags->delete($id);
 
         return ['ok' => true];
     }

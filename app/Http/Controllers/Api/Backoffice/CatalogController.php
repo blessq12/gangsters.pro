@@ -8,10 +8,8 @@ use App\Application\Catalog\Command\DeleteProductUseCase;
 use App\Application\Catalog\Command\SaveProductUseCase;
 use App\Application\Catalog\Command\UpdateCatalogItemImageUseCase;
 use App\Application\Catalog\Command\UpdateProductActiveUseCase;
-use App\Application\Catalog\Command\UpdateProductFlagsUseCase;
 use App\Application\Catalog\DTO\SaveProductDto;
 use App\Application\Catalog\DTO\UpdateProductActiveDto;
-use App\Application\Catalog\DTO\UpdateProductFlagsDto;
 use App\Application\Catalog\Query\GetAdminCatalogUseCase;
 use App\Application\Catalog\Query\GetAdminProductUseCase;
 use App\Application\Catalog\Query\ListAdminProductsUseCase;
@@ -55,32 +53,6 @@ final class CatalogController extends Controller
     public function updateProduct(Request $request, int $id, SaveProductUseCase $useCase): JsonResponse
     {
         return $this->saveProduct($request, $useCase, $id);
-    }
-
-    public function updateProductFlags(Request $request, int $id, UpdateProductFlagsUseCase $useCase): JsonResponse
-    {
-        $payload = $request->json()->all();
-        if (! is_array($payload)) {
-            return response()->json(['message' => 'Ожидается JSON-объект.'], 422);
-        }
-
-        foreach (['is_roll', 'is_hot'] as $key) {
-            if (! array_key_exists($key, $payload)) {
-                return response()->json(['message' => "Поле {$key} обязательно."], 422);
-            }
-        }
-
-        try {
-            return response()->json($useCase->execute(new UpdateProductFlagsDto(
-                productId: $id,
-                isRoll: (bool) $payload['is_roll'],
-                isHot: (bool) $payload['is_hot'],
-            )));
-        } catch (InvalidArgumentException $exception) {
-            $status = $exception->getMessage() === 'Товар не найден.' ? 404 : 422;
-
-            return response()->json(['message' => $exception->getMessage()], $status);
-        }
     }
 
     public function updateProductActive(Request $request, int $id, UpdateProductActiveUseCase $useCase): JsonResponse
@@ -285,6 +257,72 @@ final class CatalogController extends Controller
             ];
         }
 
+        $sizeGrid = [];
+        if (isset($payload['size_grid']) && is_array($payload['size_grid'])) {
+            foreach ($payload['size_grid'] as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
+                $code = trim((string) ($row['code'] ?? ''));
+                $label = trim((string) ($row['label'] ?? ''));
+                $unit = trim((string) ($row['unit'] ?? ''));
+                if ($code === '' || $label === '' || $unit === '') {
+                    continue;
+                }
+                $sizeGrid[] = [
+                    'code' => $code,
+                    'label' => $label,
+                    'unit' => $unit,
+                    'amount' => array_key_exists('amount', $row) && $row['amount'] !== null && $row['amount'] !== ''
+                        ? (float) $row['amount']
+                        : null,
+                    'sort_order' => isset($row['sort_order']) ? (int) $row['sort_order'] : count($sizeGrid),
+                    'is_active' => (bool) ($row['is_active'] ?? true),
+                ];
+            }
+        }
+
+        $techCards = [];
+        if (isset($payload['tech_cards']) && is_array($payload['tech_cards'])) {
+            foreach ($payload['tech_cards'] as $card) {
+                if (! is_array($card)) {
+                    continue;
+                }
+                $cardLines = [];
+                $rawCardLines = is_array($card['lines'] ?? null) ? $card['lines'] : [];
+                foreach ($rawCardLines as $row) {
+                    if (! is_array($row)) {
+                        continue;
+                    }
+                    $ref = trim((string) ($row['ingredient_ref'] ?? ''));
+                    $unit = trim((string) ($row['unit'] ?? ''));
+                    $qty = isset($row['quantity']) ? (float) $row['quantity'] : 0.0;
+                    if ($ref === '' || $unit === '' || $qty <= 0) {
+                        continue;
+                    }
+                    $cardLines[] = [
+                        'ingredient_ref' => $ref,
+                        'quantity' => $qty,
+                        'unit' => $unit,
+                    ];
+                }
+                $sizeCode = isset($card['size_code']) ? trim((string) $card['size_code']) : '';
+                $techCards[] = [
+                    'size_code' => $sizeCode !== '' ? $sizeCode : null,
+                    'lines' => $cardLines,
+                ];
+            }
+        }
+
+        $tagIds = [];
+        if (isset($payload['tag_ids']) && is_array($payload['tag_ids'])) {
+            foreach ($payload['tag_ids'] as $tagId) {
+                if (is_numeric($tagId) && (int) $tagId > 0) {
+                    $tagIds[(int) $tagId] = (int) $tagId;
+                }
+            }
+        }
+
         try {
             $result = $useCase->execute(new SaveProductDto(
                 id: $id,
@@ -300,9 +338,10 @@ final class CatalogController extends Controller
                 newImages: $newImages,
                 existingImages: $existingNormalized,
                 deletedImageIds: $deletedNormalized,
-                isRoll: (bool) ($payload['is_roll'] ?? false),
-                isHot: (bool) ($payload['is_hot'] ?? false),
                 techCardLines: $techCardLines,
+                sizeGrid: $sizeGrid,
+                techCards: $techCards,
+                tagIds: array_values($tagIds),
             ));
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);

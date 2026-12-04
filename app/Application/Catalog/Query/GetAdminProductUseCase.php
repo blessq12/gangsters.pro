@@ -4,6 +4,7 @@ namespace App\Application\Catalog\Query;
 
 use App\Application\Catalog\Presenter\CatalogPresenter;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
+use App\Domain\Supporting\Catalog\Repository\ProductTagRepository;
 use App\Domain\Supporting\Catalog\Repository\TechCardRepository;
 
 final class GetAdminProductUseCase
@@ -11,6 +12,7 @@ final class GetAdminProductUseCase
     public function __construct(
         private readonly CatalogItemRepository $items,
         private readonly TechCardRepository $techCards,
+        private readonly ProductTagRepository $productTags,
         private readonly CatalogPresenter $presenter,
     ) {}
 
@@ -24,10 +26,14 @@ final class GetAdminProductUseCase
             throw new \InvalidArgumentException('Товар не найден.');
         }
 
+        $cards = $this->techCards->listByProductId($id);
+
         return $this->presenter->adminProductDetail(
             $product,
             $this->items->listItemImages($id),
             $this->techCards->findByProductId($id),
+            $cards,
+            $this->productTags->findTagIdsByProductId($id),
         );
     }
 }

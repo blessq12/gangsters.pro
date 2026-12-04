@@ -3,6 +3,7 @@
 namespace App\Infrastructure\Branch\Mapper;
 
 use App\Domain\Core\Order\Entity\OrderCommercialRules;
+use App\Domain\Core\Order\Enum\OrderProductTag;
 use App\Infrastructure\Branch\Model\BranchCommercialRulesModel;
 
 final class OrderCommercialRulesMapper
@@ -19,10 +20,49 @@ final class OrderCommercialRulesMapper
         return new OrderCommercialRules(
             id: (int) $row->id,
             branchId: (int) $row->branch_id,
-            giftRules: $giftRules,
+            giftRules: $this->normalizeGiftRules($giftRules),
             deliveryBenefit: $deliveryBenefit,
-            complementSetBenefit: $complementSetBenefit,
+            complementSetBenefit: $this->normalizeComplementSetBenefit($complementSetBenefit),
         );
+    }
+
+    /**
+     * Единственное место, где legacy rolls_per_set читается как units_per_set.
+     *
+     * @param  array<string, mixed>  $raw
+     * @return array{is_active: bool, trigger_tag: string, units_per_set: int, max_sets: int, offer_tag: string}
+     */
+    private function normalizeComplementSetBenefit(array $raw): array
+    {
+        $triggerTag = trim((string) ($raw['trigger_tag'] ?? ''));
+        $offerTag = trim((string) ($raw['offer_tag'] ?? ''));
+
+        return [
+            'is_active' => (bool) ($raw['is_active'] ?? false),
+            'trigger_tag' => $triggerTag !== '' ? $triggerTag : OrderProductTag::Roll->value,
+            'units_per_set' => max(1, (int) ($raw['units_per_set'] ?? $raw['rolls_per_set'] ?? 1)),
+            'max_sets' => max(0, (int) ($raw['max_sets'] ?? 0)),
+            'offer_tag' => $offerTag !== '' ? $offerTag : OrderProductTag::ComplementPool->value,
+        ];
+    }
+
+    /**
+     * @param  array<mixed>  $rules
+     * @return list<array<string, mixed>>
+     */
+    private function normalizeGiftRules(array $rules): array
+    {
+        $normalized = [];
+        foreach ($rules as $rule) {
+            if (! is_array($rule)) {
+                continue;
+            }
+            $offerTag = trim((string) ($rule['offer_tag'] ?? ''));
+            $rule['offer_tag'] = $offerTag !== '' ? $offerTag : OrderProductTag::GiftPool->value;
+            $normalized[] = $rule;
+        }
+
+        return $normalized;
     }
 
     /**
@@ -55,6 +95,7 @@ final class OrderCommercialRulesMapper
                     'benefit_type' => 'free_roll_gift',
                     'is_active' => $giftActive,
                     'allowed_weekdays' => [],
+                    'offer_tag' => OrderProductTag::GiftPool->value,
                 ],
                 [
                     'order_channel' => 'courier',
@@ -68,6 +109,7 @@ final class OrderCommercialRulesMapper
                         $fields['gift_courier_weekdays'],
                         self::DEFAULT_COURIER_WEEKDAYS,
                     ),
+                    'offer_tag' => OrderProductTag::GiftPool->value,
                 ],
             ],
             'delivery_benefit' => [
@@ -85,7 +127,9 @@ final class OrderCommercialRulesMapper
                 'is_active' => (bool) $fields['delivery_benefit_active'],
             ],
             'complement_set_benefit' => [
-                'rolls_per_set' => $this->requiredPositiveInt(
+                'is_active' => (bool) $fields['complement_set_benefit_active'],
+                'trigger_tag' => OrderProductTag::Roll->value,
+                'units_per_set' => $this->requiredPositiveInt(
                     $fields['complement_set_rolls_per_set'],
                     'complement_set_rolls_per_set',
                 ),
@@ -93,7 +137,7 @@ final class OrderCommercialRulesMapper
                     $fields['complement_set_max_sets'],
                     'complement_set_max_sets',
                 ),
-                'is_active' => (bool) $fields['complement_set_benefit_active'],
+                'offer_tag' => OrderProductTag::ComplementPool->value,
             ],
         ];
     }

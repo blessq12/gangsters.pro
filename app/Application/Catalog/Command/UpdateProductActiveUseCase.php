@@ -33,8 +33,6 @@ final class UpdateProductActiveUseCase
             slug: $existing->slug(),
             sku: $existing->sku(),
             status: $status,
-            isRoll: $existing->isRoll(),
-            isHot: $existing->isHot(),
             description: $existing->description(),
             nutrition: $existing->nutrition(),
             ingredients: $existing->ingredients(),

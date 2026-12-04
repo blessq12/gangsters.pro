@@ -10,6 +10,7 @@ use App\Domain\Supporting\Catalog\ValueObject\ProductImage;
 use App\Infrastructure\Catalog\Mapper\CatalogProductMapper;
 use App\Infrastructure\Catalog\Model\CatalogItemImageModel;
 use App\Infrastructure\Catalog\Model\CatalogItemModel;
+use App\Infrastructure\Catalog\Model\CatalogItemSizeModel;
 use App\Infrastructure\Catalog\Support\CatalogStoredImagePath;
 use Illuminate\Support\Str;
 
@@ -22,7 +23,7 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
 
     public function findProductById(int $id): ?Product
     {
-        $row = CatalogItemModel::query()->find($id);
+        $row = CatalogItemModel::query()->with('sizes')->find($id);
 
         if (! $row instanceof CatalogItemModel) {
             return null;
@@ -41,6 +42,7 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
         }
 
         $rows = CatalogItemModel::query()
+            ->with('sizes')
             ->where('status', ProductStatus::Active->value)
             ->whereNull('archived_at')
             ->whereIn('id', $ids)
@@ -87,7 +89,7 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
 
     public function listProductsPage(int $offset, int $limit, ?string $q = null): array
     {
-        $query = CatalogItemModel::query()->orderBy('id');
+        $query = CatalogItemModel::query()->with('sizes')->orderBy('id');
         $this->applyItemNameSearch($query, $q);
 
         $rows = $query
@@ -127,6 +129,7 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
             }
             $row->save();
             $product->assignId((int) $row->id);
+            $this->writeSizes((int) $row->id, $product->sizeGrid());
 
             return;
         }
@@ -134,6 +137,7 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
         $row = $this->requireItem($product->id());
         $this->fillRowFromProduct($row, $product, preserveArchivedAt: true);
         $row->save();
+        $this->writeSizes((int) $row->id, $product->sizeGrid());
     }
 
     public function listItemImages(int $itemId): array
@@ -304,8 +308,6 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
             'status' => $payload['status'],
             'description' => $payload['description'],
             'weight' => $payload['weight'],
-            'is_roll' => $payload['is_roll'],
-            'is_hot' => $payload['is_hot'],
             'archived_at' => $archivedAt,
         ]);
 
@@ -490,5 +492,25 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
         }
 
         return $slug;
+    }
+
+    /**
+     * @param  list<\App\Domain\Supporting\Catalog\ValueObject\ProductSize>  $sizes
+     */
+    private function writeSizes(int $productId, array $sizes): void
+    {
+        CatalogItemSizeModel::query()->where('product_id', $productId)->delete();
+
+        foreach ($sizes as $size) {
+            CatalogItemSizeModel::query()->create([
+                'product_id' => $productId,
+                'code' => $size->code(),
+                'label' => $size->label(),
+                'unit' => $size->unit()->value,
+                'amount' => $size->amount(),
+                'sort_order' => $size->sortOrder(),
+                'is_active' => $size->isActive(),
+            ]);
+        }
     }
 }

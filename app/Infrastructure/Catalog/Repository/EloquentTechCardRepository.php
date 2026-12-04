@@ -17,12 +17,38 @@ final class EloquentTechCardRepository implements TechCardRepository
 
     public function findByProductId(int $productId): ?TechCard
     {
-        $row = TechCardModel::query()
+        return $this->findByProductAndSize($productId, null);
+    }
+
+    public function findByProductAndSize(int $productId, ?string $sizeCode): ?TechCard
+    {
+        $query = TechCardModel::query()
             ->with('lines')
-            ->where('product_id', $productId)
-            ->first();
+            ->where('product_id', $productId);
+
+        $normalized = $sizeCode !== null ? trim($sizeCode) : null;
+        if ($normalized === null || $normalized === '') {
+            $query->whereNull('size_code');
+        } else {
+            $query->where('size_code', $normalized);
+        }
+
+        $row = $query->first();
 
         return $row instanceof TechCardModel ? $this->mapper->toDomain($row) : null;
+    }
+
+    public function listByProductId(int $productId): array
+    {
+        return TechCardModel::query()
+            ->with('lines')
+            ->where('product_id', $productId)
+            ->orderByRaw('size_code is null desc')
+            ->orderBy('size_code')
+            ->get()
+            ->map(fn (TechCardModel $row): TechCard => $this->mapper->toDomain($row))
+            ->values()
+            ->all();
     }
 
     public function findByProductIds(array $productIds): array
@@ -39,6 +65,7 @@ final class EloquentTechCardRepository implements TechCardRepository
         $rows = TechCardModel::query()
             ->with('lines')
             ->whereIn('product_id', $ids)
+            ->whereNull('size_code')
             ->get();
 
         foreach ($rows as $row) {
@@ -56,14 +83,16 @@ final class EloquentTechCardRepository implements TechCardRepository
     {
         DB::transaction(function () use ($techCard): void {
             if ($techCard->isEmpty()) {
-                $this->deleteByProductId($techCard->productId());
+                $this->deleteByProductAndSize($techCard->productId(), $techCard->sizeCode());
 
                 return;
             }
 
-            $card = TechCardModel::query()->firstOrCreate(
-                ['product_id' => $techCard->productId()],
-            );
+            $attrs = [
+                'product_id' => $techCard->productId(),
+                'size_code' => $techCard->sizeCode(),
+            ];
+            $card = TechCardModel::query()->firstOrCreate($attrs);
             TechCardLineModel::query()->where('tech_card_id', $card->id)->delete();
 
             foreach (array_values($techCard->lines()) as $index => $line) {
@@ -81,5 +110,17 @@ final class EloquentTechCardRepository implements TechCardRepository
     public function deleteByProductId(int $productId): void
     {
         TechCardModel::query()->where('product_id', $productId)->delete();
+    }
+
+    public function deleteByProductAndSize(int $productId, ?string $sizeCode): void
+    {
+        $query = TechCardModel::query()->where('product_id', $productId);
+        $normalized = $sizeCode !== null ? trim($sizeCode) : null;
+        if ($normalized === null || $normalized === '') {
+            $query->whereNull('size_code');
+        } else {
+            $query->where('size_code', $normalized);
+        }
+        $query->delete();
     }
 }

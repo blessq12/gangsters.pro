@@ -30,12 +30,17 @@ final class OrderMapper
                 continue;
             }
 
+            $sizeCode = $lineRow->size_code !== null ? trim((string) $lineRow->size_code) : null;
+            $sizeLabel = $lineRow->size_label !== null ? trim((string) $lineRow->size_label) : null;
             $lines[] = new OrderLine(
                 productId: (int) $lineRow->product_id,
                 name: (string) $lineRow->name,
                 unitPriceKopecks: (int) $lineRow->unit_price_kopecks,
                 quantity: (int) $lineRow->quantity,
                 lineType: OrderLineType::from((string) $lineRow->line_type),
+                isHot: (bool) ($lineRow->is_hot ?? false),
+                sizeCode: $sizeCode !== '' ? $sizeCode : null,
+                sizeLabel: $sizeLabel !== '' ? $sizeLabel : null,
             );
         }
 
@@ -123,6 +128,9 @@ final class OrderMapper
                 'unit_price_kopecks' => $line->unitPriceKopecks(),
                 'quantity' => $line->quantity(),
                 'line_type' => $line->lineType()->value,
+                'is_hot' => $line->isHot(),
+                'size_code' => $line->sizeCode(),
+                'size_label' => $line->sizeLabel(),
                 'position' => $index,
             ];
         }

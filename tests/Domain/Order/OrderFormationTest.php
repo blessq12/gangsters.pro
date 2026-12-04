@@ -24,7 +24,6 @@ final class OrderFormationTest extends TestCase
             delivery: OrderDeliveryInfo::pickup(),
             rules: $this->policy(giftMin: 10000, rollsPerSet: 4, maxSets: 3, deliveryActive: false),
             facts: new OrderFormationFacts(
-                isRollByProductId: [1 => true, 2 => false],
                 complements: [
                     ['product_id' => 10, 'name' => 'Соус'],
                     ['product_id' => 11, 'name' => 'Имбирь'],
@@ -33,6 +32,7 @@ final class OrderFormationTest extends TestCase
                     ['product_id' => 20, 'name' => 'Подарок'],
                 ],
                 gift: ['product_id' => 20, 'name' => 'Подарок'],
+                rollsPerUnitByLineId: [1 => 1, 2 => 0],
             ),
             channel: 'pickup',
             at: new DateTimeImmutable('2026-11-19 12:00:00'),
@@ -65,7 +65,6 @@ final class OrderFormationTest extends TestCase
             delivery: OrderDeliveryInfo::pickup(),
             rules: $this->policy(giftMin: 99999999, rollsPerSet: 4, maxSets: 3, deliveryActive: false),
             facts: new OrderFormationFacts(
-                isRollByProductId: [1 => true, 11 => true, 12 => true, 13 => true],
                 complements: [
                     ['product_id' => 10, 'name' => 'Соус'],
                 ],
@@ -102,11 +101,11 @@ final class OrderFormationTest extends TestCase
             delivery: OrderDeliveryInfo::pickup(),
             rules: $this->policy(giftMin: 99999999, rollsPerSet: 4, maxSets: 1, deliveryActive: false),
             facts: new OrderFormationFacts(
-                isRollByProductId: [1 => true, 10 => false],
                 complements: [
                     ['product_id' => 10, 'name' => 'Соус'],
                 ],
                 gift: null,
+                rollsPerUnitByLineId: [1 => 1, 10 => 0],
             ),
             channel: 'pickup',
             at: new DateTimeImmutable('2026-11-19 12:00:00'),
@@ -205,6 +204,7 @@ final class OrderFormationTest extends TestCase
                 'order_channel' => 'pickup',
                 'min_order_amount_kopecks' => $giftMin,
                 'benefit_type' => 'free_roll_gift',
+                'offer_tag' => 'gift_pool',
                 'is_active' => true,
                 'allowed_weekdays' => [],
             ]],
@@ -217,8 +217,10 @@ final class OrderFormationTest extends TestCase
                 'is_active' => $deliveryActive,
             ],
             complementSetBenefit: [
-                'rolls_per_set' => $rollsPerSet,
+                'trigger_tag' => 'roll',
+                'units_per_set' => $rollsPerSet,
                 'max_sets' => $maxSets,
+                'offer_tag' => 'complement_pool',
                 'is_active' => true,
             ],
         );

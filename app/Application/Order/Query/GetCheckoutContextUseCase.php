@@ -56,6 +56,7 @@ class GetCheckoutContextUseCase
             throw new \InvalidArgumentException('Конфигурация доставки филиала не найдена.');
         }
 
+        $triggerTag = $rules->complementTriggerTag();
         $menuItems = $this->menu->listAvailableByBranch($branch['id']);
         $sets = $this->menu->listAvailableSetsByBranch($branch['id']);
 
@@ -78,11 +79,32 @@ class GetCheckoutContextUseCase
             if ($product === null) {
                 continue;
             }
+            $sizeCode = isset($item['size_code']) ? trim((string) $item['size_code']) : '';
+            $sizeCode = $sizeCode !== '' ? $sizeCode : null;
+            $sizeLabel = null;
+            $name = $product['name'];
+            if ($sizeCode !== null) {
+                foreach ($product['size_grid'] ?? [] as $size) {
+                    if (! is_array($size)) {
+                        continue;
+                    }
+                    if ((string) ($size['code'] ?? '') === $sizeCode) {
+                        $sizeLabel = (string) ($size['label'] ?? $sizeCode);
+                        break;
+                    }
+                }
+                if ($sizeLabel !== null) {
+                    $name = $name.' · '.$sizeLabel;
+                }
+            }
             $menuProducts[] = [
                 'id' => $product['id'],
-                'name' => $product['name'],
+                'name' => $name,
                 'price_kopecks' => (int) $item['price_kopecks'],
-                'rolls_per_unit' => ($product['is_roll'] ?? false) ? 1 : 0,
+                'rolls_per_unit' => in_array($triggerTag, $product['tags'] ?? [], true) ? 1 : 0,
+                'size_code' => $sizeCode,
+                'size_label' => $sizeLabel,
+                'size_grid' => $product['size_grid'] ?? [],
             ];
         }
         usort($menuProducts, static fn (array $a, array $b): int => $a['id'] <=> $b['id']);
@@ -92,7 +114,7 @@ class GetCheckoutContextUseCase
             $rolls = 0;
             foreach ($set['composition'] as $part) {
                 $partProduct = $products[(int) $part['product_id']] ?? null;
-                if ($partProduct !== null && ($partProduct['is_roll'] ?? false)) {
+                if ($partProduct !== null && in_array($triggerTag, $partProduct['tags'] ?? [], true)) {
                     $rolls += max(0, (int) $part['quantity']);
                 }
             }
@@ -147,7 +169,7 @@ class GetCheckoutContextUseCase
                 ],
                 'complement_set_benefit' => [
                     'is_active' => (bool) ($complementBenefit['is_active'] ?? false),
-                    'rolls_per_set' => (int) ($complementBenefit['rolls_per_set'] ?? 1),
+                    'rolls_per_set' => $rules->complementUnitsPerSet(),
                     'max_sets' => (int) ($complementBenefit['max_sets'] ?? 0),
                 ],
                 'complements' => $catalog['complements'],

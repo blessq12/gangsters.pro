@@ -2,18 +2,19 @@
 
 namespace App\Infrastructure\Production\Listener;
 
+use App\Application\Production\Port\KitchenTicketProductionLinesExpanderPort;
 use App\Domain\Core\Order\Event\OrderConfirmed;
 use App\Domain\Core\Production\Entity\KitchenTicket;
 use App\Domain\Core\Production\Repository\KitchenTicketRepository;
-use App\Domain\Core\Production\ValueObject\KitchenTicketLine;
 
 /**
- * Order подтверждён → KitchenTicket.
+ * Order подтверждён → KitchenTicket (сеты раскрыты в товарные линии).
  */
 final class CreateKitchenTicketOnOrderConfirmed
 {
     public function __construct(
         private readonly KitchenTicketRepository $tickets,
+        private readonly KitchenTicketProductionLinesExpanderPort $expander,
     ) {}
 
     public function handle(OrderConfirmed $event): void
@@ -24,7 +25,7 @@ final class CreateKitchenTicketOnOrderConfirmed
             return;
         }
 
-        $lines = $this->mapLines($event->productionLines);
+        $lines = $this->expander->expand($event->branchId, $event->productionLines);
         if ($lines === []) {
             return;
         }
@@ -35,23 +36,5 @@ final class CreateKitchenTicketOnOrderConfirmed
             lines: $lines,
         );
         $this->tickets->enqueue($ticket);
-    }
-
-    /**
-     * @param  list<array{product_id: int, name: string, quantity: int}>  $snapshots
-     * @return list<KitchenTicketLine>
-     */
-    private function mapLines(array $snapshots): array
-    {
-        $lines = [];
-        foreach ($snapshots as $snapshot) {
-            $lines[] = KitchenTicketLine::snapshot(
-                productId: (int) $snapshot['product_id'],
-                name: (string) $snapshot['name'],
-                quantity: (int) $snapshot['quantity'],
-            );
-        }
-
-        return $lines;
     }
 }

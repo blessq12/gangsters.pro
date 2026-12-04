@@ -28,6 +28,7 @@ return [
         ['method' => 'GET', 'path' => 'orders', 'roles' => ['owner', 'administrator']],
 
         // production ticket
+        ['method' => 'POST', 'path' => 'production/tickets/*/lines/*/start', 'roles' => ['kitchen']],
         ['method' => 'POST', 'path' => 'production/tickets/*/lines/*/done', 'roles' => ['kitchen']],
         ['method' => 'POST', 'path' => 'production/tickets/*/lines/*/pack', 'roles' => ['owner', 'administrator']],
         ['method' => 'POST', 'path' => 'production/tickets/*/*', 'roles' => ['kitchen']],
@@ -44,17 +45,16 @@ return [
         ['method' => 'GET', 'path' => 'payments/*', 'roles' => ['owner', 'administrator']],
         ['method' => 'GET', 'path' => 'payments', 'roles' => ['owner', 'administrator']],
 
-        // catalog — только справочник товаров
+        // catalog — справочник сети (товары/наборы/категории/теги)
         ['method' => 'POST', 'path' => 'catalog/items/*/images', 'roles' => ['owner']],
         ['method' => 'PATCH', 'path' => 'catalog/items/*/images/*', 'roles' => ['owner']],
         ['method' => 'DELETE', 'path' => 'catalog/items/*/images/*', 'roles' => ['owner']],
-        ['method' => 'PATCH', 'path' => 'catalog/products/*/flags', 'roles' => ['owner']],
         ['method' => 'PATCH', 'path' => 'catalog/products/*/active', 'roles' => ['owner']],
         ['method' => 'POST', 'path' => 'catalog/*', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'catalog/*/*', 'roles' => ['owner']],
         ['method' => 'DELETE', 'path' => 'catalog/*/*', 'roles' => ['owner']],
-        ['method' => 'GET', 'path' => 'catalog/products/*', 'roles' => ['owner', 'administrator']],
-        ['method' => 'GET', 'path' => 'catalog/products', 'roles' => ['owner', 'administrator']],
+        ['method' => 'GET', 'path' => 'catalog/*/*', 'roles' => ['owner', 'administrator']],
+        ['method' => 'GET', 'path' => 'catalog/*', 'roles' => ['owner', 'administrator']],
         ['method' => 'GET', 'path' => 'catalog', 'roles' => ['owner', 'administrator']],
 
         // company + branch menu / structure / clone
@@ -62,9 +62,12 @@ return [
         ['method' => 'GET', 'path' => 'company/branches/*/menu', 'roles' => ['owner', 'administrator']],
         ['method' => 'PUT', 'path' => 'company/branches/*/menu/*', 'roles' => ['owner']],
         ['method' => 'DELETE', 'path' => 'company/branches/*/menu/*', 'roles' => ['owner']],
+        ['method' => 'GET', 'path' => 'company/branches/*/entry-tags', 'roles' => ['owner', 'administrator']],
+        ['method' => 'PUT', 'path' => 'company/branches/*/entry-tags', 'roles' => ['owner']],
 
         ['method' => 'PUT', 'path' => 'company/branches/*/categories/order', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'company/branches/*/categories/*/items', 'roles' => ['owner']],
+        ['method' => 'PUT', 'path' => 'company/branches/*/category-placements', 'roles' => ['owner']],
         ['method' => 'GET', 'path' => 'company/branches/*/categories/*', 'roles' => ['owner', 'administrator']],
         ['method' => 'GET', 'path' => 'company/branches/*/categories', 'roles' => ['owner', 'administrator']],
         ['method' => 'POST', 'path' => 'company/branches/*/categories', 'roles' => ['owner']],
@@ -79,6 +82,7 @@ return [
         ['method' => 'GET', 'path' => 'company/branches/*/sets/*', 'roles' => ['owner', 'administrator']],
         ['method' => 'GET', 'path' => 'company/branches/*/sets', 'roles' => ['owner', 'administrator']],
         ['method' => 'POST', 'path' => 'company/branches/*/sets', 'roles' => ['owner']],
+        ['method' => 'PUT', 'path' => 'company/branches/*/sets/*/offer', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'company/branches/*/sets/*', 'roles' => ['owner']],
         ['method' => 'DELETE', 'path' => 'company/branches/*/sets/*', 'roles' => ['owner']],
 

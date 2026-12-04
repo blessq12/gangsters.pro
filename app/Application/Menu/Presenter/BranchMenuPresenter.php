@@ -17,6 +17,7 @@ final class BranchMenuPresenter
         return [
             'branch_id' => $item->branchId(),
             'catalog_item_id' => $item->catalogItemId(),
+            'size_code' => $item->sizeCode(),
             'is_available' => $item->isAvailable(),
             'price_kopecks' => $item->priceKopecks(),
             'price_rubles' => intdiv($item->priceKopecks(), 100),

@@ -9,6 +9,7 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $product_id
+ * @property string|null $size_code
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -21,6 +22,7 @@ final class TechCardModel extends Model
      */
     protected $fillable = [
         'product_id',
+        'size_code',
     ];
 
     /**

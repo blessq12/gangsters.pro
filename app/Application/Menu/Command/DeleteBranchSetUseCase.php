@@ -2,17 +2,22 @@
 
 namespace App\Application\Menu\Command;
 
+use App\Domain\Supporting\Menu\Enum\BranchMenuEntryKind;
 use App\Domain\Supporting\Menu\Port\MenuBranchLookupPort;
-use App\Domain\Supporting\Menu\Repository\BranchSetRepository;
+use App\Domain\Supporting\Menu\Repository\BranchCategoryEntryRepository;
+use App\Domain\Supporting\Menu\Repository\BranchEntryTagRepository;
+use App\Domain\Supporting\Menu\Repository\BranchSetOfferRepository;
 
 /**
- * Удаление набора филиала вместе с составом, тегами и позициями категорий.
+ * Убирает оффер набора с филиала (+ tags/entries). Справочный Set в Catalog остаётся.
  */
 final class DeleteBranchSetUseCase
 {
     public function __construct(
         private readonly MenuBranchLookupPort $branches,
-        private readonly BranchSetRepository $sets,
+        private readonly BranchSetOfferRepository $offers,
+        private readonly BranchEntryTagRepository $entryTags,
+        private readonly BranchCategoryEntryRepository $entries,
     ) {}
 
     /**
@@ -22,7 +27,9 @@ final class DeleteBranchSetUseCase
     {
         $this->branches->assertBranchExists($branchId);
 
-        $this->sets->delete($branchId, $id);
+        $this->entryTags->deleteByEntry($branchId, BranchMenuEntryKind::Set, $id);
+        $this->entries->deleteByEntry($branchId, BranchMenuEntryKind::Set, $id);
+        $this->offers->delete($branchId, $id);
 
         return ['ok' => true];
     }

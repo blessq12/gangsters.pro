@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Domain\Supporting\Catalog\Repository;
+
+use App\Domain\Supporting\Catalog\Entity\Category;
+
+interface CategoryRepository
+{
+    public function findById(int $id): ?Category;
+
+    public function findBySlug(string $slug): ?Category;
+
+    /**
+     * @return list<Category>
+     */
+    public function listAll(): array;
+
+    /**
+     * @return list<Category>
+     */
+    public function listActive(): array;
+
+    public function save(Category $category): void;
+
+    public function delete(int $id): void;
+}

@@ -3,8 +3,8 @@
 namespace App\Domain\Supporting\Menu\Entity;
 
 /**
- * Позиция меню филиала: доступность и продажная цена в контексте branchId.
- * Каталог остаётся справочником без знания о филиалах.
+ * Offer товара на филиале: (branch, product[, size_code]).
+ * Без сетки — size_code = null.
  */
 final class BranchMenuItem
 {
@@ -14,6 +14,7 @@ final class BranchMenuItem
         private readonly bool $isAvailable,
         private readonly int $priceKopecks,
         private readonly ?int $id = null,
+        private readonly ?string $sizeCode = null,
     ) {
         if ($this->branchId < 1) {
             throw new \InvalidArgumentException('branch_id должен быть положительным.');
@@ -23,6 +24,9 @@ final class BranchMenuItem
         }
         if ($this->priceKopecks < 0) {
             throw new \InvalidArgumentException('Цена меню не может быть отрицательной.');
+        }
+        if ($this->sizeCode !== null && trim($this->sizeCode) === '') {
+            throw new \InvalidArgumentException('size_code не может быть пустым.');
         }
     }
 
@@ -39,6 +43,11 @@ final class BranchMenuItem
     public function catalogItemId(): int
     {
         return $this->catalogItemId;
+    }
+
+    public function sizeCode(): ?string
+    {
+        return $this->sizeCode !== null ? trim($this->sizeCode) : null;
     }
 
     public function isAvailable(): bool

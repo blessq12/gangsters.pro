@@ -232,8 +232,8 @@ defineExpose({
                         />
                     </template>
                     <p class="mb-4 text-sm text-bo-muted">
-                        Товар-подарок задаётся флагом в каталоге филиала. Здесь — только пороги и
-                        дни.
+                        Кандидаты в подарок — товары с тегом gift_pool в каталоге. Здесь — только
+                        пороги и дни.
                     </p>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <UiFormField
@@ -310,6 +310,9 @@ defineExpose({
                             label-off="Выключены"
                         />
                     </template>
+                    <p class="mb-4 text-sm text-bo-muted">
+                        Считаются товары с тегом roll; комплектные — товары с тегом complement_pool.
+                    </p>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <UiFormField
                             label="Роллов на комплект"

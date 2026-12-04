@@ -5,7 +5,7 @@ namespace App\Domain\Core\Order\Event;
 /**
  * Состав позиций заказа изменён — Production пересобирает тикет по снимку.
  *
- * @phpstan-type ProductionLineSnapshot array{product_id: int, name: string, quantity: int}
+ * @phpstan-type ProductionLineSnapshot array{product_id: int, name: string, quantity: int, is_hot: bool, line_type: string}
  */
 final readonly class OrderLinesChanged
 {

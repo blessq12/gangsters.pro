@@ -31,6 +31,7 @@ final class EloquentKitchenTicketSnapshotPort implements KitchenTicketSnapshotPo
             $lines[] = [
                 'entry_id' => $line->productId(),
                 'quantity' => $line->quantity(),
+                'size_code' => $line->sizeCode(),
             ];
         }
 

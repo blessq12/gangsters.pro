@@ -2,18 +2,19 @@
 
 namespace App\Infrastructure\Production\Listener;
 
+use App\Application\Production\Port\KitchenTicketProductionLinesExpanderPort;
 use App\Domain\Core\Order\Event\OrderLinesChanged;
 use App\Domain\Core\Production\Enum\KitchenTicketStatus;
 use App\Domain\Core\Production\Repository\KitchenTicketRepository;
-use App\Domain\Core\Production\ValueObject\KitchenTicketLine;
 
 /**
- * Order lines changed → resync KitchenTicket.
+ * Order lines changed → resync KitchenTicket (сеты раскрыты заново).
  */
 final class ResyncKitchenTicketOnOrderLinesChanged
 {
     public function __construct(
         private readonly KitchenTicketRepository $tickets,
+        private readonly KitchenTicketProductionLinesExpanderPort $expander,
     ) {}
 
     public function handle(OrderLinesChanged $event): void
@@ -23,15 +24,7 @@ final class ResyncKitchenTicketOnOrderLinesChanged
             return;
         }
 
-        $lines = [];
-        foreach ($event->productionLines as $snapshot) {
-            $lines[] = KitchenTicketLine::snapshot(
-                productId: (int) $snapshot['product_id'],
-                name: (string) $snapshot['name'],
-                quantity: (int) $snapshot['quantity'],
-            );
-        }
-
+        $lines = $this->expander->expand($ticket->branchId(), $event->productionLines);
         if ($lines === []) {
             return;
         }

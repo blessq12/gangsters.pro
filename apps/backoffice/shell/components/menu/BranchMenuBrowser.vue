@@ -19,6 +19,9 @@ const props = defineProps({
     },
 });
 
+/**
+ * Emit: select — BranchMenuSelectPayload (см. useBranchMenu.js JSDoc).
+ */
 const emit = defineEmits(["select"]);
 
 const selectedItem = ref(/** @type {Record<string, unknown>|null} */ (null));
@@ -39,9 +42,16 @@ watch(
 /**
  * @param {Record<string, unknown>} item
  */
-function onSelect(item) {
+function openItem(item) {
     selectedItem.value = item;
-    emit("select", item);
+}
+
+/**
+ * @param {Record<string, unknown>} payload
+ */
+function onConfirm(payload) {
+    emit("select", payload);
+    selectedItem.value = null;
 }
 
 function clearSelection() {
@@ -94,6 +104,7 @@ function clearSelection() {
                         v-if="selectedItem"
                         :item="selectedItem"
                         @back="clearSelection"
+                        @confirm="onConfirm"
                     />
                     <div v-else class="h-full overflow-y-auto pr-1">
                         <div class="grid grid-cols-2 gap-3 lg:grid-cols-3">
@@ -101,7 +112,7 @@ function clearSelection() {
                                 v-for="item in resultItems"
                                 :key="item.key"
                                 :item="item"
-                                @select="onSelect"
+                                @open="openItem"
                             />
                         </div>
                     </div>
@@ -129,14 +140,18 @@ function clearSelection() {
 
             <div class="min-h-0 flex-1 overflow-auto">
                 <div v-if="selectedItem" class="h-full">
-                    <BranchMenuProductDetail :item="selectedItem" @back="clearSelection" />
+                    <BranchMenuProductDetail
+                        :item="selectedItem"
+                        @back="clearSelection"
+                        @confirm="onConfirm"
+                    />
                 </div>
                 <div v-else class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <BranchMenuProductTile
                         v-for="item in resultItems"
                         :key="item.key"
                         :item="item"
-                        @select="onSelect"
+                        @open="openItem"
                     />
                 </div>
             </div>

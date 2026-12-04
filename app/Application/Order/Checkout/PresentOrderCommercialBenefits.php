@@ -67,7 +67,7 @@ final class PresentOrderCommercialBenefits
         $complement = $rules->complementSetBenefit();
         $deliveryBenefit = $rules->deliveryBenefit();
         $threshold = (int) ($deliveryBenefit['free_delivery_threshold_kopecks'] ?? 0);
-        $rollsPerSet = max(1, (int) ($complement['rolls_per_set'] ?? 1));
+        $rollsPerSet = $rules->complementUnitsPerSet();
         $maxSets = (int) ($complement['max_sets'] ?? 0);
         $entitled = (int) ($complement['is_active'] ?? false)
             ? min(intdiv($rollCount, $rollsPerSet), $maxSets)

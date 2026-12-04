@@ -1,10 +1,13 @@
 <script setup>
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { getTicket, markTicketLineDone } from "../../../api/production.js";
+import { storeToRefs } from "pinia";
+import { getTicket, markTicketLineDone, startTicketLine } from "../../../api/production.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useToast } from "../../../shell/composables/useToast.js";
+import { useAuthStore } from "../../../shell/store/authStore.js";
 import { OrderNotesTrigger } from "../../../shell/modules/orderNotes/index.js";
+import { groupTicketLinesBySet } from "../../../shell/domain/groupTicketLinesBySet.js";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
@@ -17,6 +20,8 @@ import {
 const route = useRoute();
 const router = useRouter();
 const toast = useToast();
+const auth = useAuthStore();
+const { employee } = storeToRefs(auth);
 const detailApi = useApi();
 const actionApi = useApi();
 
@@ -24,6 +29,7 @@ const ticket = ref(null);
 
 const orderId = computed(() => route.params.orderId);
 const lines = computed(() => ticket.value?.lines ?? []);
+const sections = computed(() => groupTicketLinesBySet(lines.value));
 const canWorkLines = computed(() => {
     const status = ticket.value?.status;
     return status === "queued" || status === "started";
@@ -31,6 +37,10 @@ const canWorkLines = computed(() => {
 const orderNumber = computed(
     () => ticket.value?.order_number || ticket.value?.order?.number || `#${ticket.value?.order_id}`,
 );
+const employeeId = computed(() => {
+    const id = Number(employee.value?.id);
+    return Number.isFinite(id) && id > 0 ? id : null;
+});
 
 async function load() {
     if (!orderId.value) {
@@ -51,15 +61,54 @@ function goQueue() {
 /**
  * @param {{ id?: number|string, status?: string }} line
  */
-function canMarkLineDone(line) {
+function canStartLine(line) {
     return canWorkLines.value && line?.id && line.status === "queued";
+}
+
+/**
+ * @param {{ id?: number|string, status?: string, in_progress_by?: number|null }} line
+ */
+function canFinishLine(line) {
+    return (
+        canWorkLines.value &&
+        line?.id &&
+        line.status === "in_progress" &&
+        employeeId.value !== null &&
+        Number(line.in_progress_by) === employeeId.value
+    );
+}
+
+/**
+ * @param {{ status?: string, in_progress_by?: number|null }} line
+ */
+function isForeignInProgress(line) {
+    return (
+        line?.status === "in_progress" &&
+        employeeId.value !== null &&
+        Number(line.in_progress_by) !== employeeId.value
+    );
 }
 
 /**
  * @param {{ id?: number|string, status?: string }} line
  */
+async function onLineStart(line) {
+    if (!canStartLine(line)) {
+        return;
+    }
+    try {
+        ticket.value = await actionApi.run(() => startTicketLine(orderId.value, line.id));
+        toast.success("Взято в работу");
+    } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Не удалось взять в работу");
+    }
+}
+
+/**
+ * @param {{ id?: number|string, status?: string, in_progress_by?: number|null }} line
+ */
 async function onLineDone(line) {
-    if (!canMarkLineDone(line)) {
+    if (!canFinishLine(line)) {
         return;
     }
     try {
@@ -74,7 +123,12 @@ async function onLineDone(line) {
 }
 
 watch(orderId, load);
-onMounted(load);
+onMounted(async () => {
+    if (!auth.bootstrapped) {
+        await auth.bootstrap();
+    }
+    await load();
+});
 </script>
 
 <template>
@@ -104,39 +158,167 @@ onMounted(load);
                 {{ ticketHint(ticket.status) }}
             </p>
 
-            <ul class="space-y-2 text-sm">
-                <li
-                    v-for="line in lines"
-                    :key="line.id ?? `${line.product_id}-${line.name}`"
-                    class="flex flex-wrap items-center justify-between gap-3 border border-bo-border bg-black/20 px-3 py-2"
-                >
-                    <div>
-                        <span class="text-bo-fg">
-                            {{ line.name || `Позиция #${line.product_id}` }}
-                        </span>
-                        <span class="ml-2 text-bo-muted">× {{ line.quantity }}</span>
-                        <span v-if="line.status === 'done'" class="ml-2 text-emerald-300">
-                            готово
-                            <template v-if="line.done_by">· #{{ line.done_by }}</template>
-                        </span>
-                        <span v-else-if="line.status === 'cancelled'" class="ml-2 text-bo-muted">
-                            отменена
-                        </span>
-                    </div>
-                    <UiButton
-                        v-if="canMarkLineDone(line)"
-                        :disabled="actionApi.loading"
-                        @click="onLineDone(line)"
+            <div v-if="sections.length" class="space-y-3 text-sm">
+                <template v-for="section in sections" :key="section.key">
+                    <div
+                        v-if="section.type === 'set'"
+                        class="space-y-2 border border-bo-border bg-black/10 p-3"
                     >
-                        Готово
-                    </UiButton>
-                </li>
-            </ul>
-            <p v-if="lines.length === 0" class="text-sm text-bo-muted">Нет позиций</p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <UiBadge variant="warning" text="Набор" />
+                            <span class="font-medium text-bo-fg">{{ section.set_name }}</span>
+                        </div>
+                        <ul class="space-y-2">
+                            <li
+                                v-for="line in section.lines"
+                                :key="line.id ?? `${line.product_id}-${line.name}`"
+                                class="flex flex-wrap items-center justify-between gap-3 border border-bo-border bg-black/20 px-3 py-2"
+                            >
+                                <div>
+                                    <span class="text-bo-fg">
+                                        {{ line.name || `Позиция #${line.product_id}` }}
+                                    </span>
+                                    <span class="ml-2 text-bo-muted">× {{ line.quantity }}</span>
+                                    <span
+                                        v-if="line.is_hot"
+                                        class="ml-2 text-xs uppercase tracking-wide text-amber-300"
+                                    >
+                                        горячее
+                                    </span>
+                                    <span
+                                        v-else
+                                        class="ml-2 text-xs uppercase tracking-wide text-sky-300"
+                                    >
+                                        холодное
+                                    </span>
+                                    <span
+                                        v-if="line.status === 'done'"
+                                        class="ml-2 text-emerald-300"
+                                    >
+                                        готово
+                                        <template v-if="line.done_by"
+                                            >· #{{ line.done_by }}</template
+                                        >
+                                    </span>
+                                    <span
+                                        v-else-if="line.status === 'in_progress'"
+                                        class="ml-2 text-amber-200"
+                                    >
+                                        в работе
+                                        <template v-if="line.in_progress_by"
+                                            >· #{{ line.in_progress_by }}</template
+                                        >
+                                    </span>
+                                    <span
+                                        v-else-if="line.status === 'cancelled'"
+                                        class="ml-2 text-bo-muted"
+                                    >
+                                        отменена
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <UiButton
+                                        v-if="canStartLine(line)"
+                                        :disabled="actionApi.loading"
+                                        @click="onLineStart(line)"
+                                    >
+                                        В работу
+                                    </UiButton>
+                                    <UiButton
+                                        v-else-if="canFinishLine(line)"
+                                        :disabled="actionApi.loading"
+                                        @click="onLineDone(line)"
+                                    >
+                                        Готово
+                                    </UiButton>
+                                    <span
+                                        v-else-if="isForeignInProgress(line)"
+                                        class="text-xs text-bo-muted"
+                                    >
+                                        занято
+                                    </span>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div
+                        v-else
+                        class="flex flex-wrap items-center justify-between gap-3 border border-bo-border bg-black/20 px-3 py-2"
+                    >
+                        <div>
+                            <span class="text-bo-fg">
+                                {{
+                                    section.line.name || `Позиция #${section.line.product_id}`
+                                }}
+                            </span>
+                            <span class="ml-2 text-bo-muted">× {{ section.line.quantity }}</span>
+                            <span
+                                v-if="section.line.is_hot"
+                                class="ml-2 text-xs uppercase tracking-wide text-amber-300"
+                            >
+                                горячее
+                            </span>
+                            <span
+                                v-else
+                                class="ml-2 text-xs uppercase tracking-wide text-sky-300"
+                            >
+                                холодное
+                            </span>
+                            <span
+                                v-if="section.line.status === 'done'"
+                                class="ml-2 text-emerald-300"
+                            >
+                                готово
+                                <template v-if="section.line.done_by"
+                                    >· #{{ section.line.done_by }}</template
+                                >
+                            </span>
+                            <span
+                                v-else-if="section.line.status === 'in_progress'"
+                                class="ml-2 text-amber-200"
+                            >
+                                в работе
+                                <template v-if="section.line.in_progress_by"
+                                    >· #{{ section.line.in_progress_by }}</template
+                                >
+                            </span>
+                            <span
+                                v-else-if="section.line.status === 'cancelled'"
+                                class="ml-2 text-bo-muted"
+                            >
+                                отменена
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <UiButton
+                                v-if="canStartLine(section.line)"
+                                :disabled="actionApi.loading"
+                                @click="onLineStart(section.line)"
+                            >
+                                В работу
+                            </UiButton>
+                            <UiButton
+                                v-else-if="canFinishLine(section.line)"
+                                :disabled="actionApi.loading"
+                                @click="onLineDone(section.line)"
+                            >
+                                Готово
+                            </UiButton>
+                            <span
+                                v-else-if="isForeignInProgress(section.line)"
+                                class="text-xs text-bo-muted"
+                            >
+                                занято
+                            </span>
+                        </div>
+                    </div>
+                </template>
+            </div>
+            <p v-else class="text-sm text-bo-muted">Нет позиций</p>
 
             <p v-if="canWorkLines" class="mt-6 text-sm text-bo-muted">
-                Отмечай позиции по готовности — любой повар филиала. Когда все готовы, заказ станет
-                «Готов».
+                Возьми позицию в работу, затем отметь «Готово». Чужую позицию закрыть нельзя.
             </p>
         </UiCard>
     </div>

@@ -90,18 +90,6 @@ export function deleteProduct(id) {
 }
 
 /**
- * Точечное обновление флагов товара (листинг owner).
- * @param {number|string} id
- * @param {{ is_roll: boolean, is_hot: boolean }} flags
- */
-export function updateProductFlags(id, flags) {
-    return request("PATCH", `/catalog/products/${id}/flags`, {
-        is_roll: Boolean(flags.is_roll),
-        is_hot: Boolean(flags.is_hot),
-    });
-}
-
-/**
  * Точечное обновление активности товара (status active|archived).
  * @param {number|string} id
  * @param {{ is_active: boolean }} payload
@@ -110,4 +98,69 @@ export function updateProductActive(id, payload) {
     return request("PATCH", `/catalog/products/${id}/active`, {
         is_active: Boolean(payload.is_active),
     });
+}
+
+/** Справочник: категории сети */
+export function listCatalogCategories() {
+    return request("GET", "/catalog/categories");
+}
+
+/** @param {Record<string, unknown>} data */
+export function storeCatalogCategory(data) {
+    return request("POST", "/catalog/categories", data);
+}
+
+/** @param {number|string} id @param {Record<string, unknown>} data */
+export function updateCatalogCategory(id, data) {
+    return request("PUT", `/catalog/categories/${id}`, data);
+}
+
+/** @param {number|string} id */
+export function deleteCatalogCategory(id) {
+    return request("DELETE", `/catalog/categories/${id}`);
+}
+
+/** Справочник: словарь тегов */
+export function listCatalogTags() {
+    return request("GET", "/catalog/tags");
+}
+
+/** @param {Record<string, unknown>} data */
+export function storeCatalogTag(data) {
+    return request("POST", "/catalog/tags", data);
+}
+
+/** @param {number|string} id @param {Record<string, unknown>} data */
+export function updateCatalogTag(id, data) {
+    return request("PUT", `/catalog/tags/${id}`, data);
+}
+
+/** @param {number|string} id */
+export function deleteCatalogTag(id) {
+    return request("DELETE", `/catalog/tags/${id}`);
+}
+
+/** Справочник: наборы (без цены филиала) */
+export function listCatalogSets() {
+    return request("GET", "/catalog/sets");
+}
+
+/** @param {number|string} id */
+export function getCatalogSet(id) {
+    return request("GET", `/catalog/sets/${id}`);
+}
+
+/** @param {Record<string, unknown>} data */
+export function storeCatalogSet(data) {
+    return request("POST", "/catalog/sets", data);
+}
+
+/** @param {number|string} id @param {Record<string, unknown>} data */
+export function updateCatalogSet(id, data) {
+    return request("PUT", `/catalog/sets/${id}`, data);
+}
+
+/** @param {number|string} id */
+export function deleteCatalogSet(id) {
+    return request("DELETE", `/catalog/sets/${id}`);
 }

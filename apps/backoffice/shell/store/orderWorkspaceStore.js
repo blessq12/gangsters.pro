@@ -26,10 +26,14 @@ function newRequestId() {
 
 /**
  * @param {Record<string, unknown>} order
- * @returns {Array<{ key: string, id: number, kind: string, name: string, quantity: number }>}
+ * @returns {Array<{ key: string, id: number, kind: string, name: string, quantity: number, size_code: string|null, size_label: string|null }>}
  */
 function cartFromOrder(order) {
-    const lines = Array.isArray(order?.cart?.lines) ? order.cart.lines : [];
+    const lines = Array.isArray(order?.cart?.lines)
+        ? order.cart.lines
+        : Array.isArray(order?.lines)
+          ? order.lines
+          : [];
     return lines
         .filter((line) => {
             const type = String(line?.line_type ?? "regular");
@@ -38,12 +42,21 @@ function cartFromOrder(order) {
         .map((line) => {
             const id = Number(line.product_id);
             const kind = String(line.line_type) === "set" ? "set" : "product";
+            const sizeCode =
+                line.size_code != null && String(line.size_code).trim() !== ""
+                    ? String(line.size_code).trim()
+                    : null;
             return {
-                key: `${kind}:${id}`,
+                key: kind === "product" && sizeCode ? `product:${id}:${sizeCode}` : `${kind}:${id}`,
                 id,
                 kind,
                 name: String(line.name ?? `Товар #${id}`),
                 quantity: Math.max(1, Number(line.quantity) || 1),
+                size_code: sizeCode,
+                size_label:
+                    line.size_label != null && String(line.size_label).trim() !== ""
+                        ? String(line.size_label).trim()
+                        : null,
             };
         })
         .filter((line) => Number.isFinite(line.id) && line.id > 0);
@@ -221,10 +234,29 @@ export const useOrderWorkspaceStore = defineStore("order-workspace", {
             this.clientRequestId = newRequestId();
         },
         /**
-         * @param {{ id: number, kind: string, name: string }} item
+         * @param {{
+         *   id: number,
+         *   kind: string,
+         *   name: string,
+         *   size_code?: string|null,
+         *   size_label?: string|null,
+         *   product_id?: number,
+         * }} item
          */
         addToCart(item) {
-            const key = `${item.kind}:${item.id}`;
+            const kind = String(item.kind || "product");
+            const id = Number(item.id ?? item.product_id);
+            const sizeCode =
+                item.size_code != null && String(item.size_code).trim() !== ""
+                    ? String(item.size_code).trim()
+                    : null;
+            if (kind === "product" && item.has_sizes && !sizeCode) {
+                throw new Error("Для товара с размерами нужен size_code.");
+            }
+            const key =
+                kind === "product" && sizeCode
+                    ? `product:${id}:${sizeCode}`
+                    : `${kind}:${id}`;
             const existing = this.cart.find((line) => line.key === key);
             if (existing) {
                 existing.quantity += 1;
@@ -232,10 +264,15 @@ export const useOrderWorkspaceStore = defineStore("order-workspace", {
             }
             this.cart.push({
                 key,
-                id: item.id,
-                kind: item.kind,
-                name: item.name,
+                id,
+                kind,
+                name: String(item.name || `Товар #${id}`),
                 quantity: 1,
+                size_code: sizeCode,
+                size_label:
+                    item.size_label != null && String(item.size_label).trim() !== ""
+                        ? String(item.size_label).trim()
+                        : null,
             });
         },
         /**
@@ -278,6 +315,8 @@ export const useOrderWorkspaceStore = defineStore("order-workspace", {
                     product_id: line.id,
                     quantity: line.quantity,
                     kind: line.kind === "set" ? "set" : "product",
+                    size_code: line.size_code ?? null,
+                    size_label: line.size_label ?? null,
                 })),
                 delivery_method: this.form.method,
                 client:

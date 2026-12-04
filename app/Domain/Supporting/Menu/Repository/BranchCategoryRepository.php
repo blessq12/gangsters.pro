@@ -5,6 +5,9 @@ namespace App\Domain\Supporting\Menu\Repository;
 use App\Domain\Supporting\Menu\Entity\BranchCategory;
 use App\Domain\Supporting\Menu\Entity\BranchCategoryItem;
 
+/**
+ * @deprecated W4: SoT имени/ролей — Catalog\CategoryRepository; витрина — BranchCategoryPlacement/EntryRepository.
+ */
 interface BranchCategoryRepository
 {
     /**

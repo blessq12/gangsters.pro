@@ -9,6 +9,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $branch_id
  * @property int $catalog_item_id
+ * @property string|null $size_code
  * @property bool $is_available
  * @property int $price_kopecks
  * @property Carbon|null $created_at
@@ -24,6 +25,7 @@ final class BranchMenuItemModel extends Model
     protected $fillable = [
         'branch_id',
         'catalog_item_id',
+        'size_code',
         'is_available',
         'price_kopecks',
     ];

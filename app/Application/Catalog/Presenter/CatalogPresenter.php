@@ -31,8 +31,6 @@ final class CatalogPresenter
             'slug' => $product->slug(),
             'sku' => $product->sku(),
             'status' => $product->status()->value,
-            'is_roll' => $product->isRoll(),
-            'is_hot' => $product->isHot(),
             'weight' => $product->weight(),
             'description' => $product->description(),
             'nutrition' => $this->nutrition($product->nutrition()),
@@ -40,6 +38,7 @@ final class CatalogPresenter
             'tech_card_search' => $this->techCardSearchText($techCard),
             'tags' => $tags,
             'images' => $this->images($product->images()),
+            'size_grid' => $this->sizeGrid($product),
         ];
     }
 
@@ -75,10 +74,9 @@ final class CatalogPresenter
             'name' => $product->name(),
             'weight' => $product->weight(),
             'status' => $product->status()->value,
-            'is_roll' => $product->isRoll(),
-            'is_hot' => $product->isHot(),
             'description' => $product->description(),
             'sku' => $product->sku(),
+            'size_grid' => $this->sizeGrid($product),
         ];
     }
 
@@ -86,23 +84,60 @@ final class CatalogPresenter
      * @param  list<array{id: int, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}>  $images
      * @return array<string, mixed>
      */
-    public function adminProductDetail(Product $product, array $images, ?TechCard $techCard = null): array
-    {
+    /**
+     * @param  list<TechCard>  $techCards
+     * @param  list<int>  $tagIds
+     */
+    public function adminProductDetail(
+        Product $product,
+        array $images,
+        ?TechCard $techCard = null,
+        array $techCards = [],
+        array $tagIds = [],
+    ): array {
+        $cards = $techCards;
+        if ($cards === [] && $techCard instanceof TechCard) {
+            $cards = [$techCard];
+        }
+
         return [
             'id' => $product->id(),
             'name' => $product->name(),
             'slug' => $product->slug(),
             'sku' => $product->sku(),
             'status' => $product->status()->value,
-            'is_roll' => $product->isRoll(),
-            'is_hot' => $product->isHot(),
             'description' => $product->description(),
             'weight' => $product->weight(),
             'ingredients' => $product->ingredients(),
             'nutrition' => $this->nutrition($product->nutrition()),
             'images' => array_map(fn (array $image): array => $this->adminImage($image), $images),
             'tech_card' => $this->techCard($techCard),
+            'size_grid' => $this->sizeGrid($product),
+            'tech_cards' => array_map(fn (TechCard $card): array => $this->techCard($card) + [
+                'size_code' => $card->sizeCode(),
+            ], $cards),
+            'tag_ids' => array_values($tagIds),
         ];
+    }
+
+    /**
+     * @return list<array{code: string, label: string, unit: string, amount: float|null, sort_order: int, is_active: bool}>
+     */
+    public function sizeGrid(Product $product): array
+    {
+        $out = [];
+        foreach ($product->sizeGrid() as $size) {
+            $out[] = [
+                'code' => $size->code(),
+                'label' => $size->label(),
+                'unit' => $size->unit()->value,
+                'amount' => $size->amount(),
+                'sort_order' => $size->sortOrder(),
+                'is_active' => $size->isActive(),
+            ];
+        }
+
+        return $out;
     }
 
     /**

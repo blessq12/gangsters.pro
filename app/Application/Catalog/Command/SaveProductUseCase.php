@@ -9,8 +9,11 @@ use App\Domain\Supporting\Catalog\Entity\TechCard;
 use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\Port\CatalogImageStorage;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
+use App\Domain\Supporting\Catalog\Repository\ProductTagRepository;
 use App\Domain\Supporting\Catalog\Repository\TechCardRepository;
+use App\Domain\Supporting\Catalog\Enum\ProductSizeUnit;
 use App\Domain\Supporting\Catalog\ValueObject\Nutrition;
+use App\Domain\Supporting\Catalog\ValueObject\ProductSize;
 use App\Domain\Supporting\Catalog\ValueObject\TechCardLine;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +23,7 @@ final class SaveProductUseCase
     public function __construct(
         private readonly CatalogItemRepository $items,
         private readonly TechCardRepository $techCards,
+        private readonly ProductTagRepository $productTags,
         private readonly CatalogImageWriteHelper $images,
         private readonly CatalogImageStorage $imageStorage,
     ) {}
@@ -47,6 +51,7 @@ final class SaveProductUseCase
                 $product = $this->buildProduct($dto, $status, $nutrition);
                 $this->items->save($product);
                 $itemId = $product->id();
+                $this->productTags->replaceForProduct($itemId, $dto->tagIds);
 
                 foreach ($dto->deletedImageIds as $imageId) {
                     $this->items->deleteItemImage($itemId, (int) $imageId);
@@ -99,15 +104,21 @@ final class SaveProductUseCase
                     }
                 }
 
-                $techLines = [];
-                foreach ($dto->techCardLines as $row) {
-                    $techLines[] = new TechCardLine(
-                        ingredientRef: (string) ($row['ingredient_ref'] ?? ''),
-                        quantity: (float) ($row['quantity'] ?? 0),
-                        unit: (string) ($row['unit'] ?? ''),
-                    );
+                foreach ($this->resolveTechCardsPayload($dto) as $cardPayload) {
+                    $techLines = [];
+                    foreach ($cardPayload['lines'] as $row) {
+                        $techLines[] = new TechCardLine(
+                            ingredientRef: (string) ($row['ingredient_ref'] ?? ''),
+                            quantity: (float) ($row['quantity'] ?? 0),
+                            unit: (string) ($row['unit'] ?? ''),
+                        );
+                    }
+                    $this->techCards->save(TechCard::forProduct(
+                        $itemId,
+                        $techLines,
+                        $cardPayload['size_code'],
+                    ));
                 }
-                $this->techCards->save(TechCard::forProduct($itemId, $techLines));
 
                 return $itemId;
             });
@@ -123,17 +134,18 @@ final class SaveProductUseCase
 
     private function buildProduct(SaveProductDto $dto, ProductStatus $status, ?Nutrition $nutrition): Product
     {
+        $sizeGrid = $this->mapSizeGrid($dto->sizeGrid);
+
         if ($dto->id === null) {
             return Product::create(
                 name: $dto->name,
                 status: $status,
-                isRoll: $dto->isRoll,
-                isHot: $dto->isHot,
                 description: $dto->description,
                 sku: $dto->sku,
                 nutrition: $nutrition,
                 ingredients: $dto->ingredients,
                 weight: $dto->weight,
+                sizeGrid: $sizeGrid,
             );
         }
 
@@ -148,14 +160,72 @@ final class SaveProductUseCase
             slug: $existing->slug(),
             sku: $dto->sku,
             status: $status,
-            isRoll: $dto->isRoll,
-            isHot: $dto->isHot,
             description: $dto->description,
             nutrition: $nutrition,
             ingredients: $dto->ingredients,
             images: $existing->images(),
             weight: $dto->weight,
+            sizeGrid: $sizeGrid,
         );
+    }
+
+    /**
+     * @param  list<array{code: string, label: string, unit: string, amount?: float|null, sort_order?: int, is_active?: bool}>  $raw
+     * @return list<ProductSize>
+     */
+    private function mapSizeGrid(array $raw): array
+    {
+        $sizes = [];
+        foreach ($raw as $index => $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $unit = ProductSizeUnit::tryFrom((string) ($row['unit'] ?? ''));
+            if ($unit === null) {
+                throw new \InvalidArgumentException('Некорректная единица размера: '.($row['unit'] ?? ''));
+            }
+            $amount = array_key_exists('amount', $row) && $row['amount'] !== null && $row['amount'] !== ''
+                ? (float) $row['amount']
+                : null;
+            $sizes[] = new ProductSize(
+                code: (string) ($row['code'] ?? ''),
+                label: (string) ($row['label'] ?? ''),
+                unit: $unit,
+                amount: $amount,
+                sortOrder: isset($row['sort_order']) ? (int) $row['sort_order'] : $index,
+                isActive: (bool) ($row['is_active'] ?? true),
+            );
+        }
+
+        return $sizes;
+    }
+
+    /**
+     * @return list<array{size_code: string|null, lines: list<array{ingredient_ref: string, quantity: float, unit: string}>}>
+     */
+    private function resolveTechCardsPayload(SaveProductDto $dto): array
+    {
+        if ($dto->techCards !== []) {
+            $out = [];
+            foreach ($dto->techCards as $card) {
+                if (! is_array($card)) {
+                    continue;
+                }
+                $sizeCode = isset($card['size_code']) ? trim((string) $card['size_code']) : '';
+                $lines = is_array($card['lines'] ?? null) ? $card['lines'] : [];
+                $out[] = [
+                    'size_code' => $sizeCode !== '' ? $sizeCode : null,
+                    'lines' => $lines,
+                ];
+            }
+
+            return $out;
+        }
+
+        return [[
+            'size_code' => null,
+            'lines' => $dto->techCardLines,
+        ]];
     }
 
     /**

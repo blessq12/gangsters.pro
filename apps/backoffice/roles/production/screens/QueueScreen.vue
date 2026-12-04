@@ -1,16 +1,18 @@
 <script setup>
-import { computed, onMounted, onUnmounted, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
-import { getQueue } from "../../../api/production.js";
+import { getQueue, markTicketLineDone, startTicketLine } from "../../../api/production.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
 import { useAuthStore } from "../../../shell/store/authStore.js";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
+import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
 import UiPagination from "../../../shell/components/ui/UiPagination.vue";
 import UiTable from "../../../shell/components/ui/UiTable.vue";
+import { formatTicketLinesPreview } from "../../../shell/domain/groupTicketLinesBySet.js";
 import {
     ticketHint,
     ticketStatusLabel,
@@ -22,8 +24,18 @@ const toast = useToast();
 const auth = useAuthStore();
 const { employee } = storeToRefs(auth);
 const listApi = useApi();
+const actionApi = useApi();
 
 const { page, perPage, total, items: rows, offset, applyPayload, clearItems } = usePagedList();
+
+/** @type {import('vue').Ref<"orders"|"hot"|"cold">} */
+const tab = ref("orders");
+
+const tabs = [
+    { id: "orders", label: "Заказы" },
+    { id: "hot", label: "Горячее" },
+    { id: "cold", label: "Холодное" },
+];
 
 const branchId = computed(() => {
     const raw = employee.value?.branch_id;
@@ -31,11 +43,26 @@ const branchId = computed(() => {
     return Number.isFinite(id) && id > 0 ? id : null;
 });
 
-const columns = [
+const employeeId = computed(() => {
+    const id = Number(employee.value?.id);
+    return Number.isFinite(id) && id > 0 ? id : null;
+});
+
+const isOrdersTab = computed(() => tab.value === "orders");
+
+const orderColumns = [
     { key: "order_number", label: "Заказ", width: "150px" },
     { key: "status", label: "Тикет", width: "140px" },
     { key: "lines_preview", label: "Позиции", truncate: true },
     { key: "next", label: "Дальше", truncate: true },
+];
+
+const lineColumns = [
+    { key: "order_number", label: "Заказ", width: "140px" },
+    { key: "name", label: "Позиция", truncate: true },
+    { key: "quantity", label: "Кол-во", width: "80px" },
+    { key: "status", label: "Статус", width: "140px" },
+    { key: "action", label: "", width: "140px" },
 ];
 
 /** @type {ReturnType<typeof setInterval>|null} */
@@ -43,19 +70,26 @@ let pollTimer = null;
 const POLL_MS = 12000;
 
 /**
- * @param {Array<{ name?: string, product_id?: number|string, quantity?: number }>|undefined} lines
+ * @param {string|undefined} status
  */
-function linesPreview(lines) {
-    const list = Array.isArray(lines) ? lines : [];
-    if (list.length === 0) {
-        return "—";
+function lineStatusLabel(status) {
+    if (status === "in_progress") {
+        return "В работе";
     }
-    return (
-        list
-            .slice(0, 3)
-            .map((line) => `${line.name || `Позиция #${line.product_id}`} × ${line.quantity ?? 1}`)
-            .join(", ") + (list.length > 3 ? ` +${list.length - 3}` : "")
-    );
+    if (status === "queued") {
+        return "В очереди";
+    }
+    return status || "—";
+}
+
+/**
+ * @param {string|undefined} status
+ */
+function lineStatusVariant(status) {
+    if (status === "in_progress") {
+        return "warning";
+    }
+    return "neutral";
 }
 
 async function load(silent = false) {
@@ -68,20 +102,41 @@ async function load(silent = false) {
             getQueue(branchId.value, {
                 offset: offset.value,
                 limit: perPage,
+                type: tab.value,
             }),
         );
-        const pool = payload?.pool && typeof payload.pool === "object" ? payload.pool : payload;
-        applyPayload(pool, (ticket) => ({
-            order_id: ticket.order_id,
-            order_number: ticket.order_number || ticket.order?.number || `#${ticket.order_id}`,
-            status: ticket.status,
-            lines_preview: linesPreview(ticket.lines),
-            next: ticketHint(ticket.status),
-            _raw: ticket,
+
+        if (tab.value === "orders") {
+            const pool = payload?.pool && typeof payload.pool === "object" ? payload.pool : payload;
+            applyPayload(pool, (ticket) => ({
+                order_id: ticket.order_id,
+                order_number: ticket.order_number || ticket.order?.number || `#${ticket.order_id}`,
+                status: ticket.status,
+                lines_preview: formatTicketLinesPreview(ticket.lines),
+                next: ticketHint(ticket.status),
+                _raw: ticket,
+            }));
+            return;
+        }
+
+        const linesPage = payload?.lines && typeof payload.lines === "object" ? payload.lines : payload;
+        applyPayload(linesPage, (line) => ({
+            id: line.id,
+            order_id: line.order_id,
+            order_number: line.order_number || `#${line.order_id}`,
+            name: line.name || `Позиция #${line.id}`,
+            set_name: line.set_name || null,
+            set_ref: line.set_ref || null,
+            quantity: line.quantity ?? 1,
+            status: line.status,
+            in_progress_by: line.in_progress_by ?? null,
+            is_hot: line.is_hot === true,
+            ticket_status: line.ticket_status,
+            _raw: line,
         }));
     } catch (err) {
         if (!silent) {
-            toast.error(err instanceof Error ? err.message : "Не удалось загрузить тикеты");
+            toast.error(err instanceof Error ? err.message : "Не удалось загрузить очередь");
         }
     }
 }
@@ -91,6 +146,68 @@ async function load(silent = false) {
  */
 function goTicket(row) {
     router.push({ name: "production-ticket", params: { orderId: String(row.order_id) } });
+}
+
+/**
+ * @param {{ id?: number|string, status?: string, in_progress_by?: number|null }} line
+ */
+function canStartLine(line) {
+    return Boolean(line?.id) && line.status === "queued";
+}
+
+/**
+ * @param {{ id?: number|string, status?: string, in_progress_by?: number|null }} line
+ */
+function canFinishLine(line) {
+    return (
+        Boolean(line?.id) &&
+        line.status === "in_progress" &&
+        employeeId.value !== null &&
+        Number(line.in_progress_by) === employeeId.value
+    );
+}
+
+/**
+ * @param {{ id?: number|string, status?: string, in_progress_by?: number|null }} line
+ */
+function isForeignInProgress(line) {
+    return (
+        line?.status === "in_progress" &&
+        employeeId.value !== null &&
+        Number(line.in_progress_by) !== employeeId.value
+    );
+}
+
+/**
+ * @param {{ id: number|string, order_id: number|string }} line
+ */
+async function onStartLine(line) {
+    if (!canStartLine(line)) {
+        return;
+    }
+    try {
+        await actionApi.run(() => startTicketLine(line.order_id, line.id));
+        toast.success("Взято в работу");
+        await load(true);
+    } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Не удалось взять в работу");
+    }
+}
+
+/**
+ * @param {{ id: number|string, order_id: number|string }} line
+ */
+async function onDoneLine(line) {
+    if (!canFinishLine(line)) {
+        return;
+    }
+    try {
+        await actionApi.run(() => markTicketLineDone(line.order_id, line.id));
+        toast.success("Позиция готова");
+        await load(true);
+    } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Не удалось отметить позицию");
+    }
 }
 
 function restartPoll() {
@@ -106,6 +223,13 @@ watch(page, () => {
 
 watch(branchId, () => {
     load();
+});
+
+watch(tab, () => {
+    page.value = 1;
+    clearItems();
+    load();
+    restartPoll();
 });
 
 onMounted(async () => {
@@ -126,17 +250,41 @@ onUnmounted(() => {
 
 <template>
     <div class="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
-        <UiCard title="Очередь">
+        <UiCard title="Кухня">
+            <div class="mb-6 flex flex-wrap gap-2">
+                <button
+                    v-for="item in tabs"
+                    :key="item.id"
+                    type="button"
+                    class="h-10 px-4 text-sm font-medium transition-colors duration-150"
+                    :class="
+                        tab === item.id
+                            ? 'bg-bo-accent text-white'
+                            : 'bg-white/[0.04] text-bo-muted hover:bg-white/[0.08] hover:text-bo-fg'
+                    "
+                    @click="tab = item.id"
+                >
+                    {{ item.label }}
+                </button>
+            </div>
+
             <p class="mb-4 text-sm text-bo-muted">
-                Очередь кухонных тикетов филиала — свободный пул поваров.
+                <template v-if="isOrdersTab">
+                    Очередь кухонных тикетов филиала — свободный пул поваров.
+                </template>
+                <template v-else-if="tab === 'hot'">
+                    Горячие позиции в очереди и в работе.
+                </template>
+                <template v-else> Холодные позиции в очереди и в работе. </template>
             </p>
+
             <p v-if="!branchId" class="text-sm text-bo-muted">
                 У сотрудника не указан филиал смены — очередь недоступна.
             </p>
 
-            <template v-else>
+            <template v-else-if="isOrdersTab">
                 <UiTable
-                    :columns="columns"
+                    :columns="orderColumns"
                     :rows="rows"
                     :loading="listApi.loading"
                     empty-text="Пул пуст"
@@ -150,16 +298,76 @@ onUnmounted(() => {
                         />
                     </template>
                 </UiTable>
-
-                <div class="mt-6">
-                    <UiPagination
-                        :page="page"
-                        :per-page="perPage"
-                        :total="total"
-                        @update:page="page = $event"
-                    />
-                </div>
             </template>
+
+            <template v-else>
+                <UiTable
+                    :columns="lineColumns"
+                    :rows="rows"
+                    :loading="listApi.loading"
+                    empty-text="Нет позиций"
+                    row-key="id"
+                >
+                    <template #cell-name="{ row }">
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="truncate text-bo-fg">{{ row.name }}</span>
+                                <UiBadge
+                                    v-if="row.set_ref || row.set_name"
+                                    variant="warning"
+                                    text="Набор"
+                                />
+                            </div>
+                            <p
+                                v-if="row.set_name"
+                                class="mt-0.5 truncate text-xs text-bo-muted"
+                            >
+                                {{ row.set_name }}
+                            </p>
+                        </div>
+                    </template>
+                    <template #cell-status="{ row }">
+                        <UiBadge
+                            :variant="lineStatusVariant(row.status)"
+                            :text="lineStatusLabel(row.status)"
+                        />
+                        <span
+                            v-if="isForeignInProgress(row)"
+                            class="ml-2 text-xs text-bo-muted"
+                        >
+                            · #{{ row.in_progress_by }}
+                        </span>
+                    </template>
+                    <template #cell-action="{ row }">
+                        <UiButton
+                            v-if="canStartLine(row)"
+                            :disabled="actionApi.loading"
+                            @click.stop="onStartLine(row)"
+                        >
+                            В работу
+                        </UiButton>
+                        <UiButton
+                            v-else-if="canFinishLine(row)"
+                            :disabled="actionApi.loading"
+                            @click.stop="onDoneLine(row)"
+                        >
+                            Готово
+                        </UiButton>
+                        <span v-else-if="isForeignInProgress(row)" class="text-xs text-bo-muted">
+                            занято
+                        </span>
+                    </template>
+                </UiTable>
+            </template>
+
+            <div v-if="branchId" class="mt-6">
+                <UiPagination
+                    :page="page"
+                    :per-page="perPage"
+                    :total="total"
+                    @update:page="page = $event"
+                />
+            </div>
         </UiCard>
     </div>
 </template>

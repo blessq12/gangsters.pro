@@ -1,7 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
-import { isRegisteredRole } from "../roles/registry";
 import { roleLabel } from "../roleLabels.js";
 import { useAuthStore } from "../store/authStore";
 import { useSessionStore } from "../store/sessionStore";
@@ -42,9 +41,6 @@ const subtitle = computed(() => {
     return parts.join(" · ");
 });
 
-const panelRoles = computed(() => auth.roles.filter(isRegisteredRole));
-const showPanels = computed(() => panelRoles.value.length > 1);
-
 function close() {
     open.value = false;
 }
@@ -56,16 +52,6 @@ function toggle() {
 async function goProfile() {
     close();
     await router.push({ name: "backoffice-account" });
-}
-
-async function switchPanel(nextRole) {
-    if (!isRegisteredRole(nextRole) || nextRole === auth.activeRole) {
-        return;
-    }
-    close();
-    auth.setActiveRole(nextRole);
-    const module = await session.activateRole(nextRole, router);
-    await router.push({ name: module.home });
 }
 
 async function logout() {
@@ -163,30 +149,6 @@ onBeforeUnmount(() => {
             >
                 Профиль
             </button>
-
-            <div v-if="showPanels" class="border-t border-bo-border py-1">
-                <p class="px-3 py-1.5 text-xs font-medium uppercase tracking-wide text-bo-muted">
-                    Панели
-                </p>
-                <button
-                    v-for="panelRole in panelRoles"
-                    :key="panelRole"
-                    type="button"
-                    role="menuitem"
-                    class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors"
-                    :class="
-                        panelRole === auth.activeRole
-                            ? 'cursor-default text-bo-muted'
-                            : 'text-bo-fg hover:bg-white/[0.06]'
-                    "
-                    :aria-current="panelRole === auth.activeRole ? 'true' : undefined"
-                    :disabled="panelRole === auth.activeRole"
-                    @click="switchPanel(panelRole)"
-                >
-                    <span>{{ roleLabel(panelRole) }}</span>
-                    <span v-if="panelRole === auth.activeRole" aria-hidden="true">✓</span>
-                </button>
-            </div>
 
             <div class="border-t border-bo-border py-1">
                 <button

@@ -2,20 +2,21 @@
 
 namespace App\Application\Menu\Command;
 
-use App\Domain\Supporting\Menu\Entity\BranchCategory;
-use App\Domain\Supporting\Menu\Entity\BranchCategoryItem;
+use App\Domain\Supporting\Menu\Entity\BranchCategoryEntry;
+use App\Domain\Supporting\Menu\Entity\BranchCategoryPlacement;
 use App\Domain\Supporting\Menu\Entity\BranchMenuItem;
-use App\Domain\Supporting\Menu\Entity\BranchSet;
-use App\Domain\Supporting\Menu\Entity\BranchTag;
+use App\Domain\Supporting\Menu\Entity\BranchSetOffer;
 use App\Domain\Supporting\Menu\Enum\BranchMenuEntryKind;
 use App\Domain\Supporting\Menu\Port\MenuBranchLookupPort;
-use App\Domain\Supporting\Menu\Repository\BranchCategoryRepository;
+use App\Domain\Supporting\Menu\Repository\BranchCategoryEntryRepository;
+use App\Domain\Supporting\Menu\Repository\BranchCategoryPlacementRepository;
+use App\Domain\Supporting\Menu\Repository\BranchEntryTagRepository;
 use App\Domain\Supporting\Menu\Repository\BranchMenuRepository;
-use App\Domain\Supporting\Menu\Repository\BranchSetRepository;
-use App\Domain\Supporting\Menu\Repository\BranchTagRepository;
+use App\Domain\Supporting\Menu\Repository\BranchSetOfferRepository;
 
 /**
- * Клонирование меню филиала (позиции + категории/теги/сеты).
+ * Клонирование Menu projection филиала (offers/placements/entries/tags).
+ * Catalog Category/Tag/Set — общие, не копируются.
  */
 final class CloneBranchMenuUseCase
 {
@@ -26,9 +27,10 @@ final class CloneBranchMenuUseCase
     public function __construct(
         private readonly MenuBranchLookupPort $branches,
         private readonly BranchMenuRepository $menu,
-        private readonly BranchCategoryRepository $categories,
-        private readonly BranchTagRepository $tags,
-        private readonly BranchSetRepository $sets,
+        private readonly BranchCategoryPlacementRepository $placements,
+        private readonly BranchCategoryEntryRepository $entries,
+        private readonly BranchSetOfferRepository $setOffers,
+        private readonly BranchEntryTagRepository $entryTags,
     ) {}
 
     /**
@@ -102,44 +104,62 @@ final class CloneBranchMenuUseCase
 
     /**
      * @return array{
-     *     categories: list<BranchCategory>,
-     *     items: array<int, list<BranchCategoryItem>>,
-     *     tags: list<BranchTag>,
-     *     sets: list<BranchSet>,
-     *     productTagIds: array<int, list<int>>
+     *     placements: list<BranchCategoryPlacement>,
+     *     entries: list<BranchCategoryEntry>,
+     *     offers: list<BranchSetOffer>,
+     *     productTagIds: array<int, list<int>>,
+     *     setTagIds: array<int, list<int>>
      * }
      */
     private function loadSourceStructure(int $sourceId): array
     {
-        $categories = $this->categories->listByBranch($sourceId);
-        $items = [];
+        $placements = $this->placements->listByBranch($sourceId);
+        $entries = $this->entries->listByBranch($sourceId);
+        $offers = $this->setOffers->listByBranch($sourceId);
+
         $productIds = [];
-        foreach ($categories as $category) {
-            $items[$category->id()] = $this->categories->findItemsByCategoryId($category->id());
-            foreach ($items[$category->id()] as $item) {
-                if ($item->entryKind() === BranchMenuEntryKind::Product) {
-                    $productIds[$item->entryId()] = $item->entryId();
-                }
+        $setIds = [];
+        foreach ($entries as $entry) {
+            if ($entry->entryKind() === BranchMenuEntryKind::Product) {
+                $productIds[] = $entry->entryId();
+            } else {
+                $setIds[] = $entry->entryId();
             }
         }
         foreach ($this->menu->listByBranch($sourceId) as $menuItem) {
-            $productIds[$menuItem->catalogItemId()] = $menuItem->catalogItemId();
+            $productIds[] = $menuItem->catalogItemId();
         }
+        foreach ($offers as $offer) {
+            $setIds[] = $offer->setId();
+        }
+        $productIds = array_values(array_unique($productIds));
+        $setIds = array_values(array_unique($setIds));
 
         return [
-            'categories' => $categories,
-            'items' => $items,
-            'tags' => $this->tags->listByBranch($sourceId),
-            'sets' => $this->sets->listByBranch($sourceId),
-            'productTagIds' => $this->tags->findTagIdsForEntries(
+            'placements' => $placements,
+            'entries' => $entries,
+            'offers' => $offers,
+            'productTagIds' => $this->entryTags->findTagIdsForEntries(
+                $sourceId,
                 BranchMenuEntryKind::Product,
-                array_values($productIds),
+                $productIds,
+            ),
+            'setTagIds' => $this->entryTags->findTagIdsForEntries(
+                $sourceId,
+                BranchMenuEntryKind::Set,
+                $setIds,
             ),
         ];
     }
 
     /**
-     * @param  array{categories: list<BranchCategory>, items: array<int, list<BranchCategoryItem>>, tags: list<BranchTag>, sets: list<BranchSet>, productTagIds: array<int, list<int>>}  $source
+     * @param  array{
+     *     placements: list<BranchCategoryPlacement>,
+     *     entries: list<BranchCategoryEntry>,
+     *     offers: list<BranchSetOffer>,
+     *     productTagIds: array<int, list<int>>,
+     *     setTagIds: array<int, list<int>>
+     * }  $source
      * @return array{categories: int, tags: int, sets: int, skipped: bool}
      */
     private function cloneStructure(int $targetId, string $mode, array $source): array
@@ -148,102 +168,72 @@ final class CloneBranchMenuUseCase
             return ['categories' => 0, 'tags' => 0, 'sets' => 0, 'skipped' => true];
         }
 
-        /** @var array<int, int> $tagMap oldTagId => newTagId */
-        $tagMap = $this->tags->replaceAllForBranch($targetId, $source['tags']);
-
-        $sets = [];
-        foreach ($source['sets'] as $set) {
-            $sets[] = new BranchSet(
-                id: $set->id(),
+        $placements = [];
+        foreach ($source['placements'] as $placement) {
+            $placements[] = new BranchCategoryPlacement(
                 branchId: $targetId,
-                name: $set->name(),
-                slug: $set->slug(),
-                description: $set->description(),
-                isAvailable: $set->isAvailable(),
-                priceKopecks: $set->priceKopecks(),
-                status: $set->status(),
-                lines: $set->lines(),
-                tagIds: $this->remapIds($set->tagIds(), $tagMap),
+                categoryId: $placement->categoryId(),
+                sortOrder: $placement->sortOrder(),
+                isIncluded: $placement->isIncluded(),
+            );
+        }
+        $this->placements->replaceForBranch($targetId, $placements);
+
+        $entriesByCategory = [];
+        foreach ($source['entries'] as $entry) {
+            $entriesByCategory[$entry->categoryId()][] = new BranchCategoryEntry(
+                branchId: $targetId,
+                categoryId: $entry->categoryId(),
+                entryKind: $entry->entryKind(),
+                entryId: $entry->entryId(),
+                sortOrder: $entry->sortOrder(),
+            );
+        }
+        foreach ($entriesByCategory as $categoryId => $entries) {
+            $this->entries->replaceForBranchCategory($targetId, $categoryId, $entries);
+        }
+
+        foreach ($source['offers'] as $offer) {
+            $this->setOffers->save(new BranchSetOffer(
+                branchId: $targetId,
+                setId: $offer->setId(),
+                isAvailable: $offer->isAvailable(),
+                priceKopecks: $offer->priceKopecks(),
+            ));
+            $this->entryTags->syncEntryTags(
+                $targetId,
+                BranchMenuEntryKind::Set,
+                $offer->setId(),
+                $source['setTagIds'][$offer->setId()] ?? [],
             );
         }
 
-        /** @var array<int, int> $setMap oldSetId => newSetId */
-        $setMap = $this->sets->replaceAllForBranch($targetId, $sets);
-
-        $categories = [];
-        $itemsByCategoryId = [];
-        foreach ($source['categories'] as $category) {
-            $categories[] = new BranchCategory(
-                id: $category->id(),
-                branchId: $targetId,
-                name: $category->name(),
-                slug: $category->slug(),
-                sortOrder: $category->sortOrder(),
-                isActive: $category->isActive(),
-                isAccompanying: $category->isAccompanying(),
-                isComplement: $category->isComplement(),
-                isGift: $category->isGift(),
-            );
-
-            $remapped = [];
-            foreach ($source['items'][$category->id()] ?? [] as $item) {
-                $entryId = $item->entryId();
-                if ($item->entryKind() === BranchMenuEntryKind::Set) {
-                    $entryId = $setMap[$entryId] ?? 0;
-                    if ($entryId < 1) {
-                        continue;
-                    }
-                }
-                $remapped[] = new BranchCategoryItem(
-                    categoryId: $category->id(),
-                    entryKind: $item->entryKind(),
-                    entryId: $entryId,
-                    sortOrder: $item->sortOrder(),
-                );
-            }
-            $itemsByCategoryId[$category->id()] = $remapped;
-        }
-        $this->categories->replaceAllForBranch($targetId, $categories, $itemsByCategoryId);
-
-        foreach ($source['productTagIds'] as $productId => $oldTagIds) {
-            $this->tags->syncEntryTags(
+        $tagAssignCount = 0;
+        foreach ($source['productTagIds'] as $productId => $tagIds) {
+            $this->entryTags->syncEntryTags(
                 $targetId,
                 BranchMenuEntryKind::Product,
-                $productId,
-                $this->remapIds($oldTagIds, $tagMap),
+                (int) $productId,
+                $tagIds,
             );
+            $tagAssignCount += count($tagIds);
+        }
+        foreach ($source['setTagIds'] as $tagIds) {
+            $tagAssignCount += count($tagIds);
         }
 
         return [
-            'categories' => count($categories),
-            'tags' => count($tagMap),
-            'sets' => count($setMap),
+            'categories' => count($placements),
+            'tags' => $tagAssignCount,
+            'sets' => count($source['offers']),
             'skipped' => false,
         ];
     }
 
     private function targetHasStructure(int $targetId): bool
     {
-        return $this->categories->listByBranch($targetId) !== []
-            || $this->tags->listByBranch($targetId) !== []
-            || $this->sets->listByBranch($targetId) !== [];
-    }
-
-    /**
-     * @param  list<int>  $ids
-     * @param  array<int, int>  $map
-     * @return list<int>
-     */
-    private function remapIds(array $ids, array $map): array
-    {
-        $out = [];
-        foreach ($ids as $id) {
-            if (isset($map[$id])) {
-                $out[$map[$id]] = $map[$id];
-            }
-        }
-
-        return array_values($out);
+        return $this->placements->listByBranch($targetId) !== []
+            || $this->setOffers->listByBranch($targetId) !== [];
     }
 
     private function normalizeMode(string $mode): string

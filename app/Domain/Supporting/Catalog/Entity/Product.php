@@ -5,18 +5,20 @@ namespace App\Domain\Supporting\Catalog\Entity;
 use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\ValueObject\Nutrition;
 use App\Domain\Supporting\Catalog\ValueObject\ProductImage;
+use App\Domain\Supporting\Catalog\ValueObject\ProductSize;
 use InvalidArgumentException;
 use LogicException;
 
 /**
  * Товар каталога — справочник без цен, категорий, тегов, филиалов и меню.
- * Цены и доступность живут в Menu; Catalog хранит только Product + TechCard.
+ * Optional sizeGrid: пусто = implicit один размер (legacy).
  */
 final class Product
 {
     /**
      * @param  list<string>  $ingredients
      * @param  list<ProductImage>  $images
+     * @param  list<ProductSize>  $sizeGrid
      */
     private function __construct(
         private ?int $id,
@@ -24,30 +26,29 @@ final class Product
         private readonly string $slug,
         private readonly ?string $sku,
         private readonly ProductStatus $status,
-        private readonly bool $isRoll,
-        private readonly bool $isHot,
         private readonly ?string $description,
         private readonly ?Nutrition $nutrition,
         private readonly array $ingredients,
         private readonly array $images,
         private readonly ?int $weight,
+        private readonly array $sizeGrid,
     ) {}
 
     /**
      * Новый товар (ещё без id; slug назначит репозиторий при save).
      *
      * @param  list<string>  $ingredients
+     * @param  list<ProductSize>  $sizeGrid
      */
     public static function create(
         string $name,
         ProductStatus $status,
-        bool $isRoll = false,
-        bool $isHot = false,
         ?string $description = null,
         ?string $sku = null,
         ?Nutrition $nutrition = null,
         array $ingredients = [],
         ?int $weight = null,
+        array $sizeGrid = [],
     ): self {
         return new self(
             id: null,
@@ -55,13 +56,12 @@ final class Product
             slug: '',
             sku: self::normalizeSku($sku),
             status: $status,
-            isRoll: $isRoll,
-            isHot: $isHot,
             description: self::normalizeDescription($description),
             nutrition: $nutrition,
             ingredients: self::normalizeIngredients($ingredients),
             images: [],
             weight: self::normalizeWeight($weight),
+            sizeGrid: self::normalizeSizeGrid($sizeGrid),
         );
     }
 
@@ -70,6 +70,7 @@ final class Product
      *
      * @param  list<string>  $ingredients
      * @param  list<ProductImage>  $images
+     * @param  list<ProductSize>  $sizeGrid
      */
     public static function restore(
         int $id,
@@ -77,13 +78,12 @@ final class Product
         string $slug,
         ?string $sku,
         ProductStatus $status,
-        bool $isRoll,
-        bool $isHot,
         ?string $description,
         ?Nutrition $nutrition,
         array $ingredients = [],
         array $images = [],
         ?int $weight = null,
+        array $sizeGrid = [],
     ): self {
         if ($id < 1) {
             throw new InvalidArgumentException('id товара должен быть положительным.');
@@ -95,13 +95,12 @@ final class Product
             slug: trim($slug),
             sku: self::normalizeSku($sku),
             status: $status,
-            isRoll: $isRoll,
-            isHot: $isHot,
             description: self::normalizeDescription($description),
             nutrition: $nutrition,
             ingredients: self::normalizeIngredients($ingredients),
             images: self::normalizeImages($images),
             weight: self::normalizeWeight($weight),
+            sizeGrid: self::normalizeSizeGrid($sizeGrid),
         );
     }
 
@@ -157,16 +156,6 @@ final class Product
         return $this->status->isActive();
     }
 
-    public function isRoll(): bool
-    {
-        return $this->isRoll;
-    }
-
-    public function isHot(): bool
-    {
-        return $this->isHot;
-    }
-
     public function weight(): ?int
     {
         return $this->weight;
@@ -196,6 +185,41 @@ final class Product
     public function images(): array
     {
         return $this->images;
+    }
+
+    /**
+     * @return list<ProductSize>
+     */
+    public function sizeGrid(): array
+    {
+        return $this->sizeGrid;
+    }
+
+    public function hasSizeGrid(): bool
+    {
+        return $this->sizeGrid !== [];
+    }
+
+    public function findSize(string $code): ?ProductSize
+    {
+        $needle = trim($code);
+        foreach ($this->sizeGrid as $size) {
+            if ($size->code() === $needle) {
+                return $size;
+            }
+        }
+
+        return null;
+    }
+
+    public function requireActiveSize(string $code): ProductSize
+    {
+        $size = $this->findSize($code);
+        if ($size === null || ! $size->isActive()) {
+            throw new InvalidArgumentException('Размер товара не найден или неактивен: '.$code.'.');
+        }
+
+        return $size;
     }
 
     private static function requireName(string $name): string
@@ -273,6 +297,32 @@ final class Product
             }
             $normalized[] = $image;
         }
+
+        return $normalized;
+    }
+
+    /**
+     * @param  list<ProductSize>  $sizes
+     * @return list<ProductSize>
+     */
+    private static function normalizeSizeGrid(array $sizes): array
+    {
+        $byCode = [];
+        foreach ($sizes as $size) {
+            if (! $size instanceof ProductSize) {
+                throw new InvalidArgumentException('Размер товара должен быть ProductSize.');
+            }
+            if (isset($byCode[$size->code()])) {
+                throw new InvalidArgumentException('Дублирующий code размера: '.$size->code().'.');
+            }
+            $byCode[$size->code()] = $size;
+        }
+
+        $normalized = array_values($byCode);
+        usort(
+            $normalized,
+            static fn (ProductSize $a, ProductSize $b): int => $a->sortOrder() <=> $b->sortOrder(),
+        );
 
         return $normalized;
     }

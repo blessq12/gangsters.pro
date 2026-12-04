@@ -1,8 +1,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { getProduct, storeProduct, updateProduct } from "../../../api/catalog.js";
+import { getProduct, listCatalogTags, storeProduct, updateProduct } from "../../../api/catalog.js";
 import { listIngredients } from "../../../api/warehouse.js";
+import { isSystemEligibilityCode } from "../../../shell/menu/eligibilityTags.js";
 import CatalogProductImagesDraft from "../components/catalog/CatalogProductImagesDraft.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
@@ -28,14 +29,21 @@ const deletedImageIds = ref([]);
 const warehouseIngredients = ref([]);
 /** @type {import('vue').Ref<Array<{ ingredient_ref: string, quantity: string, unit: string }>>} */
 const techCardLines = ref([]);
+/** @type {import('vue').Ref<Array<{ code: string, label: string, unit: string, amount: string, sort_order: number, is_active: boolean }>>} */
+const sizeGrid = ref([]);
+/** @type {import('vue').Ref<Record<string, Array<{ ingredient_ref: string, quantity: string, unit: string }>>>} */
+const techCardsBySize = ref({});
+const selectedSizeCode = ref("");
 const addIngredientId = ref("");
+/** @type {import('vue').Ref<Array<{ id: number, code: string, label: string, color: string }>>} */
+const catalogTags = ref([]);
+/** @type {import('vue').Ref<number[]>} */
+const selectedTagIds = ref([]);
 const fieldErrors = reactive({});
 const form = reactive({
     name: "",
     weight: "",
     isActive: true,
-    isRoll: false,
-    isHot: false,
     description: "",
     ingredients: [],
     calories: "",
@@ -43,6 +51,27 @@ const form = reactive({
     fats: "",
     carbs: "",
     basis: "per_100g",
+});
+const hasSizeGrid = computed(() => sizeGrid.value.length > 0);
+const activeTechLines = computed({
+    get() {
+        if (!hasSizeGrid.value) {
+            return techCardLines.value;
+        }
+        const code = selectedSizeCode.value || sizeGrid.value[0]?.code || "";
+        if (!techCardsBySize.value[code]) {
+            techCardsBySize.value[code] = [];
+        }
+        return techCardsBySize.value[code];
+    },
+    set(next) {
+        if (!hasSizeGrid.value) {
+            techCardLines.value = next;
+            return;
+        }
+        const code = selectedSizeCode.value || sizeGrid.value[0]?.code || "";
+        techCardsBySize.value[code] = next;
+    },
 });
 /** @type {import('vue').Ref<string|null>} */
 const sku = ref(null);
@@ -60,7 +89,7 @@ const ingredientById = computed(
 );
 
 const availableIngredients = computed(() => {
-    const used = new Set(techCardLines.value.map((row) => row.ingredient_ref));
+    const used = new Set(activeTechLines.value.map((row) => row.ingredient_ref));
     return warehouseIngredients.value.filter((row) => !used.has(String(row.id)));
 });
 
@@ -97,8 +126,6 @@ function applyDetail(payload) {
     sku.value = payload?.sku ?? null;
     form.weight = payload?.weight != null ? String(payload.weight) : "";
     form.isActive = (payload?.status ?? "active") === "active";
-    form.isRoll = Boolean(payload?.is_roll);
-    form.isHot = Boolean(payload?.is_hot);
     form.description = payload?.description ?? "";
     form.ingredients = Array.isArray(payload?.ingredients)
         ? payload.ingredients.map((item) => String(item).trim()).filter(Boolean)
@@ -119,6 +146,36 @@ function applyDetail(payload) {
               }))
               .filter((row) => row.ingredient_ref !== "")
         : [];
+    sizeGrid.value = Array.isArray(payload?.size_grid)
+        ? payload.size_grid.map((row, index) => ({
+              code: String(row.code ?? ""),
+              label: String(row.label ?? ""),
+              unit: String(row.unit ?? "pcs"),
+              amount: row.amount != null ? String(row.amount) : "",
+              sort_order: Number(row.sort_order ?? index),
+              is_active: row.is_active !== false,
+          }))
+        : [];
+    const bySize = {};
+    if (Array.isArray(payload?.tech_cards)) {
+        for (const card of payload.tech_cards) {
+            const code = card?.size_code != null ? String(card.size_code) : "";
+            bySize[code] = Array.isArray(card?.lines)
+                ? card.lines
+                      .map((row) => ({
+                          ingredient_ref: String(row.ingredient_ref ?? ""),
+                          quantity: row.quantity != null ? String(row.quantity) : "",
+                          unit: String(row.unit ?? ""),
+                      }))
+                      .filter((row) => row.ingredient_ref !== "")
+                : [];
+        }
+    }
+    techCardsBySize.value = bySize;
+    selectedSizeCode.value = sizeGrid.value[0]?.code ?? "";
+    selectedTagIds.value = Array.isArray(payload?.tag_ids)
+        ? payload.tag_ids.map(Number).filter((id) => id > 0)
+        : [];
     addIngredientId.value = "";
 }
 
@@ -127,25 +184,46 @@ async function loadWarehouseIngredients() {
     warehouseIngredients.value = Array.isArray(payload?.items) ? payload.items : [];
 }
 
+async function loadDictionaries() {
+    const [ingredientsPayload, tagsPayload] = await Promise.all([
+        listIngredients({ offset: 0, limit: 500 }),
+        listCatalogTags(),
+    ]);
+    warehouseIngredients.value = Array.isArray(ingredientsPayload?.items)
+        ? ingredientsPayload.items
+        : [];
+    catalogTags.value = Array.isArray(tagsPayload?.items) ? tagsPayload.items : [];
+}
+
+function toggleTag(id) {
+    const num = Number(id);
+    selectedTagIds.value = selectedTagIds.value.includes(num)
+        ? selectedTagIds.value.filter((value) => value !== num)
+        : [...selectedTagIds.value, num];
+}
+
 async function load() {
     clearErrors();
     if (isNew.value) {
         applyDetail(null);
         try {
-            await loadWarehouseIngredients();
+            await loadDictionaries();
         } catch (err) {
-            toast.error(err instanceof Error ? err.message : "Не удалось загрузить ингредиенты");
+            toast.error(err instanceof Error ? err.message : "Не удалось загрузить справочники");
         }
         return;
     }
     try {
         const [payload] = await loadApi.run(() =>
-            Promise.all([getProduct(productId.value), loadWarehouseIngredients()]),
+            Promise.all([getProduct(productId.value), loadDictionaries()]),
         );
         applyDetail(payload);
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить товар");
-        router.push({ name: "owner-menu" });
+        router.push({
+            name: "owner-catalog",
+            query: { ctx: "catalog", section: "products" },
+        });
     }
 }
 
@@ -155,16 +233,47 @@ function addTechLine() {
     if (!ingredient) {
         return;
     }
-    techCardLines.value.push({
-        ingredient_ref: id,
-        quantity: "1",
-        unit: String(ingredient.unit || "шт"),
-    });
+    activeTechLines.value = [
+        ...activeTechLines.value,
+        {
+            ingredient_ref: id,
+            quantity: "1",
+            unit: String(ingredient.unit || "шт"),
+        },
+    ];
     addIngredientId.value = "";
 }
 
 function removeTechLine(index) {
-    techCardLines.value.splice(index, 1);
+    const next = [...activeTechLines.value];
+    next.splice(index, 1);
+    activeTechLines.value = next;
+}
+
+function addSizeRow() {
+    const index = sizeGrid.value.length + 1;
+    sizeGrid.value.push({
+        code: `size${index}`,
+        label: "",
+        unit: "pcs",
+        amount: "",
+        sort_order: sizeGrid.value.length,
+        is_active: true,
+    });
+    if (!selectedSizeCode.value) {
+        selectedSizeCode.value = `size${index}`;
+    }
+}
+
+function removeSizeRow(index) {
+    const removed = sizeGrid.value[index];
+    sizeGrid.value.splice(index, 1);
+    if (removed && techCardsBySize.value[removed.code]) {
+        delete techCardsBySize.value[removed.code];
+    }
+    if (selectedSizeCode.value === removed?.code) {
+        selectedSizeCode.value = sizeGrid.value[0]?.code ?? "";
+    }
 }
 
 function validate() {
@@ -172,7 +281,24 @@ function validate() {
     if (!String(form.name).trim()) {
         fieldErrors.name = "Обязательное поле";
     }
-    for (const [index, row] of techCardLines.value.entries()) {
+    const codes = new Set();
+    for (const [index, row] of sizeGrid.value.entries()) {
+        const code = String(row.code || "").trim();
+        const label = String(row.label || "").trim();
+        if (!code || !label || !row.unit) {
+            fieldErrors.size_grid = `Размер #${index + 1}: нужны code, label и unit`;
+            break;
+        }
+        if (codes.has(code)) {
+            fieldErrors.size_grid = `Дублируется code размера: ${code}`;
+            break;
+        }
+        codes.add(code);
+    }
+    const linesToCheck = hasSizeGrid.value
+        ? Object.values(techCardsBySize.value).flat()
+        : techCardLines.value;
+    for (const [index, row] of linesToCheck.entries()) {
         const qty = Number(String(row.quantity).replace(",", "."));
         if (!row.ingredient_ref || !row.unit.trim() || Number.isNaN(qty) || qty <= 0) {
             fieldErrors.tech_card = `Строка техкарты #${index + 1}: нужен ингредиент, кол-во > 0 и единица`;
@@ -192,8 +318,6 @@ function buildPayload() {
         sku: sku.value,
         weight: form.weight === "" ? null : Number(form.weight),
         status: form.isActive ? "active" : "archived",
-        is_roll: Boolean(form.isRoll),
-        is_hot: Boolean(form.isHot),
         description: form.description.trim() || null,
         ingredients: form.ingredients.map((item) => String(item).trim()).filter(Boolean),
         nutrition: nutritionEmpty
@@ -205,6 +329,17 @@ function buildPayload() {
                   carbs: Number(form.carbs || 0),
                   basis: form.basis || "per_100g",
               },
+        size_grid: sizeGrid.value.map((row, index) => ({
+            code: String(row.code).trim(),
+            label: String(row.label).trim(),
+            unit: String(row.unit).trim(),
+            amount:
+                row.amount === "" || row.amount == null
+                    ? null
+                    : Number(String(row.amount).replace(",", ".")),
+            sort_order: Number(row.sort_order ?? index),
+            is_active: row.is_active !== false,
+        })),
         tech_card: {
             lines: techCardLines.value.map((row) => ({
                 ingredient_ref: String(row.ingredient_ref),
@@ -212,6 +347,26 @@ function buildPayload() {
                 unit: String(row.unit).trim(),
             })),
         },
+        tech_cards: hasSizeGrid.value
+            ? sizeGrid.value.map((size) => ({
+                  size_code: String(size.code).trim(),
+                  lines: (techCardsBySize.value[size.code] || []).map((row) => ({
+                      ingredient_ref: String(row.ingredient_ref),
+                      quantity: Number(String(row.quantity).replace(",", ".")),
+                      unit: String(row.unit).trim(),
+                  })),
+              }))
+            : [
+                  {
+                      size_code: null,
+                      lines: techCardLines.value.map((row) => ({
+                          ingredient_ref: String(row.ingredient_ref),
+                          quantity: Number(String(row.quantity).replace(",", ".")),
+                          unit: String(row.unit).trim(),
+                      })),
+                  },
+              ],
+        tag_ids: [...selectedTagIds.value],
     };
 }
 
@@ -278,7 +433,12 @@ onMounted(load);
             <div class="flex flex-wrap items-center gap-3">
                 <UiButton
                     class="!bg-white/10 !text-bo-fg"
-                    @click="router.push({ name: 'owner-menu' })"
+                    @click="
+                        router.push({
+                            name: 'owner-catalog',
+                            query: { ctx: 'catalog', section: 'products' },
+                        })
+                    "
                 >
                     К каталогу
                 </UiButton>
@@ -314,20 +474,6 @@ onMounted(load);
                             class="mt-1 w-full border border-bo-border bg-bo-field px-3 py-2 text-sm"
                         />
                     </UiFormField>
-                    <div class="flex flex-wrap gap-6">
-                        <UiToggle
-                            v-model="form.isRoll"
-                            label-on="Ролл"
-                            label-off="Не ролл"
-                            :disabled="loadApi.loading"
-                        />
-                        <UiToggle
-                            v-model="form.isHot"
-                            label-on="Горячее"
-                            label-off="Не горячее"
-                            :disabled="loadApi.loading"
-                        />
-                    </div>
                 </div>
             </UiCard>
 
@@ -337,14 +483,99 @@ onMounted(load);
                 </UiFormField>
             </UiCard>
 
-            <UiCard title="Техкарта">
-                <UiFormField :error="fieldErrors.tech_card">
+            <UiCard title="Теги">
+                <p class="mb-3 text-sm text-bo-muted">
+                    Системные: roll / hot — ролл и горячее; complement_pool / gift_pool /
+                    accompanying_pool — пулы офферов. Остальные — словарь.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        v-for="tag in catalogTags"
+                        :key="tag.id"
+                        type="button"
+                        class="inline-flex items-center gap-2 border px-3 py-2 text-sm"
+                        :class="
+                            selectedTagIds.includes(Number(tag.id))
+                                ? 'border-bo-accent bg-bo-accent/15 text-bo-fg'
+                                : 'border-bo-border text-bo-muted'
+                        "
+                        @click="toggleTag(tag.id)"
+                    >
+                        <span
+                            class="inline-block h-3 w-3 border border-bo-border"
+                            :style="{ backgroundColor: tag.color }"
+                        />
+                        {{ tag.label }}
+                        <span
+                            v-if="isSystemEligibilityCode(tag.code)"
+                            class="text-[10px] uppercase text-amber-300"
+                        >
+                            system
+                        </span>
+                    </button>
+                </div>
+            </UiCard>
+
+            <UiCard title="Размеры порций">
+                <UiFormField :error="fieldErrors.size_grid">
                     <ul
-                        v-if="techCardLines.length > 0"
+                        v-if="sizeGrid.length > 0"
                         class="mb-3 divide-y divide-bo-border border border-bo-border"
                     >
                         <li
-                            v-for="(row, index) in techCardLines"
+                            v-for="(row, index) in sizeGrid"
+                            :key="`size-${index}`"
+                            class="grid gap-2 px-3 py-2.5 sm:grid-cols-6"
+                        >
+                            <UiInput v-model="row.code" placeholder="code" />
+                            <UiInput v-model="row.label" placeholder="label" />
+                            <select
+                                v-model="row.unit"
+                                class="h-11 border border-bo-border bg-bo-field px-3 text-sm"
+                            >
+                                <option value="pcs">pcs</option>
+                                <option value="g">g</option>
+                                <option value="ml">ml</option>
+                                <option value="l">l</option>
+                                <option value="kg">kg</option>
+                            </select>
+                            <UiInput v-model="row.amount" type="number" placeholder="amount" />
+                            <UiToggle
+                                v-model="row.is_active"
+                                label-on="Активен"
+                                label-off="Выкл"
+                            />
+                            <UiButton class="!h-9 !px-2.5" @click="removeSizeRow(index)">×</UiButton>
+                        </li>
+                    </ul>
+                    <UiButton @click="addSizeRow">Добавить размер</UiButton>
+                </UiFormField>
+            </UiCard>
+
+            <UiCard title="Техкарта">
+                <UiFormField :error="fieldErrors.tech_card">
+                    <div v-if="hasSizeGrid" class="mb-3 flex flex-wrap gap-2">
+                        <button
+                            v-for="size in sizeGrid"
+                            :key="size.code"
+                            type="button"
+                            class="border px-3 py-1.5 text-sm"
+                            :class="
+                                selectedSizeCode === size.code
+                                    ? 'border-bo-accent bg-bo-accent/10'
+                                    : 'border-bo-border'
+                            "
+                            @click="selectedSizeCode = size.code"
+                        >
+                            {{ size.label || size.code }}
+                        </button>
+                    </div>
+                    <ul
+                        v-if="activeTechLines.length > 0"
+                        class="mb-3 divide-y divide-bo-border border border-bo-border"
+                    >
+                        <li
+                            v-for="(row, index) in activeTechLines"
                             :key="`${row.ingredient_ref}-${index}`"
                             class="flex flex-wrap items-end gap-2 px-3 py-2.5"
                         >

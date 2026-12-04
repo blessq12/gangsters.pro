@@ -8,13 +8,21 @@ const props = defineProps({
     dense: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(["select"]);
+const emit = defineEmits(["select", "open"]);
 
 const kindLabel = computed(() => (props.item?.kind === "set" ? "Набор" : "Товар"));
 
+const hasSizes = computed(() => Boolean(props.item?.has_sizes));
+
 const priceLabel = computed(() => {
     const price = props.item?.price_rubles;
-    return price != null && price !== "" ? `${price} ₽` : "";
+    if (price == null || price === "") {
+        return "";
+    }
+    if (hasSizes.value) {
+        return `от ${price} ₽`;
+    }
+    return `${price} ₽`;
 });
 
 const imageUrl = computed(() => String(props.item?.image_url || "").trim());
@@ -27,8 +35,13 @@ const objectPosition = computed(() => {
     return `${fx}% ${fy}%`;
 });
 
-function onSelect() {
-    emit("select", props.item);
+function onClick() {
+    // Для товаров с размерами — только открыть деталку (не select).
+    if (hasSizes.value && props.item?.kind === "product") {
+        emit("open", props.item);
+        return;
+    }
+    emit("open", props.item);
 }
 </script>
 
@@ -37,12 +50,12 @@ function onSelect() {
         v-if="dense"
         type="button"
         class="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-white/[0.04]"
-        @click="onSelect"
+        @click="onClick"
     >
         <span class="min-w-0 truncate text-bo-fg">
             {{ item.name }}
             <span class="ml-2 text-xs text-bo-muted">
-                {{ item.kind === "set" ? "набор" : "товар" }}
+                {{ item.kind === "set" ? "набор" : hasSizes ? "порции" : "товар" }}
             </span>
         </span>
         <span class="shrink-0 text-bo-muted">
@@ -54,7 +67,7 @@ function onSelect() {
         v-else
         type="button"
         class="group flex h-full flex-col overflow-hidden border border-bo-border bg-bo-field text-left transition-colors hover:border-bo-border-strong hover:bg-white/[0.04]"
-        @click="onSelect"
+        @click="onClick"
     >
         <div class="aspect-[4/3] w-full overflow-hidden bg-bo-elevated">
             <img
@@ -77,7 +90,8 @@ function onSelect() {
             </div>
             <div class="mt-auto text-xs text-bo-muted">
                 {{ kindLabel }}
-                <template v-if="priceLabel">· {{ priceLabel }}</template>
+                <template v-if="hasSizes"> · несколько порций</template>
+                <template v-if="priceLabel"> · {{ priceLabel }}</template>
             </div>
         </div>
     </button>

@@ -17,10 +17,19 @@ interface BranchMenuRepository
     public function listAvailableByBranch(int $branchId): array;
 
     /**
+     * Legacy: offers с size_code=null, keyed by catalogItemId.
+     *
      * @param  list<int>  $catalogItemIds
-     * @return array<int, BranchMenuItem> keyed by catalogItemId
+     * @return array<int, BranchMenuItem>
      */
     public function findByBranchAndItemIds(int $branchId, array $catalogItemIds): array;
+
+    /**
+     * @return list<BranchMenuItem>
+     */
+    public function listByBranchAndProduct(int $branchId, int $catalogItemId): array;
+
+    public function findOffer(int $branchId, int $catalogItemId, ?string $sizeCode): ?BranchMenuItem;
 
     public function upsert(BranchMenuItem $item): BranchMenuItem;
 
@@ -29,5 +38,5 @@ interface BranchMenuRepository
      */
     public function upsertMany(int $branchId, array $items): void;
 
-    public function delete(int $branchId, int $catalogItemId): void;
+    public function delete(int $branchId, int $catalogItemId, ?string $sizeCode = null): void;
 }

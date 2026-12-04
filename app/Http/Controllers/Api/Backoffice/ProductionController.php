@@ -6,12 +6,15 @@ use App\Application\Order\Command\CancelOrderUseCase;
 use App\Application\Production\Command\CompleteWorkUseCase;
 use App\Application\Production\Command\MarkTicketLineDoneUseCase;
 use App\Application\Production\Command\MarkTicketLinePackedUseCase;
+use App\Application\Production\Command\MarkTicketLineStartWorkUseCase;
 use App\Application\Production\Command\StartWorkUseCase;
 use App\Application\Production\DTO\CompleteWorkDto;
 use App\Application\Production\DTO\MarkTicketLineDoneDto;
 use App\Application\Production\DTO\MarkTicketLinePackedDto;
+use App\Application\Production\DTO\MarkTicketLineStartWorkDto;
 use App\Application\Production\DTO\StartWorkDto;
 use App\Application\Production\Query\GetTicketUseCase;
+use App\Application\Production\Query\ListKitchenLinesUseCase;
 use App\Application\Production\Query\ListQueueUseCase;
 use App\Http\Controllers\Controller;
 use App\Infrastructure\Staff\Model\EmployeeModel;
@@ -21,11 +24,15 @@ use InvalidArgumentException;
 
 final class ProductionController extends Controller
 {
-    public function queue(Request $request, ListQueueUseCase $useCase): JsonResponse
-    {
+    public function queue(
+        Request $request,
+        ListQueueUseCase $queueUseCase,
+        ListKitchenLinesUseCase $linesUseCase,
+    ): JsonResponse {
         $validated = $request->validate([
             'branch_id' => ['required', 'integer', 'min:1'],
             'scope' => ['sometimes', 'string', 'in:queued,active'],
+            'type' => ['sometimes', 'string', 'in:orders,hot,cold'],
         ]);
 
         $employeeId = $this->employeeId($request);
@@ -33,13 +40,30 @@ final class ProductionController extends Controller
             return response()->json(['message' => 'Нужна авторизация сотрудника.'], 401);
         }
 
-        return response()->json($useCase->execute(
-            branchId: (int) $validated['branch_id'],
+        $type = (string) ($validated['type'] ?? 'orders');
+        $offset = (int) $request->query('offset', 0);
+        $limit = (int) $request->query('limit', 20);
+        $branchId = (int) $validated['branch_id'];
+
+        if ($type === 'hot' || $type === 'cold') {
+            return response()->json([
+                'type' => $type,
+                'lines' => $linesUseCase->execute(
+                    branchId: $branchId,
+                    isHot: $type === 'hot',
+                    offset: $offset,
+                    limit: $limit,
+                ),
+            ]);
+        }
+
+        return response()->json($queueUseCase->execute(
+            branchId: $branchId,
             employeeId: $employeeId,
-            offset: (int) $request->query('offset', 0),
-            limit: (int) $request->query('limit', 20),
+            offset: $offset,
+            limit: $limit,
             scope: (string) ($validated['scope'] ?? 'queued'),
-        ));
+        ) + ['type' => 'orders']);
     }
 
     public function show(int $orderId, GetTicketUseCase $useCase): JsonResponse
@@ -80,6 +104,30 @@ final class ProductionController extends Controller
         try {
             $result = $useCase->execute(new CompleteWorkDto(
                 orderId: $orderId,
+                employeeId: $employeeId,
+            ));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        return response()->json($result);
+    }
+
+    public function markLineStart(
+        Request $request,
+        int $orderId,
+        int $lineId,
+        MarkTicketLineStartWorkUseCase $useCase,
+    ): JsonResponse {
+        $employeeId = $this->employeeId($request);
+        if ($employeeId === null) {
+            return response()->json(['message' => 'Нужна авторизация сотрудника.'], 401);
+        }
+
+        try {
+            $result = $useCase->execute(new MarkTicketLineStartWorkDto(
+                orderId: $orderId,
+                lineId: $lineId,
                 employeeId: $employeeId,
             ));
         } catch (InvalidArgumentException $exception) {

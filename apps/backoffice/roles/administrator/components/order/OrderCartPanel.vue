@@ -45,11 +45,19 @@ defineEmits(["change-qty", "remove", "add"]);
                 class="flex items-center justify-between gap-2 border border-bo-border bg-bo-field px-3 py-2"
             >
                 <div class="min-w-0">
-                    <div class="truncate text-sm text-bo-fg">
-                        {{ line.name }}
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="truncate text-sm text-bo-fg">
+                            {{ line.name }}
+                        </div>
+                        <span
+                            v-if="line.kind === 'set'"
+                            class="shrink-0 border border-amber-500/40 bg-amber-500/12 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-300"
+                        >
+                            Набор
+                        </span>
                     </div>
                     <div class="text-xs text-bo-muted">
-                        {{ line.kind === "set" ? "Набор" : "Товар" }}
+                        {{ line.kind === "set" ? "коммерческая позиция" : "Товар" }}
                     </div>
                 </div>
                 <div v-if="!readonly" class="flex shrink-0 items-center gap-1">

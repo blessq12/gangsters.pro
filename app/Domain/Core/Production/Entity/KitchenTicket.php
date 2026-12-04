@@ -198,8 +198,30 @@ final class KitchenTicket
     }
 
     /**
-     * Свободный пул: любой повар филиала отмечает линию готовой.
-     * Первый done авто-стартует тикет; все активные линии done → complete.
+     * Свободный пул: взять линию в работу (queued → in_progress).
+     * Первый startWork авто-стартует тикет.
+     */
+    public function markLineStartWork(
+        int $lineId,
+        int $employeeId,
+        ?int $orderBranchId = null,
+        ?DateTimeImmutable $at = null,
+    ): void {
+        if ($this->status === KitchenTicketStatus::Completed || $this->status === KitchenTicketStatus::Cancelled) {
+            throw new \LogicException('Тикет уже завершён или отменён.');
+        }
+
+        if ($this->status === KitchenTicketStatus::Queued) {
+            $this->start($employeeId, $orderBranchId ?? $this->branchId, $at);
+        }
+
+        $line = $this->lineById($lineId);
+        $line->startWork($employeeId, $at);
+    }
+
+    /**
+     * Свободный пул: владелец claim отмечает линию готовой.
+     * Первый done (если тикет ещё queued) авто-стартует; все активные done → complete.
      */
     public function markLineDone(
         int $lineId,
@@ -294,8 +316,11 @@ final class KitchenTicket
         }
 
         foreach ($this->lines as $line) {
+            if ($line->status() === KitchenTicketLineStatus::InProgress) {
+                throw new \LogicException('Есть позиции в работе — сначала отметь их готовыми.');
+            }
             if ($line->status() === KitchenTicketLineStatus::Queued) {
-                $line->markDone($employeeId, $at);
+                $line->forceDoneFromQueued($employeeId, $at);
             }
         }
 

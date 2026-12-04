@@ -3,17 +3,21 @@
 namespace App\Infrastructure\Catalog\Mapper;
 
 use App\Domain\Supporting\Catalog\Entity\Product;
+use App\Domain\Supporting\Catalog\Enum\ProductSizeUnit;
 use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\ValueObject\Nutrition;
 use App\Domain\Supporting\Catalog\ValueObject\ProductImage;
+use App\Domain\Supporting\Catalog\ValueObject\ProductSize;
 use App\Infrastructure\Catalog\Model\CatalogItemModel;
+use App\Infrastructure\Catalog\Model\CatalogItemSizeModel;
 
 final class CatalogProductMapper
 {
     /**
      * @param  list<ProductImage>  $images
+     * @param  list<ProductSize>  $sizes
      */
-    public function toDomain(CatalogItemModel $row, array $images = []): Product
+    public function toDomain(CatalogItemModel $row, array $images = [], array $sizes = []): Product
     {
         return Product::restore(
             id: (int) $row->id,
@@ -21,14 +25,43 @@ final class CatalogProductMapper
             slug: (string) $row->slug,
             sku: $this->resolveSku($row),
             status: $this->resolveStatus($row),
-            isRoll: (bool) ($row->is_roll ?? false),
-            isHot: (bool) ($row->is_hot ?? false),
             description: $row->description !== null ? (string) $row->description : null,
             nutrition: $this->resolveNutrition($row),
             ingredients: $this->resolveIngredients($row),
             images: $images,
             weight: $this->resolveWeight($row),
+            sizeGrid: $sizes !== [] ? $sizes : $this->sizesFromRelation($row),
         );
+    }
+
+    public function sizeToDomain(CatalogItemSizeModel $row): ProductSize
+    {
+        return new ProductSize(
+            code: (string) $row->code,
+            label: (string) $row->label,
+            unit: ProductSizeUnit::from((string) $row->unit),
+            amount: $row->amount !== null ? (float) $row->amount : null,
+            sortOrder: (int) $row->sort_order,
+            isActive: (bool) $row->is_active,
+        );
+    }
+
+    /**
+     * @return list<ProductSize>
+     */
+    private function sizesFromRelation(CatalogItemModel $row): array
+    {
+        if (! $row->relationLoaded('sizes')) {
+            return [];
+        }
+        $out = [];
+        foreach ($row->sizes as $sizeRow) {
+            if ($sizeRow instanceof CatalogItemSizeModel) {
+                $out[] = $this->sizeToDomain($sizeRow);
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -37,8 +70,6 @@ final class CatalogProductMapper
      *   status: string,
      *   description: string|null,
      *   weight: int|null,
-     *   is_roll: bool,
-     *   is_hot: bool,
      *   sku: string|null,
      *   ingredients: list<string>|null,
      *   nutrition: array{calories: float, proteins: float, fats: float, carbs: float, basis: string}|null,
@@ -54,8 +85,6 @@ final class CatalogProductMapper
             'status' => $product->status()->value,
             'description' => $product->description(),
             'weight' => $product->weight(),
-            'is_roll' => $product->isRoll(),
-            'is_hot' => $product->isHot(),
             'sku' => $product->sku(),
             'ingredients' => $product->ingredients(),
             'nutrition' => $nutrition instanceof Nutrition

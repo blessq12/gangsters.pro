@@ -2,6 +2,7 @@
 
 namespace App\Domain\Core\Order\Entity;
 
+use App\Domain\Core\Order\Enum\OrderProductTag;
 use Carbon\Carbon;
 
 /**
@@ -16,7 +17,8 @@ final class OrderCommercialRules
      *     min_order_amount_kopecks: int,
      *     benefit_type: string,
      *     is_active: bool,
-     *     allowed_weekdays: list<int>
+     *     allowed_weekdays: list<int>,
+     *     offer_tag?: string
      * }>  $giftRules
      * @param  array{
      *     free_delivery_threshold_kopecks: int,
@@ -26,7 +28,14 @@ final class OrderCommercialRules
      *     outside_zone_at_threshold_fee_mode: string,
      *     is_active: bool
      * }  $deliveryBenefit
-     * @param  array{rolls_per_set: int, max_sets: int, is_active: bool}  $complementSetBenefit
+     * @param  array{
+     *     is_active: bool,
+     *     trigger_tag?: string,
+     *     units_per_set?: int,
+     *     rolls_per_set?: int,
+     *     max_sets: int,
+     *     offer_tag?: string
+     * }  $complementSetBenefit  rolls_per_set — legacy alias units_per_set
      */
     public function __construct(
         private readonly int $id,
@@ -76,11 +85,59 @@ final class OrderCommercialRules
     }
 
     /**
-     * @return array{rolls_per_set: int, max_sets: int, is_active: bool}
+     * @return array{
+     *     is_active: bool,
+     *     trigger_tag?: string,
+     *     units_per_set?: int,
+     *     rolls_per_set?: int,
+     *     max_sets: int,
+     *     offer_tag?: string
+     * }
      */
     public function complementSetBenefit(): array
     {
         return $this->complementSetBenefit;
+    }
+
+    /**
+     * Сколько единиц trigger_tag нужно на один комплект.
+     */
+    public function complementUnitsPerSet(): int
+    {
+        $benefit = $this->complementSetBenefit;
+
+        return max(1, (int) ($benefit['units_per_set'] ?? $benefit['rolls_per_set'] ?? 1));
+    }
+
+    public function complementTriggerTag(): string
+    {
+        $tag = trim((string) ($this->complementSetBenefit['trigger_tag'] ?? ''));
+
+        return $tag !== '' ? $tag : OrderProductTag::Roll->value;
+    }
+
+    public function complementOfferTag(): string
+    {
+        $tag = trim((string) ($this->complementSetBenefit['offer_tag'] ?? ''));
+
+        return $tag !== '' ? $tag : OrderProductTag::ComplementPool->value;
+    }
+
+    /**
+     * Теги пулов подарка по всем правилам (без дублей).
+     *
+     * @return list<string>
+     */
+    public function giftOfferTags(): array
+    {
+        $tags = [];
+        foreach ($this->giftRules as $rule) {
+            $tag = trim((string) ($rule['offer_tag'] ?? ''));
+            $tag = $tag !== '' ? $tag : OrderProductTag::GiftPool->value;
+            $tags[$tag] = $tag;
+        }
+
+        return $tags === [] ? [OrderProductTag::GiftPool->value] : array_values($tags);
     }
 
     /**

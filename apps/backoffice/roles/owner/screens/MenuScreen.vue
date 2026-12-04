@@ -35,7 +35,12 @@ const { branches, selectedBranchId, ensureLoaded, branchLabel } = useOwnerBranch
 
 const { searchQuery, page, perPage, total, pageItems, setItems } = useClientList({
     perPage: 20,
-    getHaystack: (row) => `${row.name ?? ""} ${row.id ?? ""}`,
+    getHaystack: (row) => {
+        const sizeText = Array.isArray(row.sizes)
+            ? row.sizes.map((size) => `${size.label ?? ""} ${size.code ?? ""}`).join(" ")
+            : "";
+        return `${row.name ?? ""} ${row.id ?? ""} ${sizeText}`;
+    },
 });
 
 const removeTarget = ref(null);
@@ -49,10 +54,9 @@ const cloneForm = ref({
 });
 
 const columns = [
-    { key: "name", label: "Позиция" },
-    { key: "isAvailable", label: "В продаже", width: "170px" },
-    { key: "priceRubles", label: "Цена в филиале (₽)", width: "190px" },
-    { key: "actions", label: "", width: "260px" },
+    { key: "name", label: "Позиция", width: "220px" },
+    { key: "offers", label: "Цены и доступность", truncate: false },
+    { key: "actions", label: "", width: "220px" },
 ];
 
 const confirmMessage = computed(() =>
@@ -79,20 +83,71 @@ function rublesToKopecks(value) {
     return Math.round(Number(text) * 100);
 }
 
-function buildRow(item, menuByItemId) {
-    const entry = menuByItemId.get(Number(item.id));
-    const priceRubles = entry ? kopecksToRubles(entry.price_kopecks) : "";
-    const isAvailable = entry ? Boolean(entry.is_available) : false;
+/**
+ * @param {Record<string, unknown>} item
+ * @param {Array<Record<string, unknown>>} menuEntries
+ */
+function buildProductRow(item, menuEntries) {
+    const entries = Array.isArray(menuEntries) ? menuEntries : [];
+    const grid = Array.isArray(item.size_grid)
+        ? item.size_grid.filter((row) => row?.is_active !== false)
+        : [];
+
+    /** @type {Array<{ sizeCode: string|null, label: string, isAvailable: boolean, priceRubles: string, saved: { isAvailable: boolean, priceRubles: string }, error: string }>} */
+    let sizes;
+    if (grid.length === 0) {
+        const entry = entries.find((row) => row.size_code == null || String(row.size_code) === "");
+        const priceRubles = entry ? kopecksToRubles(entry.price_kopecks) : "";
+        const isAvailable = entry ? Boolean(entry.is_available) : false;
+        sizes = [
+            {
+                sizeCode: null,
+                label: "Цена",
+                isAvailable,
+                priceRubles,
+                saved: { isAvailable, priceRubles },
+                error: "",
+            },
+        ];
+    } else {
+        sizes = grid.map((size) => {
+            const code = String(size.code);
+            const entry = entries.find((row) => String(row.size_code ?? "") === code);
+            const priceRubles = entry ? kopecksToRubles(entry.price_kopecks) : "";
+            const isAvailable = entry ? Boolean(entry.is_available) : false;
+            const unit = size.unit ? String(size.unit) : "";
+            const amount = size.amount != null && size.amount !== "" ? String(size.amount) : "";
+            const baseLabel = String(size.label || code);
+            const detail = [amount, unit].filter(Boolean).join(" ");
+            return {
+                sizeCode: code,
+                label: detail ? `${baseLabel} · ${detail}` : baseLabel,
+                isAvailable,
+                priceRubles,
+                saved: { isAvailable, priceRubles },
+                error: "",
+            };
+        });
+    }
+
     return {
         id: Number(item.id),
         name: item.name ?? `#${item.id}`,
-        inMenu: Boolean(entry),
-        isAvailable,
-        priceRubles,
-        saved: { isAvailable, priceRubles },
+        hasSizeGrid: grid.length > 0,
+        sizes,
         saving: false,
         error: "",
     };
+}
+
+/** @param {{ sizes: Array<{ saved: { priceRubles: string } }> }} row */
+function rowInMenu(row) {
+    return row.sizes.some((size) => size.saved.priceRubles !== "");
+}
+
+/** @param {{ sizes: Array<{ isAvailable: boolean, saved: { priceRubles: string } }> }} row */
+function availableCount(row) {
+    return row.sizes.filter((size) => size.saved.priceRubles !== "" && size.isAvailable).length;
 }
 
 async function loadMenu() {
@@ -108,20 +163,54 @@ async function loadMenu() {
         if (branchId !== selectedBranchId.value) {
             return;
         }
-        const menuByItemId = new Map(
-            (Array.isArray(menu?.items) ? menu.items : []).map((entry) => [
-                Number(entry.catalog_item_id),
-                entry,
-            ]),
-        );
-        setItems(products.map((item) => buildRow(item, menuByItemId)));
+        const menuByItemId = new Map();
+        for (const entry of Array.isArray(menu?.items) ? menu.items : []) {
+            const id = Number(entry.catalog_item_id);
+            if (!menuByItemId.has(id)) {
+                menuByItemId.set(id, []);
+            }
+            menuByItemId.get(id).push(entry);
+        }
+        setItems(products.map((item) => buildProductRow(item, menuByItemId.get(Number(item.id)) || [])));
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить меню");
     }
 }
 
+/** @param {{ isAvailable: boolean, priceRubles: string, saved: { isAvailable: boolean, priceRubles: string } }} size */
+function isSizeDirty(size) {
+    return (
+        size.isAvailable !== size.saved.isAvailable || size.priceRubles !== size.saved.priceRubles
+    );
+}
+
+/** @param {{ sizes: Array<{ isAvailable: boolean, priceRubles: string, saved: { isAvailable: boolean, priceRubles: string } }> }} row */
 function isDirty(row) {
-    return row.isAvailable !== row.saved.isAvailable || row.priceRubles !== row.saved.priceRubles;
+    return row.sizes.some((size) => isSizeDirty(size));
+}
+
+/**
+ * @param {Record<string, any>} row
+ * @param {{ sizeCode: string|null, isAvailable: boolean, priceRubles: string, saved: { isAvailable: boolean, priceRubles: string }, error: string }} size
+ */
+async function persistSize(branchId, row, size) {
+    const priceKopecks = rublesToKopecks(size.priceRubles);
+    if (priceKopecks === null) {
+        size.error = "Цена ≥ 0";
+        throw new Error(`Укажи цену для «${size.label}»`);
+    }
+    size.error = "";
+    const saved = await saveBranchMenuItem(branchId, row.id, {
+        is_available: size.isAvailable,
+        price_kopecks: priceKopecks,
+        size_code: size.sizeCode,
+    });
+    size.isAvailable = Boolean(saved?.is_available ?? size.isAvailable);
+    size.priceRubles = kopecksToRubles(saved?.price_kopecks ?? priceKopecks);
+    size.saved = {
+        isAvailable: size.isAvailable,
+        priceRubles: size.priceRubles,
+    };
 }
 
 async function saveRow(row) {
@@ -130,26 +219,17 @@ async function saveRow(row) {
         toast.error("Выбери филиал");
         return;
     }
-    const priceKopecks = rublesToKopecks(row.priceRubles);
-    if (priceKopecks === null) {
-        row.error = "Укажите цену ≥ 0";
+    const dirtySizes = row.sizes.filter((size) => isSizeDirty(size));
+    if (dirtySizes.length === 0) {
         return;
     }
     row.error = "";
     row.saving = true;
     try {
-        const saved = await saveBranchMenuItem(branchId, row.id, {
-            is_available: row.isAvailable,
-            price_kopecks: priceKopecks,
-        });
-        row.inMenu = true;
-        row.isAvailable = Boolean(saved?.is_available ?? row.isAvailable);
-        row.priceRubles = kopecksToRubles(saved?.price_kopecks ?? priceKopecks);
-        row.saved = {
-            isAvailable: row.isAvailable,
-            priceRubles: row.priceRubles,
-        };
-        toast.success("Позиция сохранена");
+        for (const size of dirtySizes) {
+            await persistSize(branchId, row, size);
+        }
+        toast.success(row.hasSizeGrid ? "Размеры сохранены" : "Позиция сохранена");
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Ошибка сохранения");
     } finally {
@@ -167,13 +247,12 @@ async function confirmRemove() {
     row.saving = true;
     try {
         await deleteBranchMenuItem(branchId, row.id);
-        row.inMenu = false;
-        row.isAvailable = false;
-        row.priceRubles = "";
-        row.saved = {
-            isAvailable: row.isAvailable,
-            priceRubles: row.priceRubles,
-        };
+        for (const size of row.sizes) {
+            size.isAvailable = false;
+            size.priceRubles = "";
+            size.saved = { isAvailable: false, priceRubles: "" };
+            size.error = "";
+        }
         row.error = "";
         toast.success("Позиция убрана из меню");
     } catch (err) {
@@ -257,7 +336,7 @@ onMounted(async () => {
                 : 'mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-10 lg:py-10'
         "
     >
-        <UiCard title="Цены и доступность">
+        <UiCard title="Цены и доступность товаров">
             <template #actions>
                 <div class="flex flex-wrap items-center gap-2">
                     <OwnerBranchSelector v-if="!embedded" />
@@ -266,10 +345,14 @@ onMounted(async () => {
                         :disabled="!selectedBranchId || sourceBranches.length === 0"
                         @click="openCloneDialog"
                     >
-                        Клонировать из другого филиала
+                        Клонировать настройки филиала
                     </UiButton>
                 </div>
             </template>
+            <p class="mb-4 text-sm text-bo-muted">
+                Одна строка на товар. Размеры — компактно в строке: цена и «в продаже» у каждого
+                размера. Наборы — во вкладке «Наборы в продаже».
+            </p>
 
             <template v-if="selectedBranchId">
                 <div class="mb-4 max-w-md">
@@ -283,33 +366,71 @@ onMounted(async () => {
                     empty-text="Ничего не найдено"
                 >
                     <template #cell-name="{ row }">
-                        <div class="flex flex-wrap items-center gap-2">
-                            <span>{{ row.name }}</span>
-                            <UiBadge
-                                :variant="row.inMenu ? 'success' : 'neutral'"
-                                :text="row.inMenu ? 'в меню' : 'не в меню'"
-                            />
+                        <div class="flex flex-col gap-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-medium text-bo-fg">{{ row.name }}</span>
+                                <UiBadge
+                                    :variant="rowInMenu(row) ? 'success' : 'neutral'"
+                                    :text="rowInMenu(row) ? 'в меню' : 'не в меню'"
+                                />
+                            </div>
+                            <p v-if="row.hasSizeGrid" class="text-xs text-bo-muted">
+                                {{ availableCount(row) }} / {{ row.sizes.length }} размеров в продаже
+                            </p>
                         </div>
                     </template>
-                    <template #cell-isAvailable="{ row }">
-                        <UiToggle
-                            v-model="row.isAvailable"
-                            aria-label="В продаже"
-                            :disabled="row.saving"
+                    <template #cell-offers="{ row }">
+                        <div
+                            class="flex flex-wrap items-stretch gap-2"
+                            :class="row.hasSizeGrid ? '' : 'max-w-xs'"
                         >
-                            <ShellIcon
-                                :name="row.isAvailable ? 'eye' : 'eye-off'"
-                                class="h-4 w-4"
-                            />
-                        </UiToggle>
-                    </template>
-                    <template #cell-priceRubles="{ row }">
-                        <UiInput
-                            v-model="row.priceRubles"
-                            type="number"
-                            placeholder="0"
-                            :disabled="row.saving"
-                        />
+                            <div
+                                v-for="size in row.sizes"
+                                :key="`${row.id}:${size.sizeCode ?? '_'}`"
+                                class="flex min-w-[9.5rem] flex-1 items-center gap-2 border border-bo-border bg-black/20 px-2 py-1.5"
+                                :class="row.hasSizeGrid ? 'max-w-[14rem]' : 'max-w-none'"
+                            >
+                                <div class="min-w-0 flex-1 space-y-1">
+                                    <p
+                                        v-if="row.hasSizeGrid"
+                                        class="truncate text-[11px] font-medium text-bo-muted"
+                                        :title="size.label"
+                                    >
+                                        {{ size.label }}
+                                    </p>
+                                    <UiInput
+                                        v-model="size.priceRubles"
+                                        type="text"
+                                        inputmode="decimal"
+                                        placeholder="₽"
+                                        class="!h-8 !px-2 !text-sm"
+                                        :disabled="row.saving"
+                                        :aria-label="
+                                            row.hasSizeGrid
+                                                ? `Цена ${size.label}`
+                                                : 'Цена в филиале'
+                                        "
+                                    />
+                                    <p v-if="size.error" class="text-[11px] text-red-300">
+                                        {{ size.error }}
+                                    </p>
+                                </div>
+                                <UiToggle
+                                    v-model="size.isAvailable"
+                                    :aria-label="
+                                        row.hasSizeGrid
+                                            ? `В продаже: ${size.label}`
+                                            : 'В продаже'
+                                    "
+                                    :disabled="row.saving"
+                                >
+                                    <ShellIcon
+                                        :name="size.isAvailable ? 'eye' : 'eye-off'"
+                                        class="h-4 w-4"
+                                    />
+                                </UiToggle>
+                            </div>
+                        </div>
                         <p v-if="row.error" class="mt-1 text-xs text-red-300">
                             {{ row.error }}
                         </p>
@@ -318,18 +439,18 @@ onMounted(async () => {
                         <div class="flex flex-wrap gap-1">
                             <UiButton
                                 class="!h-9 !px-2.5"
-                                :disabled="row.saving || (row.inMenu && !isDirty(row))"
+                                :disabled="row.saving || !isDirty(row)"
                                 @click.stop="saveRow(row)"
                             >
                                 Сохранить
                             </UiButton>
                             <UiButton
-                                v-if="row.inMenu"
+                                v-if="rowInMenu(row)"
                                 class="!h-9 !px-2.5"
                                 :disabled="row.saving"
                                 @click.stop="removeTarget = row"
                             >
-                                Убрать из меню
+                                Убрать
                             </UiButton>
                         </div>
                     </template>

@@ -35,7 +35,7 @@ final class OrderFormation
     ): array {
         self::assertBaseLines($baseLines);
 
-        $lines = array_values($baseLines);
+        $lines = self::stampHotOnBaseLines(array_values($baseLines), $facts);
         $lines = [...$lines, ...self::complementLines($lines, $rules, $facts)];
         $lines = [...$lines, ...self::giftLines($lines, $rules, $facts, $channel, $at, $timezone)];
         $delivery = self::applyDeliveryBenefit($lines, $delivery, $rules, $zoneIsRemote);
@@ -44,6 +44,35 @@ final class OrderFormation
             'lines' => $lines,
             'delivery' => $delivery,
         ];
+    }
+
+    /**
+     * @param  list<OrderLine>  $baseLines
+     * @return list<OrderLine>
+     */
+    private static function stampHotOnBaseLines(array $baseLines, OrderFormationFacts $facts): array
+    {
+        $stamped = [];
+        foreach ($baseLines as $line) {
+            $isHot = $line->isHot() || $facts->isHot($line->productId());
+            if ($isHot === $line->isHot()) {
+                $stamped[] = $line;
+
+                continue;
+            }
+            $stamped[] = new OrderLine(
+                productId: $line->productId(),
+                name: $line->name(),
+                unitPriceKopecks: $line->unitPriceKopecks(),
+                quantity: $line->quantity(),
+                lineType: $line->lineType(),
+                isHot: $isHot,
+                sizeCode: $line->sizeCode(),
+                sizeLabel: $line->sizeLabel(),
+            );
+        }
+
+        return $stamped;
     }
 
     /**
@@ -81,7 +110,7 @@ final class OrderFormation
             return [];
         }
 
-        $rollsPerSet = max(1, (int) ($benefit['rolls_per_set'] ?? 1));
+        $rollsPerSet = $rules->complementUnitsPerSet();
         $maxSets = max(0, (int) ($benefit['max_sets'] ?? 0));
         if ($maxSets < 1) {
             return [];
@@ -118,6 +147,7 @@ final class OrderFormation
                 unitPriceKopecks: 0,
                 quantity: $quantity,
                 lineType: OrderLineType::Complement,
+                isHot: (bool) ($complement['is_hot'] ?? false),
             );
         }
 
@@ -158,6 +188,7 @@ final class OrderFormation
                 unitPriceKopecks: 0,
                 quantity: 1,
                 lineType: OrderLineType::Gift,
+                isHot: (bool) ($gift['is_hot'] ?? false),
             ),
         ];
     }

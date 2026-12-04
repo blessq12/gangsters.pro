@@ -18,26 +18,6 @@ final class ProductInvariantsTest extends TestCase
         Product::create(name: '  ', status: ProductStatus::Active);
     }
 
-    public function test_флаги_is_roll_и_is_hot_по_умолчанию_false(): void
-    {
-        $product = Product::create(name: 'Ролл', status: ProductStatus::Active);
-
-        $this->assertFalse($product->isHot());
-        $this->assertFalse($product->isRoll());
-    }
-
-    public function test_флаг_is_hot_на_create(): void
-    {
-        $product = Product::create(
-            name: 'Суп',
-            status: ProductStatus::Active,
-            isHot: true,
-        );
-
-        $this->assertTrue($product->isHot());
-        $this->assertFalse($product->isRoll());
-    }
-
     public function test_assign_id_один_раз(): void
     {
         $product = Product::create(name: 'Ролл', status: ProductStatus::Active);

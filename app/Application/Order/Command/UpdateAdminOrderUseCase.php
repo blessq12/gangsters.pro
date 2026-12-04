@@ -268,12 +268,16 @@ final class UpdateAdminOrderUseCase
     {
         $lines = [];
         foreach ($payload as $row) {
+            $sizeCode = isset($row['size_code']) ? trim((string) $row['size_code']) : '';
+            $sizeLabel = isset($row['size_label']) ? trim((string) $row['size_label']) : '';
             $lines[] = new OrderLine(
                 productId: (int) $row['product_id'],
                 name: (string) $row['name'],
                 unitPriceKopecks: (int) $row['unit_price_kopecks'],
                 quantity: (int) $row['quantity'],
                 lineType: OrderLineType::from((string) $row['line_type']),
+                sizeCode: $sizeCode !== '' ? $sizeCode : null,
+                sizeLabel: $sizeLabel !== '' ? $sizeLabel : null,
             );
         }
 

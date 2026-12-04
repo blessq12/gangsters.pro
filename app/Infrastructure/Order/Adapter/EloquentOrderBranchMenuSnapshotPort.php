@@ -3,34 +3,35 @@
 namespace App\Infrastructure\Order\Adapter;
 
 use App\Domain\Core\Order\Port\OrderBranchMenuSnapshotPort;
+use App\Domain\Supporting\Catalog\Entity\Product;
+use App\Domain\Supporting\Catalog\Entity\Set;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
-use App\Domain\Supporting\Menu\Entity\BranchSet;
-use App\Domain\Supporting\Menu\Enum\BranchMenuEntryKind;
-use App\Domain\Supporting\Menu\Repository\BranchCategoryRepository;
+use App\Domain\Supporting\Catalog\Repository\ProductTagRepository;
+use App\Domain\Supporting\Catalog\Repository\SetRepository;
+use App\Domain\Supporting\Menu\Entity\BranchMenuItem;
+use App\Domain\Supporting\Menu\Entity\BranchSetOffer;
 use App\Domain\Supporting\Menu\Repository\BranchMenuRepository;
-use App\Domain\Supporting\Menu\Repository\BranchSetRepository;
+use App\Domain\Supporting\Menu\Repository\BranchSetOfferRepository;
 
 /**
- * ACL: Order читает меню/сеты/продукты через Menu+Catalog репозитории в Infrastructure.
+ * ACL: Order читает меню через Menu projection + Catalog reference.
+ * Состав сета и теги товара — Catalog; price/availability — Menu.
  */
 final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapshotPort
 {
     public function __construct(
         private readonly BranchMenuRepository $menu,
-        private readonly BranchSetRepository $branchSets,
-        private readonly BranchCategoryRepository $categories,
+        private readonly SetRepository $sets,
+        private readonly BranchSetOfferRepository $setOffers,
         private readonly CatalogItemRepository $catalog,
+        private readonly ProductTagRepository $productTags,
     ) {}
 
     public function listAvailableByBranch(int $branchId): array
     {
         $items = [];
         foreach ($this->menu->listAvailableByBranch($branchId) as $item) {
-            $items[] = [
-                'catalog_item_id' => $item->catalogItemId(),
-                'is_available' => $item->isAvailable(),
-                'price_kopecks' => $item->priceKopecks(),
-            ];
+            $items[] = $this->menuItemSnapshot($item);
         }
 
         return $items;
@@ -40,21 +41,36 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
     {
         $indexed = [];
         foreach ($this->menu->findByBranchAndItemIds($branchId, $catalogItemIds) as $catalogItemId => $item) {
-            $indexed[(int) $catalogItemId] = [
-                'catalog_item_id' => $item->catalogItemId(),
-                'is_available' => $item->isAvailable(),
-                'price_kopecks' => $item->priceKopecks(),
-            ];
+            $indexed[(int) $catalogItemId] = $this->menuItemSnapshot($item);
         }
 
         return $indexed;
     }
 
+    public function findOffer(int $branchId, int $catalogItemId, ?string $sizeCode): ?array
+    {
+        $item = $this->menu->findOffer($branchId, $catalogItemId, $sizeCode);
+
+        return $item instanceof BranchMenuItem ? $this->menuItemSnapshot($item) : null;
+    }
+
     public function findAvailableSetsByBranchAndIds(int $branchId, array $ids): array
     {
+        $offers = $this->indexOffers($this->setOffers->findByBranchAndSetIds($branchId, $ids));
+        $sets = $this->indexSets($this->sets->findByIds($ids));
+
         $indexed = [];
-        foreach ($this->branchSets->findAvailableByBranchAndIds($branchId, $ids) as $set) {
-            $indexed[$set->id()] = $this->setSnapshot($set);
+        foreach ($ids as $rawId) {
+            $setId = (int) $rawId;
+            $set = $sets[$setId] ?? null;
+            $offer = $offers[$setId] ?? null;
+            if (! $set instanceof Set || ! $offer instanceof BranchSetOffer) {
+                continue;
+            }
+            if (! $offer->isAvailable() || ! $set->isActive() || $set->lines() === []) {
+                continue;
+            }
+            $indexed[$setId] = $this->setSnapshot($set, $offer);
         }
 
         return $indexed;
@@ -62,60 +78,69 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
 
     public function listAvailableSetsByBranch(int $branchId): array
     {
+        $offers = $this->setOffers->listAvailableByBranch($branchId);
+        if ($offers === []) {
+            return [];
+        }
+
+        $setIds = array_map(static fn (BranchSetOffer $offer): int => $offer->setId(), $offers);
+        $sets = $this->indexSets($this->sets->findByIds($setIds));
+        $offerBySet = $this->indexOffers($offers);
+
         $indexed = [];
-        foreach ($this->branchSets->listByBranch($branchId) as $set) {
-            if (! $set->isAvailable() || $set->lines() === []) {
+        foreach ($setIds as $setId) {
+            $set = $sets[$setId] ?? null;
+            $offer = $offerBySet[$setId] ?? null;
+            if (! $set instanceof Set || ! $offer instanceof BranchSetOffer) {
                 continue;
             }
-            $indexed[$set->id()] = $this->setSnapshot($set);
+            if (! $set->isActive() || $set->lines() === []) {
+                continue;
+            }
+            $indexed[$setId] = $this->setSnapshot($set, $offer);
         }
 
         return $indexed;
     }
 
-    public function listProductIdsByRole(int $branchId, string $role): array
+    public function listProductIdsByTagCode(string $tagCode): array
     {
-        $category = null;
-        foreach ($this->categories->listActiveOrderedByBranch($branchId) as $row) {
-            if ($role === 'complement' && $row->isComplement()) {
-                $category = $row;
-                break;
-            }
-            if ($role === 'gift' && $row->isGift()) {
-                $category = $row;
-                break;
-            }
-        }
-        if ($category === null) {
-            return [];
-        }
-
-        $ids = [];
-        foreach ($this->categories->findItemsByCategoryId($category->id()) as $item) {
-            if ($item->entryKind() !== BranchMenuEntryKind::Product) {
-                continue;
-            }
-            $ids[] = $item->entryId();
-        }
-
-        return array_values(array_unique($ids));
+        return $this->productTags->listProductIdsByTagCode($tagCode);
     }
 
     public function findActiveProductsByIds(array $ids): array
     {
+        $products = $this->catalog->findActiveProductsByIds($ids);
+        $tagsByProductId = $this->productTags->findTagCodesByProductIds(
+            array_map(static fn (Product $product): int => $product->id(), $products),
+        );
+
         $indexed = [];
-        foreach ($this->catalog->findActiveProductsByIds($ids) as $product) {
+        foreach ($products as $product) {
             $images = [];
             foreach ($product->images() as $image) {
                 $images[] = $image->path();
+            }
+
+            $sizeGrid = [];
+            foreach ($product->sizeGrid() as $size) {
+                $sizeGrid[] = [
+                    'code' => $size->code(),
+                    'label' => $size->label(),
+                    'unit' => $size->unit()->value,
+                    'amount' => $size->amount(),
+                    'sort_order' => $size->sortOrder(),
+                    'is_active' => $size->isActive(),
+                ];
             }
 
             $indexed[$product->id()] = [
                 'id' => $product->id(),
                 'name' => $product->name(),
                 'sku' => $product->sku(),
-                'is_roll' => $product->isRoll(),
+                'tags' => $tagsByProductId[$product->id()] ?? [],
                 'images' => $images,
+                'size_grid' => $sizeGrid,
             ];
         }
 
@@ -128,24 +153,66 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
     }
 
     /**
-     * @return array{id: int, name: string, is_available: bool, price_kopecks: int, composition: list<array{product_id: int, quantity: int}>}
+     * @return array{catalog_item_id: int, is_available: bool, price_kopecks: int, size_code: string|null}
      */
-    private function setSnapshot(BranchSet $set): array
+    private function menuItemSnapshot(BranchMenuItem $item): array
+    {
+        return [
+            'catalog_item_id' => $item->catalogItemId(),
+            'is_available' => $item->isAvailable(),
+            'price_kopecks' => $item->priceKopecks(),
+            'size_code' => $item->sizeCode(),
+        ];
+    }
+
+    /**
+     * @return array{id: int, name: string, is_available: bool, price_kopecks: int, composition: list<array{product_id: int, quantity: int, size_code: string|null}>}
+     */
+    private function setSnapshot(Set $set, BranchSetOffer $offer): array
     {
         $composition = [];
         foreach ($set->lines() as $line) {
             $composition[] = [
-                'product_id' => $line->catalogItemId(),
+                'product_id' => $line->productId(),
                 'quantity' => $line->quantity(),
+                'size_code' => $line->sizeCode(),
             ];
         }
 
         return [
             'id' => $set->id(),
             'name' => $set->name(),
-            'is_available' => $set->isAvailable(),
-            'price_kopecks' => $set->priceKopecks(),
+            'is_available' => $offer->isAvailable(),
+            'price_kopecks' => $offer->priceKopecks(),
             'composition' => $composition,
         ];
+    }
+
+    /**
+     * @param  list<BranchSetOffer>  $offers
+     * @return array<int, BranchSetOffer>
+     */
+    private function indexOffers(array $offers): array
+    {
+        $indexed = [];
+        foreach ($offers as $offer) {
+            $indexed[$offer->setId()] = $offer;
+        }
+
+        return $indexed;
+    }
+
+    /**
+     * @param  list<Set>  $sets
+     * @return array<int, Set>
+     */
+    private function indexSets(array $sets): array
+    {
+        $indexed = [];
+        foreach ($sets as $set) {
+            $indexed[$set->id()] = $set;
+        }
+
+        return $indexed;
     }
 }

@@ -2,7 +2,6 @@
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import { changeMyPassword, fetchMe, updateMyProfile } from "../../api/auth.js";
-import { isRegisteredRole } from "../roles/registry";
 import { roleLabel } from "../roleLabels.js";
 import { useAuthStore } from "../store/authStore";
 import { useSessionStore } from "../store/sessionStore";
@@ -43,8 +42,7 @@ const pinForm = reactive({
 const pinErrors = reactive({});
 
 const roles = computed(() => auth.roles);
-const panelRoles = computed(() => roles.value.filter(isRegisteredRole));
-const showPanels = computed(() => panelRoles.value.length > 1);
+const multiRole = computed(() => roles.value.length > 1);
 
 const branchText = computed(() => {
     const id = auth.employee?.branch_id;
@@ -169,15 +167,6 @@ async function savePin() {
     }
 }
 
-async function switchPanel(nextRole) {
-    if (!isRegisteredRole(nextRole) || nextRole === auth.activeRole) {
-        return;
-    }
-    auth.setActiveRole(nextRole);
-    const module = await session.activateRole(nextRole, router);
-    await router.push({ name: module.home });
-}
-
 async function logout() {
     await auth.logout();
     session.clear();
@@ -235,6 +224,9 @@ onMounted(async () => {
                             :text="roleLabel(role)"
                         />
                     </div>
+                    <p v-if="multiRole" class="mt-2 text-xs text-bo-muted">
+                        Чтобы сменить панель — выйди и зайди снова.
+                    </p>
                 </UiFormField>
                 <UiFormField label="Текущая панель">
                     <UiInput :model-value="roleLabel(auth.activeRole)" disabled />
@@ -327,31 +319,5 @@ onMounted(async () => {
             </div>
         </UiCard>
 
-        <UiCard v-if="showPanels" title="Панели">
-            <ul class="divide-y divide-bo-border border border-bo-border">
-                <li
-                    v-for="panelRole in panelRoles"
-                    :key="panelRole"
-                    class="flex items-center justify-between gap-3 px-3 py-3"
-                >
-                    <div>
-                        <p class="text-sm text-bo-fg">{{ roleLabel(panelRole) }}</p>
-                        <p
-                            v-if="panelRole === auth.activeRole"
-                            class="text-xs text-bo-muted"
-                        >
-                            текущая
-                        </p>
-                    </div>
-                    <UiButton
-                        class="!h-9"
-                        :disabled="panelRole === auth.activeRole"
-                        @click="switchPanel(panelRole)"
-                    >
-                        Открыть
-                    </UiButton>
-                </li>
-            </ul>
-        </UiCard>
     </div>
 </template>

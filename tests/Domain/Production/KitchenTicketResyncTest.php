@@ -16,12 +16,13 @@ final class KitchenTicketResyncTest extends TestCase
         $old->assignId(10);
         $ticket = KitchenTicket::queue(5, 2, [$old]);
         $ticket->assignId(1);
+        $ticket->markLineStartWork(10, 7, 2);
         $ticket->markLineDone(10, 7, 2);
         $this->assertSame(KitchenTicketStatus::Completed, $ticket->status());
 
         $ticket->resyncProductionLines([
-            KitchenTicketLine::snapshot(2, 'Суп', 2),
-            KitchenTicketLine::snapshot(3, 'Ролл new', 1),
+            KitchenTicketLine::snapshot(2, 'Суп', 2, true),
+            KitchenTicketLine::snapshot(3, 'Ролл new', 1, false),
         ]);
 
         $this->assertSame(KitchenTicketStatus::Started, $ticket->status());
@@ -30,5 +31,7 @@ final class KitchenTicketResyncTest extends TestCase
             $this->assertSame(KitchenTicketLineStatus::Queued, $line->status());
             $this->assertFalse($line->hasId());
         }
+        $this->assertTrue($ticket->lines()[0]->isHot());
+        $this->assertFalse($ticket->lines()[1]->isHot());
     }
 }

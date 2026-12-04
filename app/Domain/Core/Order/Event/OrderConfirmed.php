@@ -6,7 +6,7 @@ namespace App\Domain\Core\Order\Event;
  * Заказ подтверждён и назначен на филиал.
  * Production создаёт KitchenTicket со снимком позиций; Payment — поручение.
  *
- * @phpstan-type ProductionLineSnapshot array{product_id: int, name: string, quantity: int}
+ * @phpstan-type ProductionLineSnapshot array{product_id: int, name: string, quantity: int, is_hot: bool, line_type: string}
  */
 final readonly class OrderConfirmed
 {

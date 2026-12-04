@@ -19,6 +19,7 @@ final class EloquentBranchMenuRepository implements BranchMenuRepository
         return BranchMenuItemModel::query()
             ->where('branch_id', $branchId)
             ->orderBy('catalog_item_id')
+            ->orderBy('size_code')
             ->get()
             ->map(fn (BranchMenuItemModel $row) => $this->mapper->toDomain($row))
             ->all();
@@ -30,6 +31,7 @@ final class EloquentBranchMenuRepository implements BranchMenuRepository
             ->where('branch_id', $branchId)
             ->where('is_available', true)
             ->orderBy('catalog_item_id')
+            ->orderBy('size_code')
             ->get()
             ->map(fn (BranchMenuItemModel $row) => $this->mapper->toDomain($row))
             ->all();
@@ -49,6 +51,7 @@ final class EloquentBranchMenuRepository implements BranchMenuRepository
         $rows = BranchMenuItemModel::query()
             ->where('branch_id', $branchId)
             ->whereIn('catalog_item_id', $ids)
+            ->whereNull('size_code')
             ->get();
         foreach ($rows as $row) {
             $item = $this->mapper->toDomain($row);
@@ -58,12 +61,43 @@ final class EloquentBranchMenuRepository implements BranchMenuRepository
         return $out;
     }
 
+    public function listByBranchAndProduct(int $branchId, int $catalogItemId): array
+    {
+        return BranchMenuItemModel::query()
+            ->where('branch_id', $branchId)
+            ->where('catalog_item_id', $catalogItemId)
+            ->orderBy('size_code')
+            ->get()
+            ->map(fn (BranchMenuItemModel $row) => $this->mapper->toDomain($row))
+            ->values()
+            ->all();
+    }
+
+    public function findOffer(int $branchId, int $catalogItemId, ?string $sizeCode): ?BranchMenuItem
+    {
+        $query = BranchMenuItemModel::query()
+            ->where('branch_id', $branchId)
+            ->where('catalog_item_id', $catalogItemId);
+
+        $normalized = $sizeCode !== null ? trim($sizeCode) : null;
+        if ($normalized === null || $normalized === '') {
+            $query->whereNull('size_code');
+        } else {
+            $query->where('size_code', $normalized);
+        }
+
+        $row = $query->first();
+
+        return $row instanceof BranchMenuItemModel ? $this->mapper->toDomain($row) : null;
+    }
+
     public function upsert(BranchMenuItem $item): BranchMenuItem
     {
         $row = BranchMenuItemModel::query()->updateOrCreate(
             [
                 'branch_id' => $item->branchId(),
                 'catalog_item_id' => $item->catalogItemId(),
+                'size_code' => $item->sizeCode(),
             ],
             [
                 'is_available' => $item->isAvailable(),
@@ -89,11 +123,21 @@ final class EloquentBranchMenuRepository implements BranchMenuRepository
         });
     }
 
-    public function delete(int $branchId, int $catalogItemId): void
+    public function delete(int $branchId, int $catalogItemId, ?string $sizeCode = null): void
     {
-        BranchMenuItemModel::query()
+        $query = BranchMenuItemModel::query()
             ->where('branch_id', $branchId)
-            ->where('catalog_item_id', $catalogItemId)
-            ->delete();
+            ->where('catalog_item_id', $catalogItemId);
+
+        if ($sizeCode !== null) {
+            $normalized = trim($sizeCode);
+            if ($normalized === '') {
+                $query->whereNull('size_code');
+            } else {
+                $query->where('size_code', $normalized);
+            }
+        }
+
+        $query->delete();
     }
 }
