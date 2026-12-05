@@ -9,31 +9,16 @@ import {
     readReverbConfig,
 } from "../realtime/echo.js";
 import { emitOpsNotification } from "../realtime/opsRealtimeBus.js";
+import {
+    channelKindsForRole,
+    shouldShowOpsToast,
+} from "../realtime/opsToastPolicy.js";
 
 const EVENT_NAME = ".ops.notification";
 
 /**
- * Каналы по активной роли + общий notes.
- * @param {string|null|undefined} role
- * @returns {Array<'ops'|'kitchen'|'delivery'|'notes'>}
- */
-function channelKindsForRole(role) {
-    switch (role) {
-        case "administrator":
-        case "owner":
-            return ["ops", "notes"];
-        case "kitchen":
-            return ["kitchen", "notes"];
-        case "courier":
-            return ["delivery", "notes"];
-        default:
-            return [];
-    }
-}
-
-/**
  * Подписка на private-branch.*.* после auth bootstrap.
- * Toast + soft refresh; silent / actor / recipient фильтры.
+ * Sync всегда через шину; toast — только по audience/silent/actor/recipient.
  */
 export function useOpsRealtime() {
     const auth = useAuthStore();
@@ -65,21 +50,16 @@ export function useOpsRealtime() {
             return;
         }
 
+        // Sync шире toast: актор тоже обновляет списки.
         emitOpsNotification(payload);
 
-        if (payload.silent === true) {
-            return;
-        }
-
-        const selfId = Number(employee.value?.id);
-
-        const actorId = Number(payload.actor_employee_id);
-        if (Number.isFinite(actorId) && actorId > 0 && actorId === selfId) {
-            return;
-        }
-
-        const recipientId = Number(payload.recipient_employee_id);
-        if (Number.isFinite(recipientId) && recipientId > 0 && recipientId !== selfId) {
+        if (
+            !shouldShowOpsToast({
+                payload,
+                role: role.value,
+                selfEmployeeId: Number(employee.value?.id),
+            })
+        ) {
             return;
         }
 
