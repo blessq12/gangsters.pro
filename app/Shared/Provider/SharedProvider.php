@@ -23,7 +23,7 @@ final class SharedProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerListenMatrix(config('domain_events.listen', []));
-        $this->registerListenMatrix(config('ops_broadcast.listen', []));
+        $this->registerListenMatrix(config('notification.listen', []));
     }
 
     /**

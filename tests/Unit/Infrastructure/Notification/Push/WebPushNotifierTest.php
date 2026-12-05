@@ -1,19 +1,19 @@
 <?php
 
-namespace Tests\Unit\Infrastructure\Push;
+namespace Tests\Unit\Infrastructure\Notification\Push;
 
-use App\Infrastructure\Broadcasting\OpsNotificationMessage;
-use App\Infrastructure\Push\WebPushSender;
+use App\Domain\Supporting\Notification\NotificationMessage;
+use App\Infrastructure\Notification\Push\WebPushNotifier;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
-final class WebPushSenderTest extends TestCase
+final class WebPushNotifierTest extends TestCase
 {
     public function test_silent_no_op_без_исключений(): void
     {
-        $sender = new WebPushSender;
+        $sender = new WebPushNotifier;
 
-        $sender->send(new OpsNotificationMessage(
+        $sender->notify(new NotificationMessage(
             id: 't1',
             context: 'packing',
             type: 'packing.line_packed',

@@ -1,5 +1,6 @@
 <?php
 
+use App\Application\Notification\Listener\NotifyOnDomainEvent;
 use App\Domain\Core\Delivery\Event\OrderAddedToRoute;
 use App\Domain\Core\Delivery\Event\RouteSheetTaken;
 use App\Domain\Core\Delivery\Event\RouteStopSettled;
@@ -13,11 +14,11 @@ use App\Domain\Core\Production\Event\KitchenTicketCompleted;
 use App\Domain\Core\Production\Event\KitchenTicketLineDone;
 use App\Domain\Core\Production\Event\KitchenTicketLinePacked;
 use App\Domain\Core\Production\Event\KitchenTicketStarted;
-use App\Infrastructure\Broadcasting\Listener\BroadcastOpsOnDomainEvent;
 
 /**
- * Матрица ops-notify: доменное событие → broadcast listener.
- * Отдельно от write-матрицы domain_events (SRP).
+ * Единственная матрица staff-notify (realtime + webpush).
+ * Аналог domain_events, отдельно от write-цепочек.
+ * Чужие BC не вызывают Notification напрямую — только Domain Events → сюда.
  *
  * @return array{
  *     listen: array<class-string, list<class-string>>
@@ -26,43 +27,43 @@ use App\Infrastructure\Broadcasting\Listener\BroadcastOpsOnDomainEvent;
 return [
     'listen' => [
         OrderPlaced::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
         OrderConfirmed::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
         OrderLinesChanged::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
         KitchenTicketStarted::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
         KitchenTicketLineDone::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
         KitchenTicketCompleted::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
         KitchenTicketLinePacked::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
         OrderAddedToRoute::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
         RouteSheetTaken::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
         RouteStopSettled::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
         OrderCancelled::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
         OrderPickedUp::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
         OrderNoteAdded::class => [
-            BroadcastOpsOnDomainEvent::class,
+            NotifyOnDomainEvent::class,
         ],
     ],
 ];

@@ -2,22 +2,33 @@
 
 namespace App\Http\Controllers\Api\Backoffice;
 
+use App\Application\Notification\Command\SubscribePushUseCase;
+use App\Application\Notification\Command\UnsubscribePushUseCase;
+use App\Application\Notification\Query\GetVapidPublicKeyUseCase;
 use App\Http\Controllers\Controller;
-use App\Infrastructure\Push\Model\EmployeePushSubscriptionModel;
 use App\Infrastructure\Staff\Model\EmployeeModel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use RuntimeException;
+use Throwable;
 
 final class PushSubscriptionController extends Controller
 {
+    public function __construct(
+        private readonly GetVapidPublicKeyUseCase $getVapidPublicKey,
+        private readonly SubscribePushUseCase $subscribePush,
+        private readonly UnsubscribePushUseCase $unsubscribePush,
+    ) {}
+
     public function vapidPublicKey(): JsonResponse
     {
-        $key = (string) config('webpush.vapid.public_key', '');
-        if ($key === '') {
+        try {
+            return response()->json([
+                'public_key' => $this->getVapidPublicKey->execute(),
+            ]);
+        } catch (RuntimeException) {
             return response()->json(['message' => 'VAPID public key не настроен.'], 503);
         }
-
-        return response()->json(['public_key' => $key]);
     }
 
     public function store(Request $request): JsonResponse
@@ -35,25 +46,26 @@ final class PushSubscriptionController extends Controller
             'content_encoding' => ['nullable', 'string', 'max:32'],
         ]);
 
-        $endpoint = (string) $validated['endpoint'];
         $ua = substr((string) $request->userAgent(), 0, 512) ?: null;
 
-        $row = EmployeePushSubscriptionModel::query()->updateOrCreate(
-            ['endpoint' => $endpoint],
-            [
-                'employee_id' => (int) $user->id,
-                'p256dh' => (string) $validated['keys']['p256dh'],
-                'auth' => (string) $validated['keys']['auth'],
-                'content_encoding' => isset($validated['content_encoding'])
+        try {
+            $row = $this->subscribePush->execute(
+                employeeId: (int) $user->id,
+                endpoint: (string) $validated['endpoint'],
+                p256dh: (string) $validated['keys']['p256dh'],
+                auth: (string) $validated['keys']['auth'],
+                contentEncoding: isset($validated['content_encoding'])
                     ? (string) $validated['content_encoding']
                     : 'aesgcm',
-                'user_agent' => $ua,
-            ],
-        );
+                userAgent: $ua,
+            );
+        } catch (Throwable $e) {
+            return response()->json(['message' => $e->getMessage()], 500);
+        }
 
         return response()->json([
-            'id' => $row->id,
-            'endpoint' => $row->endpoint,
+            'id' => $row['id'],
+            'endpoint' => $row['endpoint'],
         ], 201);
     }
 
@@ -68,10 +80,10 @@ final class PushSubscriptionController extends Controller
             'endpoint' => ['required', 'string', 'max:2048'],
         ]);
 
-        EmployeePushSubscriptionModel::query()
-            ->where('employee_id', (int) $user->id)
-            ->where('endpoint', (string) $validated['endpoint'])
-            ->delete();
+        $this->unsubscribePush->execute(
+            (int) $user->id,
+            (string) $validated['endpoint'],
+        );
 
         return response()->json(['ok' => true]);
     }

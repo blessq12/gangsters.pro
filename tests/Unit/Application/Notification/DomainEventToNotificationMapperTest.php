@@ -1,7 +1,8 @@
 <?php
 
-namespace Tests\Unit\Infrastructure\Broadcasting;
+namespace Tests\Unit\Application\Notification;
 
+use App\Application\Notification\Mapper\DomainEventToNotificationMapper;
 use App\Domain\Core\Delivery\Event\RouteSheetTaken;
 use App\Domain\Core\Delivery\Routing\Entity\RouteSheet;
 use App\Domain\Core\Delivery\Routing\Repository\RouteSheetRepository;
@@ -15,12 +16,12 @@ use App\Domain\Core\Production\Event\KitchenTicketLinePacked;
 use App\Domain\Core\Production\Event\KitchenTicketStarted;
 use App\Domain\Core\Production\Repository\KitchenTicketRepository;
 use App\Domain\Core\Production\ValueObject\KitchenTicketLine;
-use App\Infrastructure\Broadcasting\DomainEventToOpsNotificationMapper;
+use App\Domain\Supporting\Notification\NotificationMessage;
+use App\Infrastructure\Notification\Realtime\RealtimeChannelMap;
 use DateTimeImmutable;
-use Illuminate\Broadcasting\PrivateChannel;
 use PHPUnit\Framework\TestCase;
 
-final class DomainEventToOpsNotificationMapperTest extends TestCase
+final class DomainEventToNotificationMapperTest extends TestCase
 {
     public function test_order_placed_только_administrator_ops(): void
     {
@@ -69,7 +70,7 @@ final class DomainEventToOpsNotificationMapperTest extends TestCase
         $tickets = $this->createMock(KitchenTicketRepository::class);
         $tickets->method('findByOrderId')->with(11)->willReturn($ticket);
 
-        $mapper = new DomainEventToOpsNotificationMapper(
+        $mapper = new DomainEventToNotificationMapper(
             $this->createMock(OrderRepository::class),
             $tickets,
             $this->createMock(RouteSheetRepository::class),
@@ -105,7 +106,7 @@ final class DomainEventToOpsNotificationMapperTest extends TestCase
         $tickets = $this->createMock(KitchenTicketRepository::class);
         $tickets->method('findByOrderId')->with(5)->willReturn($ticket);
 
-        $mapper = new DomainEventToOpsNotificationMapper(
+        $mapper = new DomainEventToNotificationMapper(
             $this->createMock(OrderRepository::class),
             $tickets,
             $this->createMock(RouteSheetRepository::class),
@@ -135,7 +136,7 @@ final class DomainEventToOpsNotificationMapperTest extends TestCase
         $sheets = $this->createMock(RouteSheetRepository::class);
         $sheets->method('findById')->with(100)->willReturn($sheet);
 
-        $mapper = new DomainEventToOpsNotificationMapper(
+        $mapper = new DomainEventToNotificationMapper(
             $this->createMock(OrderRepository::class),
             $this->createMock(KitchenTicketRepository::class),
             $sheets,
@@ -192,9 +193,9 @@ final class DomainEventToOpsNotificationMapperTest extends TestCase
         $this->assertSame(['private-branch.5.notes'], $this->channelNames($msg));
     }
 
-    private function mapper(): DomainEventToOpsNotificationMapper
+    private function mapper(): DomainEventToNotificationMapper
     {
-        return new DomainEventToOpsNotificationMapper(
+        return new DomainEventToNotificationMapper(
             $this->createMock(OrderRepository::class),
             $this->createMock(KitchenTicketRepository::class),
             $this->createMock(RouteSheetRepository::class),
@@ -214,11 +215,8 @@ final class DomainEventToOpsNotificationMapperTest extends TestCase
     /**
      * @return list<string>
      */
-    private function channelNames(object $message): array
+    private function channelNames(NotificationMessage $message): array
     {
-        return array_map(
-            static fn (PrivateChannel $ch): string => $ch->name,
-            $message->broadcastChannels(),
-        );
+        return RealtimeChannelMap::channelNames($message);
     }
 }
