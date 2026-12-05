@@ -11,8 +11,14 @@ export const RU_PHONE_MASKA_TOKENS = Object.freeze({
     H: { pattern: /[0-69]/ },
 });
 
-/** Маска Maska для шаблона `data-maska` / опций Mask. */
+/** Маска Maska для опций Mask / `v-maska:[options]` (токен H — не литерал). */
 export const RU_PHONE_MASKA_PATTERN = "+7 (H##) ###-##-##";
+
+/** Стабильные опции Maska: mask + tokens. Не класть сюда masked/unmasked. */
+export const RU_PHONE_MASKA_OPTIONS = Object.freeze({
+    mask: RU_PHONE_MASKA_PATTERN,
+    tokens: RU_PHONE_MASKA_TOKENS,
+});
 
 /** @type {Readonly<{ required: string; incomplete: string }>} */
 const RU_PHONE_MESSAGES = Object.freeze({

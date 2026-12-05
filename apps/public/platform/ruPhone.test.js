@@ -37,6 +37,17 @@ describe("маска: первая цифра не 7/8", () => {
         assert.ok(!String(mask.masked("7")).includes("(7"));
         assert.ok(!String(mask.masked("8")).includes("(8"));
     });
+
+    it("masked(900…) без буквы H; ввод 9xx не показывает H", () => {
+        const full = mask.masked("9001234567");
+        assert.equal(full, "+7 (900) 123-45-67");
+        assert.ok(!full.includes("H"));
+
+        const partial = mask.masked("999");
+        assert.equal(partial, "+7 (999");
+        assert.ok(!partial.includes("H"));
+        assert.ok(!mask.masked("9").includes("H"));
+    });
 });
 
 describe("validateRuPhoneForSubmit", () => {

@@ -3,14 +3,13 @@ import { reactive, watch } from "vue";
 import {
     formatRuPhoneCanonical,
     normalizeRuPhoneDigits,
-    RU_PHONE_MASKA_PATTERN,
-    RU_PHONE_MASKA_TOKENS,
+    RU_PHONE_MASKA_OPTIONS,
 } from "../../../platform/ruPhone";
 
-const ruMask = new Mask({
-    mask: RU_PHONE_MASKA_PATTERN,
-    ...(Object.keys(RU_PHONE_MASKA_TOKENS).length > 0 ? { tokens: RU_PHONE_MASKA_TOKENS } : {}),
-});
+/** Стабильные опции для `v-maska:[phoneMaskOptions]` (без masked/unmasked — иначе maska пересоздаёт маску на каждый ввод). */
+export const phoneMaskOptions = RU_PHONE_MASKA_OPTIONS;
+
+const ruMask = new Mask({ ...RU_PHONE_MASKA_OPTIONS });
 
 function digitsToMaskedDisplay(digitsNormalized) {
     if (!digitsNormalized) {
@@ -20,13 +19,17 @@ function digitsToMaskedDisplay(digitsNormalized) {
 }
 
 /**
- * Поле телефона с Maska v2: v-model на `phoneMask.masked`, директива `v-maska="phoneMask"`.
+ * Поле телефона с Maska v2:
+ * - `v-model` на `phoneMask.masked`
+ * - директива `v-maska:[phoneMaskOptions]="phoneMask"` (mask+tokens в arg, detail в value)
  * В форме (`formRef`) в поле `fieldKey` хранится канон +7 (XXX) XXX-XX-XX.
  * @param {import('vue').Ref<Record<string, unknown>>} formRef
  * @param {string} fieldKey
  */
 export function useRuPhoneModel(formRef, fieldKey = "phone") {
     const phoneMask = reactive({
+        mask: RU_PHONE_MASKA_OPTIONS.mask,
+        tokens: RU_PHONE_MASKA_OPTIONS.tokens,
         masked: "",
         unmasked: "",
         completed: false,
@@ -86,5 +89,5 @@ export function useRuPhoneModel(formRef, fieldKey = "phone") {
         { immediate: true },
     );
 
-    return { phoneMask };
+    return { phoneMask, phoneMaskOptions };
 }

@@ -3,7 +3,7 @@ import { ref, watch } from "vue";
 import { useUserStore } from "../../modules/client/store/userStore";
 import { useRuPhoneModel } from "../../modules/client/application/useRuPhoneModel";
 import { useFormFieldErrors } from "../../platform/useFormFieldErrors";
-import { RU_PHONE_MASKA_PATTERN, validateRuPhoneForSubmit } from "../../platform/ruPhone";
+import { validateRuPhoneForSubmit } from "../../platform/ruPhone";
 import { mapApiError } from "../../platform/mapApiError";
 import { applyApiFieldErrors } from "../../platform/extractApiFieldErrors";
 import {
@@ -31,7 +31,7 @@ const form = ref({
     consent_marketing: false,
 });
 
-const { phoneMask } = useRuPhoneModel(form, "phone");
+const { phoneMask, phoneMaskOptions } = useRuPhoneModel(form, "phone");
 
 const loading = ref(false);
 
@@ -146,8 +146,7 @@ async function submit() {
                     <input
                         :id="id"
                         v-model="phoneMask.masked"
-                        v-maska="phoneMask"
-                        :data-maska="RU_PHONE_MASKA_PATTERN"
+                        v-maska:[phoneMaskOptions]="phoneMask"
                         type="tel"
                         placeholder="+7 (___) ___-__-__"
                         :class="[s.input, invalid && invalidClass]"

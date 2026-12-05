@@ -6,7 +6,6 @@ import kitchenTicketOgg from "../../assets/sounds/kitchen-ticket.ogg";
 /** @typedef {'order.placed'|'order.confirmed.kitchen'} OpsSoundType */
 
 const VOLUME = 0.5;
-const UNLOCK_PROBE_VOLUME = 0.01;
 /** Антидубль Echo + SW push (per-type). */
 const PLAY_COOLDOWN_MS = 800;
 
@@ -98,7 +97,27 @@ function ensureAudioContext() {
 }
 
 /**
- * Снять autoplay lock после жеста: AudioContext.resume + unmute play ~0.01.
+ * Тихий probe через Web Audio (gain=0) — без слышимого клипа.
+ * @param {AudioContext} ctx
+ */
+async function silentContextProbe(ctx) {
+    try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.01);
+    } catch {
+        /* noop */
+    }
+}
+
+/**
+ * Снять autoplay lock после жеста без audibility:
+ * только AudioContext.resume + silent oscillator (gain=0).
+ * Боевые mp3/ogg НЕ play() — иначе на части браузеров слышен клип даже при muted.
  * @returns {Promise<void>}
  */
 export async function unlockOpsSound() {
@@ -110,22 +129,16 @@ export async function unlockOpsSound() {
         if (ctx && ctx.state === "suspended") {
             await ctx.resume();
         }
-
-        /** @type {OpsSoundType[]} */
-        const types = ["order.placed", "order.confirmed.kitchen"];
-        for (const type of types) {
-            const el = ensureAudio(type);
-            el.muted = false;
-            el.volume = UNLOCK_PROBE_VOLUME;
-            el.currentTime = 0;
-            await el.play();
-            el.pause();
-            el.currentTime = 0;
-            el.volume = VOLUME;
+        if (ctx) {
+            await silentContextProbe(ctx);
         }
 
+        // Preload без play — элементы готовы к реальному playOpsSound.
+        ensureAudio("order.placed");
+        ensureAudio("order.confirmed.kitchen");
+
         unlocked = true;
-        infoDev("unlock ok");
+        infoDev("unlock ok (silent, no clip play)");
     } catch (err) {
         warnDev("unlock failed", err);
     }

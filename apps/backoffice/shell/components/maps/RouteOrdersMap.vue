@@ -304,6 +304,51 @@ function fitBounds() {
 }
 
 /**
+ * Pan/zoom к выбранным placemark (selected-ids).
+ */
+function focusSelected() {
+    const map = getMap();
+    if (isDestroyed() || !map) {
+        return;
+    }
+    const ids = (Array.isArray(props.selectedIds) ? props.selectedIds : [])
+        .map(Number)
+        .filter((id) => Number.isFinite(id) && id > 0);
+    if (ids.length === 0) {
+        return;
+    }
+
+    /** @type {[number, number][]} */
+    const points = [];
+    for (const id of ids) {
+        const coords = coordsById.get(id);
+        if (coords) {
+            points.push(coords);
+        }
+    }
+    if (points.length === 0) {
+        return;
+    }
+
+    try {
+        if (points.length === 1) {
+            map.setCenter(points[0], Math.max(map.getZoom(), 15));
+            const mark = placemarks.get(ids.find((id) => coordsById.has(id)) ?? ids[0]);
+            try {
+                mark?.balloon?.open?.();
+            } catch {
+                /* noop */
+            }
+            return;
+        }
+        const bounds = window.ymaps.util.bounds.fromPoints(points);
+        map.setBounds(bounds, { checkZoomRange: true, zoomMargin: 64 });
+    } catch {
+        /* noop */
+    }
+}
+
+/**
  * @param {string} city
  */
 async function recenterOnCity(city) {
@@ -392,7 +437,7 @@ function refreshViewport() {
     fitBounds();
 }
 
-defineExpose({ refreshViewport });
+defineExpose({ refreshViewport, focusSelected });
 
 watch(
     () => props.orders,
@@ -439,6 +484,7 @@ watch(
                 /* noop */
             }
         }
+        focusSelected();
     },
 );
 

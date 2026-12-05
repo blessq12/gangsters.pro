@@ -5,7 +5,7 @@ import { useRuPhoneModel } from "../../modules/client/application/useRuPhoneMode
 import { useUserStore } from "../../modules/client/store/userStore";
 import { applyApiFieldErrors } from "../../platform/extractApiFieldErrors";
 import { mapApiError } from "../../platform/mapApiError";
-import { RU_PHONE_MASKA_PATTERN, validateRuPhoneForSubmit } from "../../platform/ruPhone";
+import { validateRuPhoneForSubmit } from "../../platform/ruPhone";
 import { useFormFieldErrors } from "../../platform/useFormFieldErrors";
 import FormField from "../ui/FormField.vue";
 
@@ -24,7 +24,7 @@ const form = ref({
     birth_date: userStore.profile.birth_date || "",
 });
 
-const { phoneMask } = useRuPhoneModel(form, "phone");
+const { phoneMask, phoneMaskOptions } = useRuPhoneModel(form, "phone");
 
 const loading = ref(false);
 
@@ -107,8 +107,7 @@ async function submit() {
                     <input
                         :id="id"
                         v-model="phoneMask.masked"
-                        v-maska="phoneMask"
-                        :data-maska="RU_PHONE_MASKA_PATTERN"
+                        v-maska:[phoneMaskOptions]="phoneMask"
                         type="tel"
                         :class="[s.input, invalid && invalidClass]"
                         placeholder="+7 (___) ___-__-__"

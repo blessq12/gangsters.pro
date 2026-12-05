@@ -4,7 +4,7 @@ import { useAppDesign } from "../../design/useAppDesign";
 import { useRuPhoneModel } from "../../modules/client/application/useRuPhoneModel";
 import { useCheckoutFlowContext } from "../../modules/checkout/application/flowContext";
 import { CHECKOUT_NAV_LABELS } from "../../modules/checkout/application/session";
-import { formatRuPhoneCanonical, RU_PHONE_MASKA_PATTERN } from "../../platform/ruPhone";
+import { formatRuPhoneCanonical } from "../../platform/ruPhone";
 import { CONSENT_PERSONAL_DATA_LABEL } from "../../platform/consentPersonalData";
 import FormField from "../ui/FormField.vue";
 import CheckoutSection from "./CheckoutSection.vue";
@@ -28,7 +28,7 @@ const guestPhoneForm = ref({
     phone: formatRuPhoneCanonical(checkoutIntent.guestContact.phone),
 });
 
-const { phoneMask } = useRuPhoneModel(guestPhoneForm, "phone");
+const { phoneMask, phoneMaskOptions } = useRuPhoneModel(guestPhoneForm, "phone");
 
 watch(
     () => guestPhoneForm.value.phone,
@@ -101,8 +101,7 @@ watch(
                     <input
                         :id="id"
                         v-model="phoneMask.masked"
-                        v-maska="phoneMask"
-                        :data-maska="RU_PHONE_MASKA_PATTERN"
+                        v-maska:[phoneMaskOptions]="phoneMask"
                         type="tel"
                         placeholder="+7 (___) ___-__-__"
                         :class="[s.inputFieldFull, invalid && invalidClass]"
