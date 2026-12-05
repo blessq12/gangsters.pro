@@ -2,8 +2,10 @@
 
 namespace App\Application\Order\Command;
 
+use App\Domain\Core\Order\Event\OrderNoteAdded;
 use App\Domain\Core\Order\Repository\OrderNoteRepository;
 use App\Domain\Core\Order\Repository\OrderRepository;
+use DateTimeImmutable;
 
 final class AddOrderNoteUseCase
 {
@@ -31,6 +33,21 @@ final class AddOrderNoteUseCase
 
         $order->assertCanAddNotes();
 
-        return $this->notes->add($orderId, $body, $authorEmployeeId);
+        $note = $this->notes->add($orderId, $body, $authorEmployeeId);
+
+        $branchId = $order->branchId();
+        if ($branchId !== null && $branchId > 0) {
+            event(new OrderNoteAdded(
+                orderId: $orderId,
+                branchId: $branchId,
+                note: $note,
+                actorEmployeeId: $authorEmployeeId !== null && $authorEmployeeId > 0
+                    ? $authorEmployeeId
+                    : null,
+                occurredAt: new DateTimeImmutable,
+            ));
+        }
+
+        return $note;
     }
 }

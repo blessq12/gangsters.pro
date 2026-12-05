@@ -7,6 +7,7 @@ import { useCheckoutFlowContext } from "../../modules/checkout/application/flowC
 import { CHECKOUT_NAV_LABELS } from "../../modules/checkout/application/session";
 import { resolveCartLineImageUrl } from "../../modules/checkout/domain/cartLineImage.js";
 import { useCheckoutStore } from "../../modules/checkout/store";
+import { useUiStore } from "../../modules/shell/store/uiStore";
 import CheckoutComplementOffers from "./CheckoutComplementOffers.vue";
 import CheckoutSection from "./CheckoutSection.vue";
 import CheckoutStepFrame from "./CheckoutStepFrame.vue";
@@ -19,6 +20,7 @@ const { checkoutState, handleStartCheckout } = useCheckoutFlowContext();
 
 const catalogStore = useCatalogStore();
 const cartStore = useCheckoutStore();
+const uiStore = useUiStore();
 const { userItems: userCartItems } = storeToRefs(cartStore);
 const { complementProducts, accompanyingCategories } = storeToRefs(catalogStore);
 
@@ -65,16 +67,67 @@ function lineImageUrl(item) {
     return resolveCartLineImageUrl(item, catalogImageSource.value);
 }
 
-function decrementCart(productId) {
-    void cartStore.decrementCart(productId);
+function lineSizeCode(item) {
+    const code = String(item?.payload?.size_code ?? "").trim();
+    return code !== "" ? code : null;
 }
 
-function incrementCart(productId) {
-    void cartStore.incrementCart(productId);
+function lineSizeLabel(item) {
+    const label = String(item?.payload?.size_label ?? lineSizeCode(item) ?? "").trim();
+    return label !== "" ? label : null;
 }
 
-function removeFromCart(productId) {
-    void cartStore.removeFromCart(productId);
+function catalogProductFor(item) {
+    const id = Number(item?.productId);
+    if (!Number.isFinite(id) || id < 1) {
+        return null;
+    }
+    return catalogStore.flatProducts.find((entry) => Number(entry.id) === id) ?? null;
+}
+
+function canChangeSize(item) {
+    const product = catalogProductFor(item);
+    return Boolean(product?.hasSizeGrid) || lineSizeCode(item) != null;
+}
+
+function displayTitle(item) {
+    const name = String(item?.productSnapshot?.name || "").trim();
+    const label = lineSizeLabel(item);
+    if (!label) {
+        return name || `Товар #${item.productId}`;
+    }
+    if (name.includes(` · ${label}`)) {
+        return name;
+    }
+    return name !== "" ? `${name} · ${label}` : `Товар #${item.productId} · ${label}`;
+}
+
+function decrementCart(item) {
+    void cartStore.decrementCart(item.productId, lineSizeCode(item));
+}
+
+function incrementCart(item) {
+    void cartStore.incrementCart(item.productId, lineSizeCode(item));
+}
+
+function removeFromCart(item) {
+    void cartStore.removeFromCart(item.productId, lineSizeCode(item));
+}
+
+function openSizePicker(item) {
+    const product = catalogProductFor(item);
+    if (!product?.hasSizeGrid) {
+        return;
+    }
+    uiStore.openSizePicker({
+        product,
+        preselectCode: lineSizeCode(item),
+        replace: {
+            productId: item.productId,
+            sizeCode: lineSizeCode(item),
+            qty: Math.max(1, Number(item.qty) || 1),
+        },
+    });
 }
 
 function unitPriceRub(item) {
@@ -106,7 +159,10 @@ function unitPriceRub(item) {
 
                     <div class="min-w-0 flex-1">
                         <p :class="c.lineTitle">
-                            {{ item.productSnapshot?.name || `Товар #${item.productId}` }}
+                            {{ displayTitle(item) }}
+                        </p>
+                        <p v-if="lineSizeLabel(item)" :class="c.sizeLabelChip">
+                            {{ lineSizeLabel(item) }}
                         </p>
                         <p :class="c.lineSub">{{ formatPrice(unitPriceRub(item)) }} ₽</p>
                     </div>
@@ -116,7 +172,7 @@ function unitPriceRub(item) {
                             <button
                                 type="button"
                                 :class="c.qtyBtn"
-                                @click="decrementCart(item.productId)"
+                                @click="decrementCart(item)"
                             >
                                 –
                             </button>
@@ -126,16 +182,25 @@ function unitPriceRub(item) {
                             <button
                                 type="button"
                                 :class="c.qtyBtn"
-                                @click="incrementCart(item.productId)"
+                                @click="incrementCart(item)"
                             >
                                 +
                             </button>
                         </div>
 
                         <button
+                            v-if="canChangeSize(item)"
+                            type="button"
+                            :class="c.sizeChangeLink"
+                            @click="openSizePicker(item)"
+                        >
+                            Размер
+                        </button>
+
+                        <button
                             type="button"
                             :class="c.removeLink"
-                            @click="removeFromCart(item.productId)"
+                            @click="removeFromCart(item)"
                         >
                             Убрать
                         </button>

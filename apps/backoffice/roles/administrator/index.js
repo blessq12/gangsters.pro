@@ -38,6 +38,12 @@ const module = {
                     meta: { role: "administrator" },
                 },
                 {
+                    path: "packing",
+                    name: "administrator-packing",
+                    component: () => import("./screens/PackingScreen.vue"),
+                    meta: { role: "administrator" },
+                },
+                {
                     path: "orders/new",
                     name: "administrator-order-new",
                     component: () => import("./screens/OrderWorkspaceScreen.vue"),

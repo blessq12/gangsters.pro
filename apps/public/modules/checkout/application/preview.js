@@ -395,7 +395,7 @@ export function buildComplementOfferRows(complementLines, complementProducts, op
     const lines = Array.isArray(complementLines) ? complementLines : [];
 
     for (const line of lines) {
-        const id = Number(line?.productId);
+        const id = Number(line?.productId ?? line?.product_id) || 0;
         const qty = Number(line?.quantity) || 0;
         if (!Number.isFinite(id) || id < 1 || qty < 1) continue;
 

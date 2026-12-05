@@ -43,14 +43,6 @@ interface OrderBranchMenuSnapshotPort
      */
     public function listAvailableByBranch(int $branchId): array;
 
-    /**
-     * Legacy: offers с size_code=null.
-     *
-     * @param  list<int>  $catalogItemIds
-     * @return array<int, OrderMenuItemSnapshot> keyed by catalog_item_id
-     */
-    public function findByBranchAndItemIds(int $branchId, array $catalogItemIds): array;
-
     public function findOffer(int $branchId, int $catalogItemId, ?string $sizeCode): ?array;
 
     /**

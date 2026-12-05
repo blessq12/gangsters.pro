@@ -12,7 +12,7 @@ function quoteLineKind(line) {
 /**
  * Debounce quote + производные (gift/complements/totals).
  * @param {{
- *   buildBody: () => Record<string, unknown>|null,
+ *   buildBody: (options?: { includeGift?: boolean }) => Record<string, unknown>|null,
  *   canQuote?: () => boolean,
  *   onError?: (message: string) => void,
  * }} options
@@ -35,13 +35,6 @@ export function useOrderQuote(options) {
         quoteLines.value.filter((line) => quoteLineKind(line) === "gift"),
     );
 
-    const mainQuoteLines = computed(() =>
-        quoteLines.value.filter((line) => {
-            const kind = quoteLineKind(line);
-            return kind === "regular" || kind === "set";
-        }),
-    );
-
     const giftCandidates = computed(() => {
         const benefits = quote.value?.benefits;
         if (!benefits || typeof benefits !== "object") {
@@ -51,6 +44,23 @@ export function useOrderQuote(options) {
     });
 
     const giftEligible = computed(() => Boolean(quote.value?.benefits?.gift_eligible));
+
+    const complementEntitled = computed(
+        () => Math.max(0, Number(quote.value?.benefits?.complement_entitled) || 0),
+    );
+
+    const complementOffers = computed(() => {
+        const rows = quote.value?.benefits?.complements;
+        if (!Array.isArray(rows)) {
+            return [];
+        }
+        return rows
+            .map((row) => ({
+                product_id: Number(row.product_id ?? row.id) || 0,
+                name: String(row.name ?? ""),
+            }))
+            .filter((row) => row.product_id > 0);
+    });
 
     const totals = computed(() => {
         const source = quote.value?.totals || quote.value?.cart?.totals || {};
@@ -75,12 +85,15 @@ export function useOrderQuote(options) {
         return null;
     });
 
-    async function refreshQuote() {
+    /**
+     * @param {{ includeGift?: boolean }} [buildOptions]
+     */
+    async function refreshQuote(buildOptions = {}) {
         if (typeof options.canQuote === "function" && !options.canQuote()) {
             quote.value = null;
             return null;
         }
-        const body = options.buildBody();
+        const body = options.buildBody(buildOptions);
         if (!body) {
             quote.value = null;
             return null;
@@ -125,12 +138,12 @@ export function useOrderQuote(options) {
     return {
         quoteApi,
         quote,
-        quoteLines,
         freeComplementLines,
         giftLines,
-        mainQuoteLines,
         giftCandidates,
         giftEligible,
+        complementEntitled,
+        complementOffers,
         totals,
         quoteInZone,
         refreshQuote,
@@ -140,18 +153,40 @@ export function useOrderQuote(options) {
 }
 
 /**
+ * Quote → body updateOrder: сохраняем size_* (иначе UpdateAdminOrderUseCase::mapLines получит null).
  * @param {Record<string, unknown>[]} lines
+ * @returns {Array<{
+ *   product_id: number,
+ *   name: string,
+ *   unit_price_kopecks: number,
+ *   quantity: number,
+ *   line_type: string,
+ *   size_code: string|null,
+ *   size_label: string|null,
+ * }>}
  */
 export function mapQuoteLinesToUpdate(lines) {
     return lines
         .map((line) => {
             const kind = quoteLineKind(line);
+            const payload =
+                line?.payload && typeof line.payload === "object" ? line.payload : {};
+            const sizeCodeRaw = String(line.size_code ?? payload.size_code ?? "").trim();
+            const sizeLabelRaw = String(line.size_label ?? payload.size_label ?? "").trim();
+            const unitKopecks = Number(line.unit_price_kopecks);
+            const unitFromRubles = Number(line.unit_price_rubles);
             return {
                 product_id: Number(line.product_id),
                 name: String(line.product_name ?? line.name ?? ""),
-                unit_price_kopecks: Number(line.unit_price_kopecks ?? 0),
+                unit_price_kopecks: Number.isFinite(unitKopecks)
+                    ? unitKopecks
+                    : Number.isFinite(unitFromRubles)
+                      ? Math.round(unitFromRubles * 100)
+                      : 0,
                 quantity: Math.max(1, Number(line.quantity) || 1),
                 line_type: kind,
+                size_code: sizeCodeRaw !== "" ? sizeCodeRaw : null,
+                size_label: sizeLabelRaw !== "" ? sizeLabelRaw : null,
             };
         })
         .filter((line) => Number.isFinite(line.product_id) && line.product_id > 0);

@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\Backoffice\MarketingController;
 use App\Http\Controllers\Api\Backoffice\OrderController;
 use App\Http\Controllers\Api\Backoffice\PaymentController;
 use App\Http\Controllers\Api\Backoffice\ProductionController;
+use App\Http\Controllers\Api\Backoffice\PushSubscriptionController;
 use App\Http\Controllers\Api\Backoffice\WarehouseController;
 use App\Http\Middleware\EnsureBackofficeEnabled;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +41,10 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
         Route::get('ping', static function () {
             return response()->json(['ok' => true]);
         });
+
+        Route::get('push/vapid-public-key', [PushSubscriptionController::class, 'vapidPublicKey']);
+        Route::post('push/subscriptions', [PushSubscriptionController::class, 'store']);
+        Route::delete('push/subscriptions', [PushSubscriptionController::class, 'destroy']);
 
         Route::middleware('backoffice.role')->group(function (): void {
             Route::get('employees', [EmployeeController::class, 'index']);

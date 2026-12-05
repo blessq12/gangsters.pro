@@ -37,16 +37,6 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
         return $items;
     }
 
-    public function findByBranchAndItemIds(int $branchId, array $catalogItemIds): array
-    {
-        $indexed = [];
-        foreach ($this->menu->findByBranchAndItemIds($branchId, $catalogItemIds) as $catalogItemId => $item) {
-            $indexed[(int) $catalogItemId] = $this->menuItemSnapshot($item);
-        }
-
-        return $indexed;
-    }
-
     public function findOffer(int $branchId, int $catalogItemId, ?string $sizeCode): ?array
     {
         $item = $this->menu->findOffer($branchId, $catalogItemId, $sizeCode);

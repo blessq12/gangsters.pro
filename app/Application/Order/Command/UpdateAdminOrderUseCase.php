@@ -261,7 +261,7 @@ final class UpdateAdminOrderUseCase
     }
 
     /**
-     * @param  list<array{product_id: int, name: string, unit_price_kopecks: int, quantity: int, line_type: string}>  $payload
+     * @param  list<array{product_id: int, name: string, unit_price_kopecks: int, quantity: int, line_type: string, size_code?: string|null, size_label?: string|null}>  $payload
      * @return list<OrderLine>
      */
     private function mapLines(array $payload): array

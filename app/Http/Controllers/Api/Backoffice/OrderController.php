@@ -133,6 +133,8 @@ final class OrderController extends Controller
             'lines.*.unit_price_kopecks' => ['required_with:lines', 'integer', 'min:0'],
             'lines.*.quantity' => ['required_with:lines', 'integer', 'min:1'],
             'lines.*.line_type' => ['required_with:lines', 'string', 'max:32'],
+            'lines.*.size_code' => ['nullable', 'string', 'max:64'],
+            'lines.*.size_label' => ['nullable', 'string', 'max:128'],
         ]);
 
         $user = $request->user('sanctum');
@@ -164,11 +166,15 @@ final class OrderController extends Controller
         return response()->json($result);
     }
 
-    public function accept(int $id, AcceptOrderUseCase $useCase): JsonResponse
+    public function accept(Request $request, int $id, AcceptOrderUseCase $useCase): JsonResponse
     {
+        $user = $request->user();
+        $actorId = $user instanceof EmployeeModel ? (int) $user->id : null;
+
         try {
             return response()->json($useCase->execute(new AcceptOrderDto(
                 orderId: $id,
+                actorEmployeeId: $actorId,
             )));
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);

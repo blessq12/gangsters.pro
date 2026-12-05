@@ -16,6 +16,7 @@ final class KitchenTicketLine
         private readonly string $name,
         private readonly int $quantity,
         private readonly bool $isHot,
+        private readonly bool $packOnly,
         private readonly ?int $setId,
         private readonly ?string $setName,
         private readonly ?string $setRef,
@@ -79,6 +80,7 @@ final class KitchenTicketLine
             name: $name,
             quantity: $quantity,
             isHot: $isHot,
+            packOnly: false,
             setId: $setId,
             setName: $setName,
             setRef: $setRef,
@@ -89,6 +91,42 @@ final class KitchenTicketLine
             inProgressAt: null,
             doneBy: null,
             doneAt: null,
+            packedBy: null,
+            packedAt: null,
+        );
+    }
+
+
+    /**
+     * Комплектные: не кухня, сразу done — только сборка (pack).
+     */
+    public static function packOnlyComplement(
+        int $productId,
+        string $name,
+        int $quantity,
+        ?string $sizeCode = null,
+        ?string $sizeLabel = null,
+        ?DateTimeImmutable $at = null,
+    ): self {
+        $doneAt = $at ?? new DateTimeImmutable;
+
+        return new self(
+            id: null,
+            productId: $productId,
+            name: $name,
+            quantity: $quantity,
+            isHot: false,
+            packOnly: true,
+            setId: null,
+            setName: null,
+            setRef: null,
+            sizeCode: $sizeCode,
+            sizeLabel: $sizeLabel,
+            status: KitchenTicketLineStatus::Done,
+            inProgressBy: null,
+            inProgressAt: null,
+            doneBy: null,
+            doneAt: $doneAt,
             packedBy: null,
             packedAt: null,
         );
@@ -107,6 +145,7 @@ final class KitchenTicketLine
         ?DateTimeImmutable $doneAt,
         ?int $packedBy,
         ?DateTimeImmutable $packedAt,
+        bool $packOnly = false,
         ?int $setId = null,
         ?string $setName = null,
         ?string $setRef = null,
@@ -119,6 +158,7 @@ final class KitchenTicketLine
             name: $name,
             quantity: $quantity,
             isHot: $isHot,
+            packOnly: $packOnly,
             setId: $setId,
             setName: $setName,
             setRef: $setRef,
@@ -179,6 +219,11 @@ final class KitchenTicketLine
     public function isHot(): bool
     {
         return $this->isHot;
+    }
+
+    public function isPackOnly(): bool
+    {
+        return $this->packOnly;
     }
 
     public function setId(): ?int
@@ -252,6 +297,10 @@ final class KitchenTicketLine
             throw new \InvalidArgumentException('employeeId должен быть положительным.');
         }
 
+        if ($this->packOnly) {
+            throw new \LogicException('Комплектную позицию не готовят на кухне.');
+        }
+
         if ($this->status === KitchenTicketLineStatus::Cancelled) {
             throw new \LogicException('Отменённую позицию нельзя взять в работу.');
         }
@@ -281,6 +330,10 @@ final class KitchenTicketLine
     {
         if ($employeeId < 1) {
             throw new \InvalidArgumentException('employeeId должен быть положительным.');
+        }
+
+        if ($this->packOnly) {
+            throw new \LogicException('Комплектную позицию не готовят на кухне.');
         }
 
         if ($this->status === KitchenTicketLineStatus::Cancelled) {

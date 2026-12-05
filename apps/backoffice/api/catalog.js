@@ -145,11 +145,6 @@ export function listCatalogSets() {
     return request("GET", "/catalog/sets");
 }
 
-/** @param {number|string} id */
-export function getCatalogSet(id) {
-    return request("GET", `/catalog/sets/${id}`);
-}
-
 /** @param {Record<string, unknown>} data */
 export function storeCatalogSet(data) {
     return request("POST", "/catalog/sets", data);

@@ -55,4 +55,44 @@ describe("formCheckout ↔ OrderFormation (общие эталоны)", () => {
     it("пустая корзина → null", () => {
         assert.equal(formCheckout(fixture.context, { lines: [], delivery_method: "pickup" }), null);
     });
+
+    it("все линии недоступны → слепок с unavailable, не null", () => {
+        const result = formCheckout(fixture.context, {
+            lines: [{ product_id: 999, kind: "product", quantity: 1, size_code: "L" }],
+            delivery_method: "pickup",
+        });
+
+        assert.ok(result);
+        assert.deepEqual(result.unavailable_product_ids, [999]);
+        assert.equal(result.cart.lines.length, 0);
+    });
+
+    it("size_code из payload матчит оффер меню", () => {
+        const sized = (fixture.context.menu?.products || []).find(
+            (product) => product.size_code != null && String(product.size_code).trim() !== "",
+        );
+        if (!sized) {
+            return;
+        }
+
+        const result = formCheckout(
+            fixture.context,
+            {
+                lines: [
+                    {
+                        product_id: sized.id,
+                        kind: "product",
+                        quantity: 1,
+                        payload: { size_code: sized.size_code },
+                    },
+                ],
+                delivery_method: "pickup",
+            },
+            new Date(fixture.cases[0].now),
+        );
+
+        assert.ok(result);
+        assert.equal(result.cart.lines.length, 1);
+        assert.equal(result.cart.lines[0].size_code, sized.size_code);
+    });
 });

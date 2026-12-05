@@ -49,7 +49,7 @@ async function load() {
     try {
         ticket.value = await detailApi.run(() => getTicket(orderId.value));
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось открыть тикет");
+        toast.error(err instanceof Error ? err.message : "Не удалось открыть тикет", { context: "kitchen" });
         ticket.value = null;
     }
 }
@@ -98,9 +98,9 @@ async function onLineStart(line) {
     }
     try {
         ticket.value = await actionApi.run(() => startTicketLine(orderId.value, line.id));
-        toast.success("Взято в работу");
+        toast.success("Взято в работу", { context: "kitchen" });
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось взять в работу");
+        toast.error(err instanceof Error ? err.message : "Не удалось взять в работу", { context: "kitchen" });
     }
 }
 
@@ -113,12 +113,12 @@ async function onLineDone(line) {
     }
     try {
         ticket.value = await actionApi.run(() => markTicketLineDone(orderId.value, line.id));
-        toast.success("Позиция готова");
+        toast.success("Позиция готова", { context: "kitchen" });
         if (ticket.value?.status === "completed") {
             goQueue();
         }
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось отметить позицию");
+        toast.error(err instanceof Error ? err.message : "Не удалось отметить позицию", { context: "kitchen" });
     }
 }
 

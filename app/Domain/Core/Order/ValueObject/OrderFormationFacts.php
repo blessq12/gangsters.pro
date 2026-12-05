@@ -31,7 +31,8 @@ final readonly class OrderFormationFacts
     }
 
     /**
-     * Сколько штук комплектного положить при праве на $entitledSets.
+     * Сколько штук комплектного положить при праве на $entitledSets (независимо per-SKU).
+     * Пустой selection → entitledSets (авто максимум).
      */
     public function complementQuantity(int $productId, int $entitledSets): int
     {

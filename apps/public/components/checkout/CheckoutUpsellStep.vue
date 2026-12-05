@@ -7,6 +7,7 @@ import { CHECKOUT_NAV_LABELS } from "../../modules/checkout/application/session"
 import { useCheckoutNavTotal } from "../../modules/checkout/application/preview";
 import { useCatalogStore } from "../../modules/catalog/store";
 import { useCheckoutStore } from "../../modules/checkout/store";
+import { useUiStore } from "../../modules/shell/store/uiStore";
 import CheckoutSection from "./CheckoutSection.vue";
 import CheckoutStepFrame from "./CheckoutStepFrame.vue";
 import CheckoutStepNav from "./CheckoutStepNav.vue";
@@ -21,6 +22,7 @@ const { navTotalLabel } = useCheckoutNavTotal();
 
 const catalogStore = useCatalogStore();
 const cartStore = useCheckoutStore();
+const uiStore = useUiStore();
 const { accompanyingCategories } = storeToRefs(catalogStore);
 
 const accompanyingSections = computed(() =>
@@ -41,6 +43,9 @@ function paidQty(productId) {
 }
 
 function unitPriceRub(product) {
+    if (product?.hasSizeGrid) {
+        return Number(product.fromPrice ?? product.price?.amount ?? product.price) || 0;
+    }
     const amount = product?.price?.amount ?? product?.price;
     return Number(amount) || 0;
 }
@@ -53,9 +58,26 @@ function thumbUrl(product) {
     return url !== "" ? url : null;
 }
 
+function lineSizeCodeForProduct(productId) {
+    const id = Number(productId);
+    const item = (cartStore.userItems || []).find(
+        (entry) => Number(entry.productId) === id && !entry.isSystem,
+    );
+    const code = String(item?.payload?.size_code ?? "").trim();
+    return code !== "" ? code : null;
+}
+
 async function incrementProduct(product) {
     const id = product?.id;
     if (id == null) return;
+    if (product?.hasSizeGrid) {
+        if (paidQty(id) <= 0) {
+            uiStore.openSizePicker({ product });
+            return;
+        }
+        await cartStore.incrementCart(id, lineSizeCodeForProduct(id));
+        return;
+    }
     if (paidQty(id) <= 0) {
         await cartStore.addToCart(product, 1);
         return;
@@ -65,7 +87,7 @@ async function incrementProduct(product) {
 
 async function decrementProduct(productId) {
     if (productId == null) return;
-    await cartStore.decrementCart(productId);
+    await cartStore.decrementCart(productId, lineSizeCodeForProduct(productId));
 }
 </script>
 
@@ -94,7 +116,10 @@ async function decrementProduct(productId) {
                         <p :class="s.offerCardTitle">
                             {{ product.name || `Товар #${product.id}` }}
                         </p>
-                        <p :class="s.offerCardMeta">{{ formatPrice(unitPriceRub(product)) }} ₽</p>
+                        <p :class="s.offerCardMeta">
+                            {{ product.hasSizeGrid ? "от\u00a0" : ""
+                            }}{{ formatPrice(unitPriceRub(product)) }} ₽
+                        </p>
                     </div>
                     <div :class="c.qtyBar">
                         <button

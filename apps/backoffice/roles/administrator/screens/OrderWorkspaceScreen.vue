@@ -31,7 +31,7 @@ import { mapQuoteLinesToUpdate, useOrderQuote } from "../../../shell/composables
 import { useToast } from "../../../shell/composables/useToast.js";
 import {
     administratorCommands,
-    branchLabel,
+    formatPreorderRemaining,
     isClosedOrder,
     orderNumberOf,
     orderStatusLabel,
@@ -52,7 +52,7 @@ const {
     form,
     cart,
     giftDecision,
-    giftPromptedForEligible,
+    complementSelections,
     mode,
     orderId,
     sourceOrder,
@@ -81,6 +81,8 @@ const menuItems = computed(() => {
 const branch = ref(/** @type {Record<string, unknown>|null} */ (null));
 const ticket = ref(null);
 const giftModalOpen = ref(false);
+/** После выбора подарка на submit — продолжить create/save без mid-edit цикла. */
+const awaitingGiftSubmit = ref(false);
 const confirmOpen = ref(false);
 const cancelOpen = ref(false);
 const pickupOpen = ref(false);
@@ -113,13 +115,6 @@ const branchId = computed(() => {
 
 const branchCity = computed(() => String(branch.value?.city ?? form.value.city ?? "").trim());
 
-const branchTitle = computed(() => {
-    if (branch.value && Number(branch.value.id) === branchId.value) {
-        return branchLabel(branch.value);
-    }
-    return branchId.value ? `Филиал #${branchId.value}` : "Нет филиала";
-});
-
 const headerTitle = computed(() => {
     if (mode.value === "create") {
         return "Новый заказ";
@@ -128,16 +123,6 @@ const headerTitle = computed(() => {
         return orderNumberOf(sourceOrder.value);
     }
     return orderId.value ? `Заказ #${orderId.value}` : "Заказ";
-});
-
-const modeLabel = computed(() => {
-    if (mode.value === "create") {
-        return "создание";
-    }
-    if (mode.value === "view") {
-        return "просмотр";
-    }
-    return "редактирование";
 });
 
 const primaryLabel = computed(() => {
@@ -163,23 +148,59 @@ const showRepeat = computed(
     () => mode.value !== "create" && isClosedOrder(sourceOrder.value?.status),
 );
 
-const scheduleCaption = computed(() => {
-    const raw = String(form.value.scheduled_at || sourceOrder.value?.scheduled_at || "").trim();
+/** Слот предзаказа: form или snapshot заказа. */
+const scheduledAtRaw = computed(() =>
+    String(form.value.scheduled_at || sourceOrder.value?.scheduled_at || "").trim(),
+);
+
+/**
+ * Отдельный badge «Предзаказ» только если статус уже не preorder,
+ * но слот задан (после confirm и т.п.). При status=preorder хватает status badge.
+ */
+const preorderLabel = computed(() => {
+    if (!scheduledAtRaw.value) {
+        return "";
+    }
+    if (sourceOrder.value?.status === "preorder") {
+        return "";
+    }
+    return "Предзаказ";
+});
+
+const preorderTime = computed(() => {
+    const raw = scheduledAtRaw.value;
     if (!raw) {
         return "";
     }
     const date = new Date(raw);
     if (Number.isNaN(date.getTime())) {
-        return `Ко времени: ${raw}`;
+        return raw;
     }
-    const formatted = date.toLocaleString("ru-RU", {
+    const now = new Date();
+    const sameYear = date.getFullYear() === now.getFullYear();
+    const dayMonth = date.toLocaleString("ru-RU", {
         day: "2-digit",
         month: "2-digit",
-        year: "numeric",
+        ...(sameYear ? {} : { year: "numeric" }),
+    });
+    const time = date.toLocaleString("ru-RU", {
         hour: "2-digit",
         minute: "2-digit",
     });
-    return `Ко времени: ${formatted}`;
+    return `${dayMonth} ${time}`;
+});
+
+/** Статика на открытии/смене слота — без тика раз в 30с. */
+const preorderRemaining = computed(() => {
+    if (sourceOrder.value?.status !== "preorder") {
+        return "";
+    }
+    return formatPreorderRemaining(scheduledAtRaw.value);
+});
+
+const preorderOverdue = computed(() => {
+    const text = preorderRemaining.value;
+    return text.startsWith("просрочен") || text === "слот наступил";
 });
 const initialNotes = computed(() => {
     const list = sourceOrder.value?.notes;
@@ -193,13 +214,15 @@ const {
     giftLines,
     giftCandidates,
     giftEligible,
+    complementEntitled,
+    complementOffers,
     totals,
     quoteInZone,
     refreshQuote,
     scheduleQuote,
     clearQuote,
 } = useOrderQuote({
-    buildBody: () => workspace.buildCheckoutBody(branchId.value),
+    buildBody: (options) => workspace.buildCheckoutBody(branchId.value, options),
     canQuote: () => {
         if (!branchId.value || workspace.cart.length === 0) {
             return false;
@@ -214,7 +237,31 @@ const {
         }
         return true;
     },
-    onError: (message) => toast.error(message),
+    onError: (message) => toast.error(message, { context: "orders" }),
+});
+
+/**
+ * gift/complement из снимка заказа — когда live quote null или mid-edit без gift.
+ * @param {'gift'|'complement'} lineType
+ */
+function linesFromSourceOrder(lineType) {
+    const lines = Array.isArray(sourceOrder.value?.cart?.lines)
+        ? sourceOrder.value.cart.lines
+        : [];
+    return lines.filter((line) => String(line?.line_type ?? "") === lineType);
+}
+
+/** Live quote gift, иначе снимок (mid-edit includeGift=false → quote без gift). */
+const displayGiftLines = computed(() =>
+    giftLines.value.length > 0 ? giftLines.value : linesFromSourceOrder("gift"),
+);
+
+/** Live complements; при quote=null — из снимка, чтобы UI не «пустел» после create. */
+const displayFreeComplementLines = computed(() => {
+    if (quote.value != null) {
+        return freeComplementLines.value;
+    }
+    return linesFromSourceOrder("complement");
 });
 
 const addressZoneStatus = computed(() => {
@@ -351,10 +398,11 @@ async function onApplyClientAddress(address) {
         } catch (err) {
             toast.error(
                 err instanceof Error ? err.message : "Не удалось уточнить координаты адреса",
+                { context: "orders" },
             );
         }
     } else if ((lat === null || lng === null) && street && house && !city) {
-        toast.error("Нет города филиала — не удалось уточнить координаты адреса");
+        toast.error("Нет города филиала — не удалось уточнить координаты адреса", { context: "orders" });
     }
 
     onAddressUpdate({
@@ -370,7 +418,7 @@ async function onApplyClientAddress(address) {
     });
 
     if (form.value.lat === "" || form.value.lng === "") {
-        toast.error("У адреса нет координат — выбери адрес из подсказок");
+        toast.error("У адреса нет координат — выбери адрес из подсказок", { context: "orders" });
     }
 }
 
@@ -384,7 +432,7 @@ function onApplyClientOrder(order) {
     }
     workspace.applyOrderSnapshot(order, { keepClient: true });
     scheduleQuote();
-    toast.success("Данные заказа подставлены");
+    toast.success("Данные заказа подставлены", { context: "orders" });
 }
 
 /**
@@ -427,7 +475,7 @@ function onAddressUpdate(address) {
 
 async function ensureClientRecord() {
     if (!validateForm() && (fieldErrors.name || fieldErrors.phone)) {
-        toast.error("Проверьте клиента");
+        toast.error("Проверьте клиента", { context: "orders" });
         return false;
     }
     try {
@@ -446,7 +494,7 @@ async function ensureClientRecord() {
         form.value.phone = String(client.phone ?? form.value.phone);
         return true;
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось сохранить клиента");
+        toast.error(err instanceof Error ? err.message : "Не удалось сохранить клиента", { context: "orders" });
         return false;
     }
 }
@@ -496,9 +544,10 @@ async function bootstrapCreate() {
     await Promise.all([
         loadBranch(),
         loadMenu(branchId.value).catch((err) => {
-            toast.error(err instanceof Error ? err.message : "Не удалось загрузить меню");
+            toast.error(err instanceof Error ? err.message : "Не удалось загрузить меню", { context: "orders" });
         }),
     ]);
+    workspace.enrichSetCompositionFromMenu(menuItems.value);
     queueMicrotask(() => {
         suppressWatchers = false;
         scheduleQuote();
@@ -515,17 +564,18 @@ async function bootstrapExisting(id) {
         await Promise.all([
             loadBranch(),
             loadMenu(branchId.value).catch((err) => {
-                toast.error(err instanceof Error ? err.message : "Не удалось загрузить меню");
+                toast.error(err instanceof Error ? err.message : "Не удалось загрузить меню", { context: "orders" });
             }),
             loadTicket(),
         ]);
+        workspace.enrichSetCompositionFromMenu(menuItems.value);
         queueMicrotask(() => {
             suppressWatchers = false;
             scheduleQuote();
         });
     } catch (err) {
         suppressWatchers = false;
-        toast.error(err instanceof Error ? err.message : "Не удалось загрузить заказ");
+        toast.error(err instanceof Error ? err.message : "Не удалось загрузить заказ", { context: "orders" });
         router.push({ name: "administrator-live-orders" });
     }
 }
@@ -539,7 +589,7 @@ async function bootstrap() {
         return;
     }
     if (!routeOrderId.value) {
-        toast.error("Некорректный заказ");
+        toast.error("Некорректный заказ", { context: "orders" });
         router.push({ name: "administrator-live-orders" });
         return;
     }
@@ -551,101 +601,119 @@ async function submitPrimary() {
         return;
     }
     if (!validateForm()) {
-        toast.error("Проверьте обязательные поля");
+        toast.error("Проверьте обязательные поля", { context: "orders" });
         return;
     }
     const clientOk = await ensureClientRecord();
     if (!clientOk) {
         return;
     }
-    if (giftEligible.value && giftDecision.value === null) {
-        giftModalOpen.value = true;
-        toast.error("Нужно выбрать подарок или отказаться");
+
+    try {
+        // Финальная корзина без подарка — eligibility для модалки.
+        const preview = await refreshQuote({ includeGift: false });
+        if (!preview) {
+            toast.error("Не удалось рассчитать заказ", { context: "orders" });
+            return;
+        }
+
+        const eligible = Boolean(preview?.benefits?.gift_eligible);
+        if (!eligible) {
+            giftDecision.value = null;
+        } else if (giftDecision.value === null) {
+            awaitingGiftSubmit.value = true;
+            giftModalOpen.value = true;
+            return;
+        }
+
+        await commitOrderAfterGift();
+    } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Не удалось сохранить", { context: "orders" });
+    }
+}
+
+/** Quote/store уже с gift_product_id (number | null при decline). */
+async function commitOrderAfterGift() {
+    const fresh = await refreshQuote({ includeGift: true });
+    if (!fresh) {
+        toast.error("Не удалось рассчитать заказ", { context: "orders" });
         return;
     }
 
-    try {
-        const fresh = await refreshQuote();
-        if (!fresh) {
-            toast.error("Не удалось рассчитать заказ");
-            return;
-        }
-
-        if (mode.value === "create") {
-            const body = {
-                ...workspace.buildCheckoutBody(branchId.value),
-                client_request_id: workspace.clientRequestId,
-            };
-            const created = await saveApi.run(() => storeOrder(body));
-            toast.success("Заказ создан");
-            workspace.reset();
-            const id = created?.id ?? created?.order?.id;
-            if (id) {
-                router.push({ name: "administrator-order", params: { id: String(id) } });
-                return;
-            }
-            router.push({ name: "administrator-live-orders" });
-            return;
-        }
-
-        const quoteCartLines = Array.isArray(fresh?.cart?.lines) ? fresh.cart.lines : [];
-        const lines = mapQuoteLinesToUpdate(quoteCartLines);
-        if (lines.length === 0) {
-            toast.error("Quote не вернул линии");
-            return;
-        }
-
-        /** @type {Record<string, unknown>} */
-        const payload = {
-            client: {
-                id: form.value.clientId,
-                name: form.value.name.trim(),
-                phone: form.value.phone.trim(),
-            },
-            payment_method: form.value.payment_method,
-            change_from_rubles: null,
-            scheduled_at: form.value.scheduled_at.trim() || null,
-            lines,
+    if (mode.value === "create") {
+        const body = {
+            ...workspace.buildCheckoutBody(branchId.value, { includeGift: true }),
+            client_request_id: workspace.clientRequestId,
         };
-
-        if (form.value.method === "courier") {
-            payload.delivery = {
-                method: "courier",
-                zone_id: fresh?.delivery?.zone_id ?? sourceOrder.value?.delivery?.zone_id ?? null,
-                fee_kopecks: Number(
-                    fresh?.totals?.delivery_fee ??
-                        fresh?.delivery?.delivery_fee_kopecks ??
-                        sourceOrder.value?.delivery?.fee_kopecks ??
-                        0,
-                ),
-                address: {
-                    street: form.value.street.trim(),
-                    house: form.value.house.trim(),
-                    entrance: form.value.entrance.trim() || null,
-                    floor: form.value.floor.trim() || null,
-                    apartment: form.value.apartment.trim() || null,
-                    comment: form.value.comment.trim() || null,
-                    lat: form.value.lat === "" ? null : Number(form.value.lat),
-                    lng: form.value.lng === "" ? null : Number(form.value.lng),
-                },
-            };
-        } else {
-            payload.delivery = { method: "pickup", fee_kopecks: 0, address: null };
+        const created = await saveApi.run(() => storeOrder(body));
+        toast.success("Заказ создан", { context: "orders" });
+        workspace.reset();
+        awaitingGiftSubmit.value = false;
+        const id = created?.id ?? created?.order?.id;
+        if (id) {
+            router.push({ name: "administrator-order", params: { id: String(id) } });
+            return;
         }
-
-        const updated = await saveApi.run(() => updateOrder(orderId.value, payload));
-        const nextMode = updated?.status === "delivered" ? "view" : "edit";
-        suppressWatchers = true;
-        workspace.hydrateFromOrder(updated, nextMode);
-        toast.success("Заказ обновлён");
-        await loadTicket();
-        queueMicrotask(() => {
-            suppressWatchers = false;
-            scheduleQuote();
-        });
-    } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось сохранить");
+        router.push({ name: "administrator-live-orders" });
+        return;
     }
+
+    const quoteCartLines = Array.isArray(fresh?.cart?.lines) ? fresh.cart.lines : [];
+    const lines = mapQuoteLinesToUpdate(quoteCartLines);
+    if (lines.length === 0) {
+        toast.error("Quote не вернул линии", { context: "orders" });
+        return;
+    }
+
+    /** @type {Record<string, unknown>} */
+    const payload = {
+        client: {
+            id: form.value.clientId,
+            name: form.value.name.trim(),
+            phone: form.value.phone.trim(),
+        },
+        payment_method: form.value.payment_method,
+        change_from_rubles: null,
+        scheduled_at: form.value.scheduled_at.trim() || null,
+        lines,
+    };
+
+    if (form.value.method === "courier") {
+        payload.delivery = {
+            method: "courier",
+            zone_id: fresh?.delivery?.zone_id ?? sourceOrder.value?.delivery?.zone_id ?? null,
+            fee_kopecks: Number(
+                fresh?.totals?.delivery_fee ??
+                    fresh?.delivery?.delivery_fee_kopecks ??
+                    sourceOrder.value?.delivery?.fee_kopecks ??
+                    0,
+            ),
+            address: {
+                street: form.value.street.trim(),
+                house: form.value.house.trim(),
+                entrance: form.value.entrance.trim() || null,
+                floor: form.value.floor.trim() || null,
+                apartment: form.value.apartment.trim() || null,
+                comment: form.value.comment.trim() || null,
+                lat: form.value.lat === "" ? null : Number(form.value.lat),
+                lng: form.value.lng === "" ? null : Number(form.value.lng),
+            },
+        };
+    } else {
+        payload.delivery = { method: "pickup", fee_kopecks: 0, address: null };
+    }
+
+    const updated = await saveApi.run(() => updateOrder(orderId.value, payload));
+    const nextMode = updated?.status === "delivered" ? "view" : "edit";
+    suppressWatchers = true;
+    workspace.hydrateFromOrder(updated, nextMode);
+    toast.success("Заказ обновлён", { context: "orders" });
+    awaitingGiftSubmit.value = false;
+    await loadTicket();
+    queueMicrotask(() => {
+        suppressWatchers = false;
+        scheduleQuote();
+    });
 }
 
 function goBack() {
@@ -686,10 +754,10 @@ async function submitConfirm() {
     try {
         const updated = await actionApi.run(() => acceptOrder(orderId.value));
         workspace.hydrateFromOrder(updated, updated?.status === "delivered" ? "view" : "edit");
-        toast.success("Заказ подтверждён");
+        toast.success("Заказ подтверждён", { context: "orders" });
         await loadTicket();
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось подтвердить");
+        toast.error(err instanceof Error ? err.message : "Не удалось подтвердить", { context: "orders" });
     }
 }
 
@@ -698,10 +766,10 @@ async function submitCancel() {
     try {
         const updated = await actionApi.run(() => cancelOrder(orderId.value));
         workspace.hydrateFromOrder(updated, "view");
-        toast.success("Заказ отменён");
+        toast.success("Заказ отменён", { context: "orders" });
         ticket.value = null;
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось отменить");
+        toast.error(err instanceof Error ? err.message : "Не удалось отменить", { context: "orders" });
     }
 }
 
@@ -710,10 +778,10 @@ async function submitPickup() {
     try {
         const updated = await actionApi.run(() => completePickup(orderId.value));
         workspace.hydrateFromOrder(updated, "view");
-        toast.success("Заказ выдан");
+        toast.success("Заказ выдан", { context: "orders" });
         ticket.value = null;
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось выдать");
+        toast.error(err instanceof Error ? err.message : "Не удалось выдать", { context: "orders" });
     }
 }
 
@@ -725,25 +793,40 @@ async function onPackLine(line) {
         ticket.value = await actionApi.run(() => markTicketLinePacked(orderId.value, line.id));
         const updated = await detailApi.run(() => getOrder(orderId.value));
         workspace.hydrateFromOrder(updated, updated?.status === "delivered" ? "view" : "edit");
-        toast.success("Позиция собрана");
+        toast.success("Позиция собрана", { context: "orders" });
         if (updated?.status !== "ready") {
             ticket.value = null;
         }
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось отметить сборку");
+        toast.error(err instanceof Error ? err.message : "Не удалось отметить сборку", { context: "orders" });
     }
 }
 
 function onGiftPick(productId) {
     giftDecision.value = Number(productId);
     giftModalOpen.value = false;
-    scheduleQuote();
+    if (awaitingGiftSubmit.value) {
+        awaitingGiftSubmit.value = false;
+        commitOrderAfterGift().catch((err) => {
+            toast.error(err instanceof Error ? err.message : "Не удалось сохранить", { context: "orders" });
+        });
+    }
 }
 
 function onGiftDecline() {
     giftDecision.value = "declined";
     giftModalOpen.value = false;
-    scheduleQuote();
+    if (awaitingGiftSubmit.value) {
+        awaitingGiftSubmit.value = false;
+        commitOrderAfterGift().catch((err) => {
+            toast.error(err instanceof Error ? err.message : "Не удалось сохранить", { context: "orders" });
+        });
+    }
+}
+
+function onGiftModalClose() {
+    giftModalOpen.value = false;
+    awaitingGiftSubmit.value = false;
 }
 
 function onAddToCart(item) {
@@ -767,6 +850,14 @@ function onRemoveLine(key) {
     workspace.removeLine(key);
 }
 
+function onChangeComplementQty(productId, quantity) {
+    if (isReadonly.value) {
+        return;
+    }
+    workspace.setComplementSelection(productId, quantity, complementEntitled.value);
+    scheduleQuote();
+}
+
 watch(
     () => [route.name, route.params.id],
     () => {
@@ -780,10 +871,32 @@ watch(
         if (suppressWatchers || isReadonly.value) {
             return;
         }
-        giftDecision.value = null;
-        giftPromptedForEligible.value = false;
         scheduleQuote();
     },
+);
+
+watch(
+    () => workspace.complementSelectionsSignature,
+    () => {
+        if (suppressWatchers || isReadonly.value) {
+            return;
+        }
+        scheduleQuote();
+    },
+);
+
+watch(
+    [complementEntitled, complementOffers],
+    ([entitled, offers]) => {
+        if (suppressWatchers || isReadonly.value) {
+            return;
+        }
+        const ids = (Array.isArray(offers) ? offers : [])
+            .map((row) => Number(row.product_id ?? row.id))
+            .filter((id) => Number.isFinite(id) && id > 0);
+        workspace.syncComplementSelections(entitled, ids);
+    },
+    { deep: true },
 );
 
 watch(
@@ -800,25 +913,6 @@ watch(
     },
 );
 
-watch(giftDecision, () => {
-    if (!suppressWatchers && !isReadonly.value) {
-        scheduleQuote();
-    }
-});
-
-watch(giftEligible, (eligible) => {
-    if (suppressWatchers || isReadonly.value) {
-        return;
-    }
-    if (eligible && giftDecision.value === null && !giftPromptedForEligible.value) {
-        giftPromptedForEligible.value = true;
-        giftModalOpen.value = true;
-    }
-    if (!eligible && typeof giftDecision.value === "number") {
-        giftDecision.value = null;
-    }
-});
-
 onMounted(bootstrap);
 </script>
 
@@ -828,7 +922,10 @@ onMounted(bootstrap);
             :title="headerTitle"
             :status-label="sourceOrder ? orderStatusLabel(sourceOrder.status) : ''"
             :status-variant="sourceOrder ? orderStatusVariant(sourceOrder.status) : 'neutral'"
-            :mode-label="modeLabel"
+            :preorder-label="preorderLabel"
+            :preorder-time="preorderTime"
+            :preorder-remaining="preorderRemaining"
+            :preorder-overdue="preorderOverdue"
             back-label="К списку"
             :primary-label="primaryLabel"
             :primary-disabled="saveApi.loading || quoteApi.loading || ensureApi.loading"
@@ -867,11 +964,6 @@ onMounted(bootstrap);
         </p>
 
         <template v-else>
-            <p class="text-sm text-bo-muted">
-                {{ branchTitle }}
-                <span v-if="scheduleCaption" class="ml-2 text-bo-fg">· {{ scheduleCaption }}</span>
-            </p>
-
             <div class="grid gap-4 lg:grid-cols-3">
                 <div class="space-y-4 lg:col-span-1">
                     <OrderClientBlock
@@ -938,8 +1030,11 @@ onMounted(bootstrap);
                         </p>
                         <OrderCartPanel
                             :cart="cart"
-                            :free-complement-lines="freeComplementLines"
-                            :gift-lines="giftLines"
+                            :free-complement-lines="displayFreeComplementLines"
+                            :gift-lines="displayGiftLines"
+                            :complement-offers="complementOffers"
+                            :complement-selections="complementSelections"
+                            :complement-entitled="complementEntitled"
                             :categories="categories"
                             :menu-items="menuItems"
                             :menu-loading="menuApi.loading"
@@ -947,13 +1042,11 @@ onMounted(bootstrap);
                             @add="onAddToCart"
                             @change-qty="onChangeQty"
                             @remove="onRemoveLine"
+                            @change-complement-qty="onChangeComplementQty"
                         />
                         <OrderGiftBar
                             class="mt-3"
                             :gift-eligible="giftEligible"
-                            :gift-decision="giftDecision"
-                            :readonly="isReadonly"
-                            @open="giftModalOpen = true"
                         />
                         <OrderQuoteTotals
                             class="mt-3"
@@ -972,7 +1065,7 @@ onMounted(bootstrap);
         <GiftPickModal
             :open="giftModalOpen"
             :candidates="giftCandidates"
-            @close="giftModalOpen = false"
+            @close="onGiftModalClose"
             @pick="onGiftPick"
             @decline="onGiftDecline"
         />

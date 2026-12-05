@@ -112,9 +112,20 @@ export const useCheckoutStore = defineStore("checkout", {
         cartTotalItems(state) {
             return state.cartItems.reduce((sum, item) => sum + (item.isSystem ? 0 : item.qty), 0);
         },
-        cartQuantityByProduct: (state) => (id) => {
-            const item = state.cartItems.find((entry) => entry.productId === id && !entry.isSystem);
-            return item ? item.qty : 0;
+        cartQuantityByProduct: (state) => (id, sizeCode = null) => {
+            const size = sizeCode != null && String(sizeCode).trim() !== "" ? String(sizeCode).trim() : "";
+            if (size !== "") {
+                const item = state.cartItems.find(
+                    (entry) =>
+                        entry.productId === id &&
+                        !entry.isSystem &&
+                        String(entry.payload?.size_code ?? "").trim() === size,
+                );
+                return item ? item.qty : 0;
+            }
+            return state.cartItems
+                .filter((entry) => entry.productId === id && !entry.isSystem)
+                .reduce((sum, entry) => sum + (Number(entry.qty) || 0), 0);
         },
         complementSelectionQty: (state) => (productId) => {
             const id = Number(productId);
@@ -326,30 +337,29 @@ export const useCheckoutStore = defineStore("checkout", {
             }
 
             if (productIds.length === 0) {
+                this.complementEntitledSnapshot = entitled;
                 return;
             }
 
+            // Per-SKU ≤ entitled. Пустой / все нули / первое право → авто max на каждый SKU.
+            // Не shared-бюджет. Частичный явный 0 (один SKU) сохраняем.
             const next = { ...this.complementSelections };
+            const entitlementJustOpened = prevEntitled <= 0 && entitled > 0;
+            const allZeroOrMissing = productIds.every((id) => {
+                const value = next[id];
+                return value === undefined || Number(value) === 0;
+            });
 
             for (const id of productIds) {
                 let selected = next[id];
-
-                if (selected === undefined) {
+                if (entitlementJustOpened || allZeroOrMissing || selected === undefined) {
                     selected = entitled;
                 } else if (selected > entitled) {
                     selected = entitled;
-                } else if (entitled > prevEntitled && selected === prevEntitled) {
+                } else if (entitled > prevEntitled && Number(selected) === prevEntitled) {
                     selected = entitled;
                 }
-
-                next[id] = selected;
-            }
-
-            for (const rawId of Object.keys(next)) {
-                const id = Number(rawId);
-                if (!productIds.includes(id)) {
-                    delete next[id];
-                }
+                next[id] = Math.max(0, Math.min(entitled, Number(selected) || 0));
             }
 
             this.complementSelections = next;
@@ -512,21 +522,54 @@ export const useCheckoutStore = defineStore("checkout", {
             return recomputeCheckout(this);
         },
 
-        async addToCart(product, qty = 1) {
+        async addToCart(product, qty = 1, options = null) {
             if (!product || !product.id) {
+                return;
+            }
+            if (product.hasSizeGrid && !options?.size_code) {
+                this.cartError = "Выберите размер порции.";
                 return;
             }
             const id = product.id;
             const add = Math.max(1, Number(qty) || 1);
-            const existing = this.cartItems.find((item) => item.productId === id && !item.isSystem);
+            const sizeCode =
+                options?.size_code != null && String(options.size_code).trim() !== ""
+                    ? String(options.size_code).trim()
+                    : "";
+            const existing = this.cartItems.find(
+                (item) =>
+                    item.productId === id &&
+                    !item.isSystem &&
+                    String(item.payload?.size_code ?? "").trim() === sizeCode,
+            );
             const nextQty = (existing ? existing.qty : 0) + add;
-            const payload = buildCatalogCartLinePayload(product, existing?.payload);
-            await this._upsertCartLine(product, nextQty, payload);
+            const sizeOptions = {
+                size_code: options?.size_code ?? null,
+                size_label: options?.size_label ?? null,
+                unit_price: options?.unitPrice ?? options?.unit_price ?? null,
+            };
+            const payload = buildCatalogCartLinePayload(
+                product,
+                sizeOptions,
+                existing?.payload ?? null,
+            );
+            if (payload && sizeOptions.unit_price != null) {
+                payload.unit_price = sizeOptions.unit_price;
+            }
+            const pricedProduct =
+                sizeOptions.unit_price != null
+                    ? { ...product, price: sizeOptions.unit_price, name: product.name }
+                    : product;
+            await this._upsertCartLine(pricedProduct, nextQty, payload);
         },
 
-        async incrementCart(productId) {
+        async incrementCart(productId, sizeCode = null) {
+            const size = sizeCode != null && String(sizeCode).trim() !== "" ? String(sizeCode).trim() : "";
             const item = this.cartItems.find(
-                (entry) => entry.productId === productId && !entry.isSystem,
+                (entry) =>
+                    entry.productId === productId &&
+                    !entry.isSystem &&
+                    String(entry.payload?.size_code ?? "").trim() === size,
             );
             if (!item) {
                 return;
@@ -535,13 +578,18 @@ export const useCheckoutStore = defineStore("checkout", {
                 id: productId,
                 name: item.productSnapshot?.name,
                 price: { amount: item.productSnapshot?.price },
+                kind: item.kind,
             };
             await this._upsertCartLine(product, item.qty + 1, item.payload ?? null);
         },
 
-        async decrementCart(productId) {
+        async decrementCart(productId, sizeCode = null) {
+            const size = sizeCode != null && String(sizeCode).trim() !== "" ? String(sizeCode).trim() : "";
             const item = this.cartItems.find(
-                (entry) => entry.productId === productId && !entry.isSystem,
+                (entry) =>
+                    entry.productId === productId &&
+                    !entry.isSystem &&
+                    String(entry.payload?.size_code ?? "").trim() === size,
             );
             if (!item) {
                 return;
@@ -550,26 +598,32 @@ export const useCheckoutStore = defineStore("checkout", {
                 id: productId,
                 name: item.productSnapshot?.name,
                 price: { amount: item.productSnapshot?.price },
+                kind: item.kind,
             };
             const next = item.qty - 1;
             if (next <= 0) {
-                await this.removeFromCart(productId);
+                await this.removeFromCart(productId, size);
             } else {
                 await this._upsertCartLine(product, next, item.payload ?? null);
             }
         },
 
-        async removeFromCart(productId) {
+        async removeFromCart(productId, sizeCode = null) {
             this.cartLoading = true;
             this.cartError = null;
             try {
+                const size = sizeCode != null && String(sizeCode).trim() !== "" ? String(sizeCode).trim() : "";
                 const item = this.cartItems.find(
-                    (entry) => entry.productId === productId && !entry.isSystem,
+                    (entry) =>
+                        entry.productId === productId &&
+                        !entry.isSystem &&
+                        String(entry.payload?.size_code ?? "").trim() === size,
                 );
                 const product = {
                     id: productId,
                     name: item?.productSnapshot?.name,
                     price: { amount: item?.productSnapshot?.price },
+                    kind: item?.kind,
                 };
                 upsertLocalCartLine(this, product, 0, item?.payload ?? null);
                 if (!this.hasMenuUserItems) {
@@ -579,6 +633,80 @@ export const useCheckoutStore = defineStore("checkout", {
                 await recomputeCheckout(this);
             } catch (e) {
                 this.cartError = e?.response?.data?.message || "Не удалось обновить корзину.";
+                throw e;
+            } finally {
+                this.cartLoading = false;
+            }
+        },
+
+        /**
+         * Атомарная смена размера: не clearCart между remove и add.
+         * @param {object} product
+         * @param {{
+         *   fromSizeCode?: string|null,
+         *   qty?: number,
+         *   size_code: string,
+         *   size_label?: string|null,
+         *   unitPrice?: number|null,
+         * }} options
+         */
+        async replaceSizedCartLine(product, options = {}) {
+            if (!product?.id || !options?.size_code) {
+                return;
+            }
+            const productId = Number(product.id);
+            const fromSize =
+                options.fromSizeCode != null && String(options.fromSizeCode).trim() !== ""
+                    ? String(options.fromSizeCode).trim()
+                    : "";
+            const toSize = String(options.size_code).trim();
+            const qty = Math.max(1, Number(options.qty) || 1);
+
+            if (fromSize === toSize) {
+                return;
+            }
+
+            this.cartLoading = true;
+            this.cartError = null;
+            try {
+                const oldItem = this.cartItems.find(
+                    (entry) =>
+                        entry.productId === productId &&
+                        !entry.isSystem &&
+                        String(entry.payload?.size_code ?? "").trim() === fromSize,
+                );
+                if (oldItem) {
+                    upsertLocalCartLine(this, product, 0, oldItem.payload ?? null);
+                }
+
+                const sizeOptions = {
+                    size_code: toSize,
+                    size_label: options.size_label ?? toSize,
+                    unit_price: options.unitPrice ?? options.unit_price ?? null,
+                };
+                const existing = this.cartItems.find(
+                    (entry) =>
+                        entry.productId === productId &&
+                        !entry.isSystem &&
+                        String(entry.payload?.size_code ?? "").trim() === toSize,
+                );
+                const nextQty = (existing ? existing.qty : 0) + qty;
+                const payload = buildCatalogCartLinePayload(
+                    product,
+                    sizeOptions,
+                    existing?.payload ?? null,
+                );
+                if (payload && sizeOptions.unit_price != null) {
+                    payload.unit_price = sizeOptions.unit_price;
+                }
+                const pricedProduct =
+                    sizeOptions.unit_price != null
+                        ? { ...product, price: sizeOptions.unit_price, name: product.name }
+                        : product;
+                upsertLocalCartLine(this, pricedProduct, nextQty, payload);
+                await recomputeCheckout(this);
+            } catch (e) {
+                this.cartError = e?.response?.data?.message || "Не удалось сменить размер.";
                 throw e;
             } finally {
                 this.cartLoading = false;

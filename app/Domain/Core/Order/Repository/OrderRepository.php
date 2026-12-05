@@ -29,11 +29,6 @@ interface OrderRepository
     public function count(array $filters = []): int;
 
     /**
-     * @return array<string, int>
-     */
-    public function countByStatus(): array;
-
-    /**
      * Счётчики заказов за период (по created_at), опционально по филиалу.
      *
      * @return array<string, int>

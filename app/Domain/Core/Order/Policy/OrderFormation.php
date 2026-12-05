@@ -134,6 +134,7 @@ final class OrderFormation
             return [];
         }
 
+        // Независимо per-SKU: каждый комплектный до entitled, без общего бюджета.
         $result = [];
         foreach ($complements as $complement) {
             $productId = (int) $complement['product_id'];

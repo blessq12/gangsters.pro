@@ -150,6 +150,7 @@ onUnmounted(() => {
         <AppFooter />
         <AppBottomBar v-if="bottomBarReady" />
         <GiftSelectionModal />
+        <SizePickerModal />
         <BaseModal />
     </div>
 </template>

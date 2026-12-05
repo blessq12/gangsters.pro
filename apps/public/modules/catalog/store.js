@@ -47,7 +47,6 @@ export const useCatalogStore = defineStore("catalog", {
         selectedCategoryId: null,
         selectedProduct: null,
         hasLoaded: false,
-        selectedTag: null,
         desktopCardsPerRow: DESKTOP_CARDS_PER_ROW_DEFAULT,
         mobileCardViewMode: resolveDefaultMobileCardViewMode(),
     }),
@@ -89,17 +88,10 @@ export const useCatalogStore = defineStore("catalog", {
             return entry.products || [];
         },
         /**
-         * Лента меню: все категории (включая сопутствующие); фильтр только по тегу.
+         * Лента меню: все категории (включая сопутствующие).
          * Активная категория бара — scroll-spy, не фильтр ленты.
          */
         menuSections() {
-            const selectedTag = this.selectedTag;
-            const byTag = (product) => {
-                if (!selectedTag) return true;
-                const tags = Array.isArray(product.tags) ? product.tags : [];
-                return tags.some((tag) => String(tag?.code) === String(selectedTag));
-            };
-
             const entries = this.menuCategoryEntries;
             const orderMap = new Map(
                 entries.map((entry, index) => [
@@ -110,8 +102,7 @@ export const useCatalogStore = defineStore("catalog", {
 
             return entries
                 .map((entry) => {
-                    const base = Array.isArray(entry?.products) ? entry.products : [];
-                    const products = base.filter((p) => byTag(p));
+                    const products = Array.isArray(entry?.products) ? entry.products : [];
                     return {
                         id: entry?.category?.id ?? entry?.category?.slug ?? null,
                         name: entry?.category?.name || "Без категории",
@@ -130,23 +121,6 @@ export const useCatalogStore = defineStore("catalog", {
                 name: entry.category.name,
                 uri: entry.category.slug,
             }));
-        },
-        tagTabs() {
-            const map = new Map();
-            this.flatProducts.forEach((product) => {
-                const tags = Array.isArray(product.tags) ? product.tags : [];
-                tags.forEach((tag) => {
-                    const code = String(tag?.code || "").trim();
-                    if (!code || map.has(code)) return;
-
-                    map.set(code, {
-                        id: code,
-                        name: String(tag?.label || code),
-                    });
-                });
-            });
-
-            return Array.from(map.values());
         },
     },
     actions: {
@@ -170,9 +144,6 @@ export const useCatalogStore = defineStore("catalog", {
 
                 if ("selectedCategoryId" in parsed) {
                     this.selectedCategoryId = parsed.selectedCategoryId ?? null;
-                }
-                if ("selectedTag" in parsed) {
-                    this.selectedTag = parsed.selectedTag ?? null;
                 }
                 if ("desktopCardsPerRow" in parsed) {
                     this.desktopCardsPerRow = normalizeDesktopCardsPerRow(
@@ -198,7 +169,6 @@ export const useCatalogStore = defineStore("catalog", {
                 CATALOG_STORAGE_KEY,
                 JSON.stringify({
                     selectedCategoryId: this.selectedCategoryId,
-                    selectedTag: this.selectedTag,
                     desktopCardsPerRow: this.desktopCardsPerRow,
                     mobileCardViewMode: this.mobileCardViewMode,
                 }),
@@ -206,10 +176,6 @@ export const useCatalogStore = defineStore("catalog", {
         },
         setSelectedCategoryId(categoryId) {
             this.selectedCategoryId = categoryId ?? null;
-            this.persist();
-        },
-        setSelectedTag(tagCode) {
-            this.selectedTag = tagCode ?? null;
             this.persist();
         },
         setSelectedProduct(product) {
@@ -225,8 +191,8 @@ export const useCatalogStore = defineStore("catalog", {
         },
 
         /**
-         * Сбрасывает category/tag из localStorage, если после загрузки дерева
-         * они больше не существуют (иначе menuProducts пустой при живых данных).
+         * Сбрасывает category из localStorage, если после загрузки дерева
+         * её больше нет (иначе scroll-spy/фильтр смотрят в пустоту).
          */
         sanitizePersistedFiltersAfterLoad() {
             const categories = this.menuCategoryEntries;
@@ -234,37 +200,20 @@ export const useCatalogStore = defineStore("catalog", {
                 return;
             }
 
-            let changed = false;
             const sel = this.selectedCategoryId;
-            if (sel != null && sel !== "") {
-                const found = categories.some((entry) => {
-                    const id = entry.category?.id;
-                    const slug = entry.category?.slug;
-                    return (
-                        (id != null && Number(sel) === Number(id)) ||
-                        (slug && String(sel) === String(slug))
-                    );
-                });
-                if (!found) {
-                    this.selectedCategoryId = null;
-                    changed = true;
-                }
+            if (sel == null || sel === "") {
+                return;
             }
-
-            const tag = this.selectedTag;
-            if (tag) {
-                const flat = categories.flatMap((e) => e.products || []);
-                const tagOk = flat.some((product) => {
-                    const tags = Array.isArray(product.tags) ? product.tags : [];
-                    return tags.some((t) => String(t?.code) === String(tag));
-                });
-                if (!tagOk) {
-                    this.selectedTag = null;
-                    changed = true;
-                }
-            }
-
-            if (changed) {
+            const found = categories.some((entry) => {
+                const id = entry.category?.id;
+                const slug = entry.category?.slug;
+                return (
+                    (id != null && Number(sel) === Number(id)) ||
+                    (slug && String(sel) === String(slug))
+                );
+            });
+            if (!found) {
+                this.selectedCategoryId = null;
                 this.persist();
             }
         },

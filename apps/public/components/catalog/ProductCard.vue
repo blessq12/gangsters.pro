@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useCatalogCardView } from "../../modules/catalog/application/models";
 import { useProductActions } from "../../modules/catalog/application/models";
 import { useAppDesign } from "../../design/useAppDesign";
+import { useUiStore } from "../../modules/shell/store/uiStore";
 
 const props = defineProps({
     product: {
@@ -20,21 +21,42 @@ const emit = defineEmits(["imageClick"]);
 const d = useAppDesign().components.catalog.cards.desktop;
 const cs = useAppDesign().components.catalog.cards.shared;
 
-const { primaryThumb, imageSrcset, imageObjectPosition, primaryTag } = useCatalogCardView(
+const { primaryThumb, imageSrcset, imageObjectPosition } = useCatalogCardView(
     computed(() => props.product),
 );
 
 const imageSizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw";
 
+const uiStore = useUiStore();
 const { qtyInCart, isFav, addToCart, incrementCart, decrementCart, toggleFavorite } =
     useProductActions(computed(() => props.product));
 
+function openSizePicker() {
+    uiStore.openSizePicker({ product: props.product });
+}
+
 function handleAddToCart() {
+    if (props.product?.hasSizeGrid) {
+        openSizePicker();
+        return;
+    }
     addToCart(1);
 }
 
 function handleIncrement() {
+    if (props.product?.hasSizeGrid) {
+        openSizePicker();
+        return;
+    }
     incrementCart();
+}
+
+function handleDecrement() {
+    if (props.product?.hasSizeGrid) {
+        openSizePicker();
+        return;
+    }
+    decrementCart();
 }
 </script>
 
@@ -58,7 +80,7 @@ function handleIncrement() {
 
             <div :class="d.gradient" />
 
-            <CatalogCardBadges :product="product" :primary-tag="primaryTag" variant="desktop" />
+            <CatalogCardBadges :product="product" variant="desktop" />
 
             <div
                 :class="d.imageHit"
@@ -86,14 +108,15 @@ function handleIncrement() {
                 </div>
 
                 <CatalogCardCommerce
-                    :price="product.price"
-                    :old-price="product.oldPrice"
+                    :price="product.fromPrice ?? product.price"
+                    :old-price="product.hasSizeGrid ? null : product.oldPrice"
+                    :price-prefix="product.hasSizeGrid ? 'от\u00a0' : ''"
                     :qty-in-cart="qtyInCart"
                     variant="desktop"
                     :compact="compact"
                     @add-to-cart="handleAddToCart"
                     @increment="handleIncrement"
-                    @decrement="decrementCart"
+                    @decrement="handleDecrement"
                 />
             </div>
         </div>

@@ -22,13 +22,18 @@ final class SharedProvider extends ServiceProvider
 
     public function boot(): void
     {
-        $this->registerDomainEventSubscriptions();
+        $this->registerListenMatrix(config('domain_events.listen', []));
+        $this->registerListenMatrix(config('ops_broadcast.listen', []));
     }
 
-    private function registerDomainEventSubscriptions(): void
+    /**
+     * @param  mixed  $listen
+     */
+    private function registerListenMatrix(mixed $listen): void
     {
-        /** @var array<class-string, list<class-string|array{0: class-string, 1: string}>> $listen */
-        $listen = config('domain_events.listen', []);
+        if (! is_array($listen)) {
+            return;
+        }
 
         foreach ($listen as $event => $listeners) {
             if (! is_string($event) || ! is_array($listeners)) {

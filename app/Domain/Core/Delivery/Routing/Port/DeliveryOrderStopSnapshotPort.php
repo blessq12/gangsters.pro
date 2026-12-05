@@ -18,7 +18,9 @@ namespace App\Domain\Core\Delivery\Routing\Port;
  *         entrance: string|null,
  *         floor: string|null,
  *         apartment: string|null,
- *         comment: string|null
+ *         comment: string|null,
+ *         lat: float|null,
+ *         lng: float|null
  *     }|null,
  *     client: array{name: string|null, phone: string|null},
  *     notes_count: int

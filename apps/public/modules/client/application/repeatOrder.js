@@ -155,7 +155,20 @@ async function applyRepeatableLinesToCart(lines, { mode }) {
     for (const line of lines) {
         const product = buildProductFromRepeatableLine(line);
         const quantity = Math.max(1, Number(line.quantity) || 1);
-        await checkoutStore.addToCart(product, quantity);
+        const sizeCode = String(line.size_code ?? line.payload?.size_code ?? "").trim();
+        const sizeLabel = String(line.size_label ?? line.payload?.size_label ?? sizeCode).trim();
+        const options =
+            sizeCode !== ""
+                ? {
+                      size_code: sizeCode,
+                      size_label: sizeLabel !== "" ? sizeLabel : sizeCode,
+                      unitPrice: Number(line.unit_price_rubles) || null,
+                  }
+                : null;
+        if (product.hasSizeGrid && !options?.size_code) {
+            continue;
+        }
+        await checkoutStore.addToCart(product, quantity, options);
     }
 }
 

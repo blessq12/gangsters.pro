@@ -245,18 +245,59 @@ export function formatServerPaymentLine(payment, formatPrice) {
 }
 
 /**
+ * Нормализованный size_code линии (пусто = без сетки).
+ * @param {object|null|undefined} payload
+ * @param {string|null|undefined} sizeCode
+ */
+export function normalizeCartSizeCode(payload = null, sizeCode = null) {
+    const raw =
+        sizeCode != null && String(sizeCode).trim() !== ""
+            ? String(sizeCode).trim()
+            : payload && typeof payload === "object"
+              ? String(payload.size_code ?? "").trim()
+              : "";
+    return raw !== "" ? raw : null;
+}
+
+/**
+ * Ключ user-линии: product + size (разные sizes не сливаются).
+ * @param {number|string} productId
+ * @param {string|null|undefined} sizeCode
+ */
+export function userCartLineKey(productId, sizeCode = null) {
+    const size = normalizeCartSizeCode(null, sizeCode) ?? "";
+    return `user:${Number(productId)}:${size}`;
+}
+
+/**
  * @param {object|null|undefined} product
+ * @param {{
+ *   size_code?: string|null,
+ *   size_label?: string|null,
+ *   unit_price?: number|null,
+ * }|null|undefined} options
  * @param {object|null|undefined} existingPayload
  * @returns {object|null}
  */
-export function buildCatalogCartLinePayload(product, existingPayload = null) {
-    if (existingPayload && typeof existingPayload === "object") {
+export function buildCatalogCartLinePayload(product, options = null, existingPayload = null) {
+    if (existingPayload && typeof existingPayload === "object" && !options?.size_code) {
         return existingPayload;
     }
 
     if (product?.kind === "set") {
-        return { catalog_kind: "set" };
+        return { catalog_kind: "set", kind: "set" };
     }
 
-    return null;
+    const sizeCode = normalizeCartSizeCode(options, options?.size_code ?? null);
+    if (sizeCode) {
+        const sizeLabel = String(options?.size_label ?? sizeCode).trim() || sizeCode;
+        return {
+            catalog_kind: "product",
+            kind: "product",
+            size_code: sizeCode,
+            size_label: sizeLabel,
+        };
+    }
+
+    return { catalog_kind: "product", kind: "product" };
 }

@@ -43,23 +43,12 @@ final class InMemoryOrderRepository implements OrderRepository
         return count($this->listPage(0, PHP_INT_MAX, $filters));
     }
 
-    public function countByStatus(): array
-    {
-        $counts = [];
-        foreach ($this->orders as $order) {
-            $key = $order->status()->value;
-            $counts[$key] = ($counts[$key] ?? 0) + 1;
-        }
-
-        return $counts;
-    }
-
     public function countByStatusFiltered(
         ?int $branchId = null,
         ?DateTimeImmutable $createdFrom = null,
         ?DateTimeImmutable $createdTo = null,
     ): array {
-        return $this->countByStatus();
+        return $this->tallyByStatus();
     }
 
     public function countByStatusMatching(array $filters = []): array
@@ -78,7 +67,7 @@ final class InMemoryOrderRepository implements OrderRepository
 
     public function countOpsSnapshot(?int $branchId = null): array
     {
-        $byStatus = $this->countByStatus();
+        $byStatus = $this->tallyByStatus();
 
         return [
             'new' => (int) ($byStatus['new'] ?? 0),
@@ -87,6 +76,20 @@ final class InMemoryOrderRepository implements OrderRepository
             'ready_courier' => 0,
             'in_transit' => (int) ($byStatus['in_transit'] ?? 0),
         ];
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function tallyByStatus(): array
+    {
+        $counts = [];
+        foreach ($this->orders as $order) {
+            $key = $order->status()->value;
+            $counts[$key] = ($counts[$key] ?? 0) + 1;
+        }
+
+        return $counts;
     }
 
     public function listPage(int $offset, int $limit, array $filters = []): array

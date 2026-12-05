@@ -14,6 +14,7 @@ use App\Infrastructure\Staff\Provider\StaffServiceProvider;
 use App\Infrastructure\Warehouse\Provider\WarehouseServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\AuthServiceProvider;
+use App\Providers\BroadcastServiceProvider;
 use App\Providers\RouteServiceProvider;
 use App\Shared\Provider\SharedProvider;
 use Illuminate\Support\Facades\Facade;
@@ -190,6 +191,7 @@ return [
          */
         AppServiceProvider::class,
         AuthServiceProvider::class,
+        BroadcastServiceProvider::class,
         RouteServiceProvider::class,
         SharedProvider::class,
         CatalogServiceProvider::class,

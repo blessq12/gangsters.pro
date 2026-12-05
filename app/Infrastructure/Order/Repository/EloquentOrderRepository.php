@@ -41,21 +41,6 @@ final class EloquentOrderRepository implements OrderRepository
         return $this->filteredQuery($filters)->count();
     }
 
-    public function countByStatus(): array
-    {
-        $counts = [];
-        $rows = OrderModel::query()
-            ->selectRaw('status, COUNT(*) as aggregate')
-            ->groupBy('status')
-            ->get();
-
-        foreach ($rows as $row) {
-            $counts[(string) $row->status] = (int) $row->aggregate;
-        }
-
-        return $counts;
-    }
-
     public function countByStatusFiltered(
         ?int $branchId = null,
         ?DateTimeImmutable $createdFrom = null,

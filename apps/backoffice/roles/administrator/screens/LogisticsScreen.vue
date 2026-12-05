@@ -88,7 +88,7 @@ async function loadCouriers() {
 async function loadSheets() {
     if (!branchId.value) {
         applyPayload({ items: [], total: 0 });
-        toast.error("У сотрудника не указан филиал смены");
+        toast.error("У сотрудника не указан филиал смены", { context: "delivery" });
         return;
     }
     try {
@@ -101,7 +101,7 @@ async function loadSheets() {
         );
         applyPayload(payload);
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось загрузить маршрутные листы");
+        toast.error(err instanceof Error ? err.message : "Не удалось загрузить маршрутные листы", { context: "delivery" });
     }
 }
 
@@ -115,14 +115,14 @@ async function openSheet(row) {
         sheet.value = await detailApi.run(() => getRouteSheet(row.id));
     } catch (err) {
         sheet.value = null;
-        toast.error(err instanceof Error ? err.message : "Не удалось открыть маршрутный лист");
+        toast.error(err instanceof Error ? err.message : "Не удалось открыть маршрутный лист", { context: "delivery" });
     }
 }
 
 async function onAssignCourier() {
     const id = Number(courierId.value);
     if (!id || !sheet.value?.id) {
-        toast.error("Выбери курьера");
+        toast.error("Выбери курьера", { context: "delivery" });
         return;
     }
     try {
@@ -131,10 +131,10 @@ async function onAssignCourier() {
                 courier_id: id,
             }),
         );
-        toast.success("Курьер назначен");
+        toast.success("Курьер назначен", { context: "delivery" });
         await loadSheets();
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось назначить курьера");
+        toast.error(err instanceof Error ? err.message : "Не удалось назначить курьера", { context: "delivery" });
     }
 }
 

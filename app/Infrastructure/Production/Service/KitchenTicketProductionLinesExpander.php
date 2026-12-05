@@ -35,6 +35,10 @@ final class KitchenTicketProductionLinesExpander implements KitchenTicketProduct
         $lines = [];
         foreach (array_values($snapshots) as $index => $snapshot) {
             $lineType = (string) ($snapshot['line_type'] ?? OrderLineType::Regular->value);
+            // Complement — только pack-only на тикете, не в кухонной очереди.
+            if ($lineType === OrderLineType::Complement->value) {
+                continue;
+            }
             if ($lineType === OrderLineType::Set->value) {
                 foreach ($this->expandSet($branchId, $index, $snapshot) as $memberLine) {
                     $lines[] = $memberLine;
@@ -53,6 +57,38 @@ final class KitchenTicketProductionLinesExpander implements KitchenTicketProduct
                 isHot: (bool) ($snapshot['is_hot'] ?? false),
                 sizeCode: $sizeCode,
                 sizeLabel: $sizeLabel,
+            );
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Комплектные → pack-only линии (сразу done, не hot/cold).
+     *
+     * @param  list<array{product_id: int, name: string, quantity: int, line_type?: string, size_code?: string|null, size_label?: string|null}>  $snapshots
+     * @return list<KitchenTicketLine>
+     */
+    public function packOnlyComplements(array $snapshots): array
+    {
+        $lines = [];
+        foreach ($snapshots as $snapshot) {
+            $lineType = (string) ($snapshot['line_type'] ?? OrderLineType::Complement->value);
+            if ($lineType !== OrderLineType::Complement->value) {
+                continue;
+            }
+            $productId = (int) ($snapshot['product_id'] ?? 0);
+            $quantity = (int) ($snapshot['quantity'] ?? 0);
+            $name = trim((string) ($snapshot['name'] ?? ''));
+            if ($productId < 1 || $quantity < 1 || $name === '') {
+                continue;
+            }
+            $lines[] = KitchenTicketLine::packOnlyComplement(
+                productId: $productId,
+                name: $name,
+                quantity: $quantity,
+                sizeCode: $this->normalizeNullableString($snapshot['size_code'] ?? null),
+                sizeLabel: $this->normalizeNullableString($snapshot['size_label'] ?? null),
             );
         }
 

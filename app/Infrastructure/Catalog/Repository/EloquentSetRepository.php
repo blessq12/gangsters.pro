@@ -70,19 +70,6 @@ final class EloquentSetRepository implements SetRepository
             ->all();
     }
 
-    public function listActive(): array
-    {
-        return SetModel::query()
-            ->with('lines')
-            ->where('status', SetStatus::Active->value)
-            ->orderBy('name')
-            ->orderBy('id')
-            ->get()
-            ->map(fn (SetModel $row): Set => $this->mapper->toDomain($row))
-            ->values()
-            ->all();
-    }
-
     public function save(Set $set): void
     {
         DB::transaction(function () use ($set): void {

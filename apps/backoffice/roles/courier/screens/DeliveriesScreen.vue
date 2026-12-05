@@ -5,6 +5,7 @@ import { listCourierRouteSheets } from "../../../api/delivery.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
+import { onOpsNotification } from "../../../shell/realtime/opsRealtimeBus.js";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
 import UiPagination from "../../../shell/components/ui/UiPagination.vue";
@@ -39,7 +40,8 @@ const columns = [
 
 /** @type {ReturnType<typeof setInterval>|null} */
 let pollTimer = null;
-const POLL_MS = 18000;
+/** Safety-net: realtime primary; poll реже. */
+const POLL_MS = 30000;
 
 /**
  * @param {Record<string, unknown>} sheet
@@ -112,9 +114,17 @@ watch(statusFilter, () => {
     /* page reset handled in setStatusFilter */
 });
 
+/** @type {null | (() => void)} */
+let stopOps = null;
+
 onMounted(() => {
     load();
     pollTimer = setInterval(() => load(true), POLL_MS);
+    stopOps = onOpsNotification((payload) => {
+        if (String(payload?.context || "") === "delivery") {
+            load(true);
+        }
+    });
 });
 
 onUnmounted(() => {
@@ -122,6 +132,8 @@ onUnmounted(() => {
         clearInterval(pollTimer);
         pollTimer = null;
     }
+    stopOps?.();
+    stopOps = null;
 });
 </script>
 

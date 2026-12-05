@@ -27,6 +27,7 @@ final class KitchenTicketPresenter
                 'name' => $line->name(),
                 'quantity' => $line->quantity(),
                 'is_hot' => $line->isHot(),
+                'pack_only' => $line->isPackOnly(),
                 'set_id' => $line->setId(),
                 'set_name' => $line->setName(),
                 'set_ref' => $line->setRef(),

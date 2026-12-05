@@ -33,8 +33,9 @@ const branchId = computed(() => {
     return Number.isFinite(id) && id > 0 ? id : null;
 });
 
-const mapOrders = computed(() =>
-    readyOrders.value.map((order) => {
+const mapOrders = computed(() => {
+    const city = String(branchCity.value || "").trim();
+    return readyOrders.value.map((order) => {
         const address = order?.delivery?.address ?? order?.address ?? null;
         return {
             id: Number(order.id),
@@ -42,12 +43,13 @@ const mapOrders = computed(() =>
             subtitle: String(order?.client?.name ?? "").trim() || "—",
             street: address?.street ? String(address.street) : "",
             house: address?.house ? String(address.house) : "",
-            city: address?.city ? String(address.city) : branchCity.value,
+            // Город всегда филиала — не address.city из payload.
+            city,
             latitude: address?.lat ?? address?.latitude ?? null,
             longitude: address?.lng ?? address?.longitude ?? null,
         };
-    }),
-);
+    });
+});
 
 const selectedCount = computed(() => selectedOrderIds.value.length);
 
@@ -90,7 +92,7 @@ async function loadReadyOrders() {
         );
     } catch (err) {
         readyOrders.value = [];
-        toast.error(err instanceof Error ? err.message : "Не удалось загрузить готовые заказы");
+        toast.error(err instanceof Error ? err.message : "Не удалось загрузить готовые заказы", { context: "delivery" });
     }
 }
 
@@ -100,12 +102,12 @@ function goBack() {
 
 async function onSubmit() {
     if (selectedOrderIds.value.length === 0) {
-        toast.error("Выбери хотя бы один готовый заказ");
+        toast.error("Выбери хотя бы один готовый заказ", { context: "delivery" });
         return;
     }
     const courier = Number(courierId.value);
     if (!courier) {
-        toast.error("Выбери курьера");
+        toast.error("Выбери курьера", { context: "delivery" });
         return;
     }
 
@@ -120,10 +122,10 @@ async function onSubmit() {
             throw new Error("Лист создан без id");
         }
         await actionApi.run(() => takeRouteSheet(sheetId, { courier_id: courier }));
-        toast.success("Лист выпущен и назначен курьеру");
+        toast.success("Лист выпущен и назначен курьеру", { context: "delivery" });
         goBack();
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось выпустить лист");
+        toast.error(err instanceof Error ? err.message : "Не удалось выпустить лист", { context: "delivery" });
     }
 }
 

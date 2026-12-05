@@ -10,11 +10,9 @@ const {
     showProductDetailModal,
     openProductDetail,
     selectedCategoryId,
-    selectedTag,
     mobileCardViewMode,
     menuSections,
     categoryTabs,
-    tagTabs,
     selectedProduct,
     loading,
     catalogEmptyMessage,
@@ -86,12 +84,6 @@ watch(
                 :show-all="false"
                 pin-on-scroll
                 @change="onCategoryChange"
-            />
-            <CatalogCategoriesBase
-                v-model="selectedTag"
-                :categories="tagTabs"
-                all-label="Все теги"
-                variant="mobile"
             />
 
             <CatalogViewControlsMobile

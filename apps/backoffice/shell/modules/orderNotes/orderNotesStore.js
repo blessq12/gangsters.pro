@@ -30,6 +30,11 @@ export const useOrderNotesStore = defineStore("backoffice-order-notes", {
          * @type {Record<string, number>}
          */
         countsByOrderId: {},
+        /**
+         * Идемпотентность remote/local echo по note.id.
+         * @type {Record<string, true>}
+         */
+        seenNoteKeys: {},
     }),
     getters: {
         canCompose: (state) => String(state.orderStatus) !== "delivered",
@@ -148,6 +153,65 @@ export const useOrderNotesStore = defineStore("backoffice-order-notes", {
             return Number(note.author_employee_id) === mine;
         },
 
+        /**
+         * @param {number|string} orderId
+         * @param {number|string} noteId
+         * @returns {string}
+         */
+        noteSeenKey(orderId, noteId) {
+            return `${orderKey(orderId)}:${Number(noteId)}`;
+        },
+
+        /**
+         * @param {number|string} orderId
+         * @param {number|string} noteId
+         * @returns {boolean} true если уже видели
+         */
+        markNoteSeen(orderId, noteId) {
+            const key = this.noteSeenKey(orderId, noteId);
+            if (this.seenNoteKeys[key]) {
+                return true;
+            }
+            this.seenNoteKeys[key] = true;
+            return false;
+        },
+
+        /**
+         * Remote ops.notification order.note_added.
+         * @param {number|string} orderId
+         * @param {Record<string, unknown>} note
+         */
+        applyRemoteNote(orderId, note) {
+            if (orderId == null || orderId === "" || note?.id == null) {
+                return;
+            }
+            const key = orderKey(orderId);
+            const noteId = Number(note.id);
+            if (!Number.isFinite(noteId) || noteId < 1) {
+                return;
+            }
+
+            const alreadySeen = this.markNoteSeen(orderId, noteId);
+            const openHere = this.isOpen && String(this.orderId) === key;
+
+            if (openHere) {
+                const exists = this.notes.some((row) => Number(row.id) === noteId);
+                if (!exists) {
+                    this.notes = [note, ...this.notes];
+                    this.scrollToken += 1;
+                }
+                this.setCount(key, this.notes.length);
+                return;
+            }
+
+            if (alreadySeen) {
+                return;
+            }
+
+            const prev = Number(this.countsByOrderId[key] || 0);
+            this.countsByOrderId[key] = prev + 1;
+        },
+
         async loadNotes() {
             if (this.orderId == null || this.orderId === "") {
                 this.notes = [];
@@ -193,7 +257,16 @@ export const useOrderNotesStore = defineStore("backoffice-order-notes", {
                     return;
                 }
                 if (payload?.note) {
-                    this.notes = [payload.note, ...this.notes];
+                    if (payload.note.id != null) {
+                        this.markNoteSeen(forOrder, payload.note.id);
+                    }
+                    const noteId = Number(payload.note.id);
+                    const exists =
+                        Number.isFinite(noteId) &&
+                        this.notes.some((row) => Number(row.id) === noteId);
+                    if (!exists) {
+                        this.notes = [payload.note, ...this.notes];
+                    }
                 } else {
                     await this.loadNotes();
                 }

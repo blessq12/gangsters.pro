@@ -51,11 +51,38 @@ export function createCityBiasedSuggestProvider(city) {
 }
 
 /**
+ * Bbox вокруг центра (градусы) — для мягкого ограничения геокода городом.
+ *
+ * @param {[number, number]} center [lat, lng]
+ * @param {number} [delta=0.3]
+ * @returns {[[number, number], [number, number]]}
+ */
+export function bboxAroundCenter(center, delta = 0.3) {
+    const lat = Number(center?.[0]);
+    const lng = Number(center?.[1]);
+    const span = Number.isFinite(delta) && delta > 0 ? delta : 0.3;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        return [
+            [TOMSK_CENTER[0] - span, TOMSK_CENTER[1] - span],
+            [TOMSK_CENTER[0] + span, TOMSK_CENTER[1] + span],
+        ];
+    }
+    return [
+        [lat - span, lng - span],
+        [lat + span, lng + span],
+    ];
+}
+
+/**
  * Геокод с bias по городу филиала.
  *
  * @param {string} query
  * @param {string|null|undefined} city
- * @param {{ results?: number }} [options]
+ * @param {{
+ *   results?: number,
+ *   boundedBy?: [[number, number], [number, number]],
+ *   strictBounds?: boolean,
+ * }} [options]
  * @returns {Promise<unknown>}
  */
 export function geocodeWithCityBias(query, city, options = {}) {
@@ -63,9 +90,17 @@ export function geocodeWithCityBias(query, city, options = {}) {
     if (!text) {
         return Promise.reject(new Error("Пустой запрос геокода"));
     }
-    return window.ymaps.geocode(text, {
+    /** @type {Record<string, unknown>} */
+    const geocodeOptions = {
         results: options.results ?? 1,
-    });
+    };
+    if (Array.isArray(options.boundedBy) && options.boundedBy.length === 2) {
+        geocodeOptions.boundedBy = options.boundedBy;
+        if (options.strictBounds === true) {
+            geocodeOptions.strictBounds = true;
+        }
+    }
+    return window.ymaps.geocode(text, geocodeOptions);
 }
 
 /**

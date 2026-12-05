@@ -261,7 +261,13 @@ export function normalizeCheckoutCartBlock(cart) {
             const lineRub = roundRubles2(Number(row.line_total_rubles) || unitRub * qty);
             const unitKopecks = Math.round(unitRub * 100);
             const lineKopecks = Math.round(lineRub * 100);
-            const payload = row.payload && typeof row.payload === "object" ? row.payload : null;
+            const payload = row.payload && typeof row.payload === "object" ? { ...row.payload } : {};
+            const sizeCodeRaw = String(row.size_code ?? payload.size_code ?? "").trim();
+            const sizeLabelRaw = String(row.size_label ?? payload.size_label ?? "").trim();
+            if (sizeCodeRaw !== "") {
+                payload.size_code = sizeCodeRaw;
+                payload.size_label = sizeLabelRaw !== "" ? sizeLabelRaw : sizeCodeRaw;
+            }
             const lineKind =
                 payload?.kind === "gift"
                     ? "gift"
@@ -272,9 +278,10 @@ export function normalizeCheckoutCartBlock(cart) {
                         : "user";
             const isSystem =
                 lineKind === "gift" || lineKind === "complement" || lineKind === "delivery";
+            const sizeKey = sizeCodeRaw !== "" ? sizeCodeRaw : "";
 
             return {
-                lineKey: `${lineKind}:${productId}`,
+                lineKey: `${lineKind}:${productId}:${sizeKey}`,
                 origin: isSystem ? "system" : "user",
                 isSystem,
                 lineKind,
@@ -297,7 +304,7 @@ export function normalizeCheckoutCartBlock(cart) {
                     finalUnitPriceKopecks: unitKopecks,
                     lineTotalKopecks: lineKopecks,
                 },
-                payload: row.payload ?? null,
+                payload: Object.keys(payload).length > 0 ? payload : null,
             };
         })
         .filter(Boolean);

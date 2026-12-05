@@ -167,6 +167,7 @@ export function useDockDismiss() {
     function isDismissBlocked() {
         return (
             uiStore.showGiftSelectionModal ||
+            uiStore.showSizePickerModal ||
             uiStore.showClosedForOrdersModal ||
             uiStore.catalogSearchOpen
         );

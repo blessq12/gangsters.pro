@@ -137,6 +137,17 @@ export const checkoutDesign = {
         lineActions: "flex items-center gap-3",
         removeLink:
             "shrink-0 text-xs font-medium text-app-muted transition-colors hover:text-red-400",
+        sizeChangeLink:
+            "shrink-0 text-xs font-medium text-app-accent transition-colors hover:text-app-accent-hover",
+        sizeLabelChip: "mt-0.5 text-[11px] font-medium text-app-accent/90",
+        sizePickerList: "space-y-2",
+        sizePickerOption:
+            "flex w-full items-center justify-between gap-3 border border-app-canvas-fg/20 bg-black/30 px-3 py-2.5 text-left transition-colors hover:border-app-accent/50",
+        sizePickerOptionActive: "border-app-accent bg-app-accent/15 text-app-accent",
+        sizePickerOptionLabel: "text-sm font-semibold text-app-canvas-fg",
+        sizePickerOptionMeta: "text-xs tabular-nums text-app-muted",
+        sizePickerApplyBtn:
+            "inline-flex w-full items-center justify-center bg-app-accent px-4 py-3 text-sm font-bold text-black transition hover:bg-app-accent-hover disabled:opacity-40",
         systemList:
             "mt-2 rounded-none border border-app-accent/25 bg-app-accent/8 px-2.5 py-2 text-sm text-app-canvas-fg",
         systemLine: "mt-1 flex items-center justify-between gap-2 rounded-none px-1 py-0.5",

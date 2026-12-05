@@ -8,7 +8,7 @@ use App\Domain\Core\Production\Enum\KitchenTicketStatus;
 use App\Domain\Core\Production\Repository\KitchenTicketRepository;
 
 /**
- * Order lines changed → resync KitchenTicket (сеты раскрыты заново).
+ * Order lines changed → resync KitchenTicket (кухня + pack-only комплектные).
  */
 final class ResyncKitchenTicketOnOrderLinesChanged
 {
@@ -24,7 +24,10 @@ final class ResyncKitchenTicketOnOrderLinesChanged
             return;
         }
 
-        $lines = $this->expander->expand($ticket->branchId(), $event->productionLines);
+        $lines = [
+            ...$this->expander->expand($ticket->branchId(), $event->productionLines),
+            ...$this->expander->packOnlyComplements($event->packingComplements),
+        ];
         if ($lines === []) {
             return;
         }

@@ -73,11 +73,23 @@ final class CheckoutPayload
                         $kind = 'product';
                     }
 
-                    return [
+                    $mapped = [
                         'product_id' => (int) $line['product_id'],
                         'quantity' => (int) $line['quantity'],
                         'kind' => $kind,
                     ];
+
+                    $sizeCode = isset($line['size_code']) ? trim((string) $line['size_code']) : '';
+                    if ($sizeCode !== '') {
+                        $mapped['size_code'] = $sizeCode;
+                    }
+
+                    $sizeLabel = isset($line['size_label']) ? trim((string) $line['size_label']) : '';
+                    if ($sizeLabel !== '') {
+                        $mapped['size_label'] = $sizeLabel;
+                    }
+
+                    return $mapped;
                 },
                 $validated['lines'],
             ),
@@ -110,6 +122,8 @@ final class CheckoutPayload
             'lines.*.product_id' => ['required', 'integer', 'min:1'],
             'lines.*.quantity' => ['required', 'integer', 'min:1'],
             'lines.*.kind' => ['sometimes', 'string', 'in:product,set'],
+            'lines.*.size_code' => ['nullable', 'string', 'max:64'],
+            'lines.*.size_label' => ['nullable', 'string', 'max:128'],
             'delivery_method' => ['required', 'string', 'in:pickup,courier'],
             'address' => ['nullable', 'array'],
             'address.street' => ['nullable', 'string', 'max:255'],

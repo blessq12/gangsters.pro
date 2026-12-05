@@ -36,9 +36,29 @@ function resolveCoordinates(intent) {
     return { latitude, longitude };
 }
 
+function normalizeSizeCode(value) {
+    const trimmed = String(value ?? "").trim();
+    return trimmed !== "" ? trimmed : null;
+}
+
+function findMenuProduct(products, productId, sizeCode) {
+    const candidates = products.filter((product) => Number(product.id) === Number(productId));
+    if (candidates.length === 0) {
+        return null;
+    }
+    if (sizeCode === null) {
+        return candidates.find((product) => !normalizeSizeCode(product.size_code)) ?? candidates[0];
+    }
+    return (
+        candidates.find((product) => normalizeSizeCode(product.size_code) === sizeCode) ?? null
+    );
+}
+
 function buildBaseLines(context, intentLines) {
-    const productsById = new Map(context.menu.products.map((product) => [product.id, product]));
-    const setsById = new Map(context.menu.sets.map((set) => [set.id, set]));
+    const products = Array.isArray(context.menu?.products) ? context.menu.products : [];
+    const setsById = new Map(
+        (Array.isArray(context.menu?.sets) ? context.menu.sets : []).map((set) => [set.id, set]),
+    );
     const baseLines = [];
     const unavailableProductIds = [];
 
@@ -50,19 +70,33 @@ function buildBaseLines(context, intentLines) {
         }
 
         const isSet = raw.kind === "set";
-        const source = isSet ? setsById.get(id) : productsById.get(id);
+        const sizeCode = isSet
+            ? null
+            : normalizeSizeCode(raw.size_code ?? raw.payload?.size_code);
+        const source = isSet ? setsById.get(id) : findMenuProduct(products, id, sizeCode);
         if (!source) {
             unavailableProductIds.push(id);
             continue;
         }
 
+        const sizeLabel =
+            normalizeSizeCode(raw.size_label) ??
+            normalizeSizeCode(source.size_label) ??
+            sizeCode;
+        const name =
+            sizeLabel && !isSet && !String(source.name).includes(` · ${sizeLabel}`)
+                ? `${source.name} · ${sizeLabel}`
+                : source.name;
+
         baseLines.push({
             productId: id,
-            name: source.name,
+            name,
             unitPriceKopecks: source.price_kopecks,
             quantity,
             lineType: isSet ? LINE_TYPE.SET : LINE_TYPE.REGULAR,
             rollsPerUnit: Math.max(0, Number(source.rolls_per_unit) || 0),
+            sizeCode,
+            sizeLabel,
         });
     }
 
@@ -101,18 +135,30 @@ function buildFacts(context, intent) {
 }
 
 function presentLines(lines) {
-    return lines.map((line) => ({
-        product_id: line.productId,
-        product_name: line.name,
-        quantity: line.quantity,
-        unit_price_kopecks: line.unitPriceKopecks,
-        unit_price_rubles: line.unitPriceKopecks / 100,
-        line_total_rubles: lineTotalKopecks(line) / 100,
-        payload: {
+    return lines.map((line) => {
+        const sizeCode = normalizeSizeCode(line.sizeCode);
+        const sizeLabel = normalizeSizeCode(line.sizeLabel) ?? sizeCode;
+        const payload = {
             kind: line.lineType,
             catalog_kind: line.lineType === LINE_TYPE.SET ? "set" : "product",
-        },
-    }));
+        };
+        if (sizeCode) {
+            payload.size_code = sizeCode;
+            payload.size_label = sizeLabel;
+        }
+
+        return {
+            product_id: line.productId,
+            product_name: line.name,
+            quantity: line.quantity,
+            unit_price_kopecks: line.unitPriceKopecks,
+            unit_price_rubles: line.unitPriceKopecks / 100,
+            line_total_rubles: lineTotalKopecks(line) / 100,
+            size_code: sizeCode,
+            size_label: sizeLabel,
+            payload,
+        };
+    });
 }
 
 function benefits(context, facts, lines, channel, at, itemsTotalKopecks, deliveryFeeKopecks) {
@@ -202,7 +248,57 @@ function clientSnapshot(client) {
 export function formCheckout(context, intent, now = new Date()) {
     const { baseLines, unavailableProductIds } = buildBaseLines(context, intent.lines);
     if (baseLines.length === 0) {
-        return null;
+        // Пустой intent → null. Все линии недоступны → слепок с unavailable (корзину FE не сносит).
+        const hadIntentLines = (intent?.lines ?? []).some((raw) => {
+            const id = Number(raw?.product_id ?? raw?.id) || 0;
+            const quantity = Number(raw?.quantity) || 0;
+            return id > 0 && quantity > 0;
+        });
+        if (!hadIntentLines) {
+            return null;
+        }
+
+        return {
+            branch_id: context.branch_id,
+            rules_version: context.rules_version,
+            unavailable_product_ids: unavailableProductIds,
+            cart: {
+                lines: [],
+                items_total: 0,
+                totals: {
+                    items_total: 0,
+                    discount: 0,
+                    delivery_fee: 0,
+                    grand_total: 0,
+                    items_rubles: 0,
+                    items_total_rubles: 0,
+                    delivery_fee_rubles: 0,
+                    grand_total_rubles: 0,
+                },
+            },
+            benefits: {
+                free_delivery_threshold_kopecks: null,
+                remaining_to_free_kopecks: 0,
+                gift_eligible: false,
+                gift_selected: false,
+                gift_candidates: [],
+            },
+            delivery: {
+                method: intent.delivery_method === "pickup" ? "pickup" : "courier",
+                in_zone: null,
+                fee_kopecks: 0,
+            },
+            totals: {
+                items_total: 0,
+                discount: 0,
+                delivery_fee: 0,
+                grand_total: 0,
+                items_rubles: 0,
+                items_total_rubles: 0,
+                delivery_fee_rubles: 0,
+                grand_total_rubles: 0,
+            },
+        };
     }
 
     const deliveryMethod = intent.delivery_method === "pickup" ? "pickup" : "courier";

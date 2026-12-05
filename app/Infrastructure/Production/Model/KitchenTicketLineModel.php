@@ -15,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property int $quantity
  * @property bool $is_hot
+ * @property bool $pack_only
  * @property int|null $set_id
  * @property string|null $set_name
  * @property string|null $set_ref
@@ -46,6 +47,7 @@ final class KitchenTicketLineModel extends Model
         'name',
         'quantity',
         'is_hot',
+        'pack_only',
         'set_id',
         'set_name',
         'set_ref',
@@ -67,6 +69,7 @@ final class KitchenTicketLineModel extends Model
         'product_id' => 'integer',
         'quantity' => 'integer',
         'is_hot' => 'boolean',
+        'pack_only' => 'boolean',
         'set_id' => 'integer',
         'position' => 'integer',
         'in_progress_by' => 'integer',

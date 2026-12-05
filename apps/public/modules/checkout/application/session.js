@@ -278,11 +278,24 @@ function buildComplementSelections(store) {
  * Слепок намерения клиента (Memento): тот же body считает локальный движок и принимает POST /order.
  */
 function buildCheckoutIntent(store, selectedAddress = null, options = {}) {
-    const userLines = store.userItems.map((item) => ({
-        product_id: item.productId,
-        kind: item.kind === "set" ? "set" : "product",
-        quantity: item.qty,
-    }));
+    const userLines = store.userItems.map((item) => {
+        const sizeCode = String(item.payload?.size_code ?? "").trim();
+        const sizeLabel = String(item.payload?.size_label ?? "").trim();
+        const line = {
+            product_id: item.productId,
+            kind: item.kind === "set" ? "set" : "product",
+            quantity: item.qty,
+            product_name: item.productSnapshot?.name ?? "",
+            unit_price_rubles: item.productSnapshot?.price ?? 0,
+            unit_price_kopecks: item.pricing?.finalUnitPriceKopecks ?? 0,
+            payload: item.payload ?? null,
+        };
+        if (sizeCode !== "") {
+            line.size_code = sizeCode;
+            line.size_label = sizeLabel !== "" ? sizeLabel : sizeCode;
+        }
+        return line;
+    });
 
     const clientId = resolveRegisteredClientId(store, options);
     const isGuest = Boolean(
@@ -365,14 +378,53 @@ export async function recomputeCheckout(store, selectedAddress = null, options =
     const intent = buildCheckoutIntent(store, previewAddress, options);
     const formation = formCheckout(store.context, intent);
     if (formation === null) {
-        if (store.hasCartItems) {
-            store.resetQuoteState();
-            store.persistSession();
-        }
         return null;
     }
 
+    const formedLines = Array.isArray(formation.cart?.lines) ? formation.cart.lines : [];
+    const unavailableIds = Array.isArray(formation.unavailable_product_ids)
+        ? formation.unavailable_product_ids
+        : [];
+
+    // Все офферы мимо меню — оставляем локальные линии, quote не обнуляем.
+    if (formedLines.length === 0 && store.hasCartItems) {
+        store.cartError =
+            unavailableIds.length > 0
+                ? `Позиции недоступны в меню филиала: #${unavailableIds.join(", #")}. Проверьте размер порции.`
+                : "Не удалось применить правила оформления к текущей корзине.";
+        store.persistSession();
+        return formation;
+    }
+
+    if (unavailableIds.length > 0) {
+        store.cartError = `Часть позиций недоступна: #${unavailableIds.join(", #")}. Проверьте размер порции.`;
+    } else if (store.cartError && String(store.cartError).includes("недоступ")) {
+        store.cartError = null;
+    }
+
+    // Сохраняем user-линии, которые formation отбросил (часто size_code мимо оффера).
+    const previousUserItems = store.userItems.map((item) => ({
+        ...item,
+        payload: item.payload && typeof item.payload === "object" ? { ...item.payload } : item.payload,
+        productSnapshot:
+            item.productSnapshot && typeof item.productSnapshot === "object"
+                ? { ...item.productSnapshot }
+                : item.productSnapshot,
+        pricing: item.pricing && typeof item.pricing === "object" ? { ...item.pricing } : item.pricing,
+    }));
+
     store.applyFormation(adaptFormationToCheckoutSnapshot(formation));
+
+    if (unavailableIds.length > 0 && previousUserItems.length > 0) {
+        const presentKeys = new Set(store.userItems.map((item) => item.lineKey));
+        for (const item of previousUserItems) {
+            if (!presentKeys.has(item.lineKey)) {
+                store.cartItems.push(item);
+                presentKeys.add(item.lineKey);
+            }
+        }
+    }
+
     return formation;
 }
 
@@ -389,9 +441,19 @@ export async function bootstrapCheckoutStoreSession(store) {
         store.patchLocal(normalizeCheckoutSessionForms(saved.forms));
     }
     if (saved?.complementSelections && typeof saved.complementSelections === "object") {
-        store.complementSelections = { ...saved.complementSelections };
-    }
-    if (saved?.complementEntitledSnapshot != null) {
+        const restored = { ...saved.complementSelections };
+        const values = Object.values(restored).map((qty) => Number(qty) || 0);
+        // Залипшие нули после shared-бага = пустой selection → авто max на ближайшем sync.
+        if (values.length > 0 && values.every((qty) => qty === 0)) {
+            store.complementSelections = {};
+            store.complementEntitledSnapshot = 0;
+        } else {
+            store.complementSelections = restored;
+            if (saved?.complementEntitledSnapshot != null) {
+                store.complementEntitledSnapshot = Number(saved.complementEntitledSnapshot) || 0;
+            }
+        }
+    } else if (saved?.complementEntitledSnapshot != null) {
         store.complementEntitledSnapshot = Number(saved.complementEntitledSnapshot) || 0;
     }
 
@@ -406,12 +468,24 @@ export async function bootstrapCheckoutStoreSession(store) {
 function buildLocalCartItem(product, qty, payload = null) {
     const productId = Number(product?.id);
     const quantity = Math.max(1, Number(qty) || 1);
-    const unitRub = roundRubles2(Number(product?.price?.amount ?? product?.price) || 0);
+    const sizeCode = String(payload?.size_code ?? "").trim();
+    const sizeLabel = String(payload?.size_label ?? sizeCode).trim();
+    const unitFromPayload = Number(payload?.unit_price);
+    const unitRub = roundRubles2(
+        Number.isFinite(unitFromPayload) && unitFromPayload > 0
+            ? unitFromPayload
+            : Number(product?.price?.amount ?? product?.price) || 0,
+    );
     const unitKopecks = Math.round(unitRub * 100);
     const lineKopecks = unitKopecks * quantity;
+    const baseName = String(product?.name || "").trim();
+    const displayName =
+        sizeLabel !== "" && baseName !== "" && !baseName.includes(` · ${sizeLabel}`)
+            ? `${baseName} · ${sizeLabel}`
+            : baseName;
 
     return {
-        lineKey: `user:${productId}`,
+        lineKey: `user:${productId}:${sizeCode}`,
         origin: "user",
         isSystem: false,
         lineKind: "user",
@@ -420,7 +494,7 @@ function buildLocalCartItem(product, qty, payload = null) {
         qty: quantity,
         productSnapshot: {
             id: productId,
-            name: String(product?.name || ""),
+            name: displayName,
             price: unitRub,
             kind: product?.kind === "set" ? "set" : "product",
             imageUrl: productImageUrl(product),
@@ -447,9 +521,9 @@ function recalculateLocalCartTotals(store) {
 export function upsertLocalCartLine(store, product, quantity, payload = null) {
     const productId = Number(product?.id);
     const nextQty = Math.max(0, Number(quantity) || 0);
-    const without = store.cartItems.filter(
-        (item) => !(item.productId === productId && !item.isSystem),
-    );
+    const sizeCode = String(payload?.size_code ?? "").trim();
+    const lineKey = `user:${productId}:${sizeCode}`;
+    const without = store.cartItems.filter((item) => item.lineKey !== lineKey);
 
     if (nextQty > 0) {
         without.push(buildLocalCartItem(product, nextQty, payload));
@@ -629,8 +703,8 @@ export function useCheckoutSession() {
 
     const benefitLines = computed(() => [deliveryLabel.value, giftLabel.value].filter(Boolean));
 
-    function quantityByProduct(productId) {
-        return session.cartQuantityByProduct(productId);
+    function quantityByProduct(productId, sizeCode = null) {
+        return session.cartQuantityByProduct(productId, sizeCode);
     }
 
     return {

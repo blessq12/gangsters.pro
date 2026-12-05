@@ -8,6 +8,7 @@ use App\Domain\Core\Order\Event\OrderCancelled;
 use App\Domain\Core\Order\Event\OrderConfirmed;
 use App\Domain\Core\Order\Event\OrderLinesChanged;
 use App\Domain\Core\Order\Event\OrderPickedUp;
+use App\Domain\Core\Order\Event\OrderPlaced;
 use App\Domain\Core\Order\Policy\OrderFormation;
 use App\Domain\Core\Order\ValueObject\OrderClientSnapshot;
 use App\Domain\Core\Order\ValueObject\OrderDeliveryInfo;
@@ -175,6 +176,7 @@ final class Order
             $this->record(new OrderLinesChanged(
                 orderId: $this->id,
                 productionLines: $this->productionLineSnapshots(),
+                packingComplements: $this->packingComplementSnapshots(),
                 grandTotalKopecks: $this->grandTotalKopecks(),
             ));
         }
@@ -221,8 +223,19 @@ final class Order
             throw new \InvalidArgumentException('Способ оплаты обязателен при оформлении.');
         }
 
+        if ($this->branchId === null || $this->branchId < 1) {
+            throw new \LogicException('Нельзя зафиксировать оформление без филиала.');
+        }
+
         $this->paymentMethod = $paymentMethod;
         $this->changeFromRubles = $changeFromRubles;
+
+        $this->record(new OrderPlaced(
+            orderId: $this->id,
+            branchId: $this->branchId,
+            status: $this->status->value,
+            occurredAt: new DateTimeImmutable,
+        ));
     }
 
     public function paymentMethod(): ?string
@@ -332,6 +345,7 @@ final class Order
             $this->record(new OrderLinesChanged(
                 orderId: $this->id,
                 productionLines: $this->productionLineSnapshots(),
+                packingComplements: $this->packingComplementSnapshots(),
                 grandTotalKopecks: $this->grandTotalKopecks(),
             ));
         }
@@ -444,7 +458,7 @@ final class Order
     }
 
     /**
-     * Позиции для кухни: всё, что нужно приготовить (включая gift/complement/set).
+     * Позиции для кухни: regular / set / gift. Complement — только сборка (pack-only).
      *
      * @return list<OrderLine>
      */
@@ -454,25 +468,23 @@ final class Order
             $this->lines,
             static fn (OrderLine $line): bool => in_array(
                 $line->lineType(),
-                [OrderLineType::Regular, OrderLineType::Set, OrderLineType::Gift, OrderLineType::Complement],
+                [OrderLineType::Regular, OrderLineType::Set, OrderLineType::Gift],
                 true,
             ),
         ));
     }
 
-    public function assignBranch(int $branchId): void
+    /**
+     * Комплектные для сборки админом (не кухня).
+     *
+     * @return list<OrderLine>
+     */
+    public function packingComplementLines(): array
     {
-        if ($branchId < 1) {
-            throw new \InvalidArgumentException('branchId должен быть положительным.');
-        }
-
-        if ($this->status !== OrderStatus::Confirmed) {
-            throw new \InvalidArgumentException(
-                'Филиал можно назначить только подтверждённому заказу.',
-            );
-        }
-
-        $this->branchId = $branchId;
+        return array_values(array_filter(
+            $this->lines,
+            static fn (OrderLine $line): bool => $line->lineType() === OrderLineType::Complement,
+        ));
     }
 
     public function attachPayment(int $paymentId): void
@@ -498,10 +510,10 @@ final class Order
     }
 
     /**
-     * Публикует OrderConfirmed после accept + assignBranch.
+     * Публикует OrderConfirmed после accept (филиал уже на заказе с create).
      * Тикет и платёж создаются слушателями этого события.
      */
-    public function confirm(): void
+    public function confirm(?int $actorEmployeeId = null): void
     {
         if ($this->id === null) {
             throw new \LogicException('Нельзя подтвердить заказ без id.');
@@ -528,6 +540,8 @@ final class Order
             paymentMethod: $this->paymentMethod,
             changeFromRubles: $this->changeFromRubles,
             productionLines: $this->productionLineSnapshots(),
+            packingComplements: $this->packingComplementSnapshots(),
+            actorEmployeeId: $actorEmployeeId,
         ));
 
         // После подтверждения сразу «готовится»: тикет в пуле, кухня отмечает позиции.
@@ -539,8 +553,25 @@ final class Order
      */
     private function productionLineSnapshots(): array
     {
+        return $this->lineSnapshots($this->productionLines());
+    }
+
+    /**
+     * @return list<array{product_id: int, name: string, quantity: int, is_hot: bool, line_type: string, size_code: string|null, size_label: string|null}>
+     */
+    private function packingComplementSnapshots(): array
+    {
+        return $this->lineSnapshots($this->packingComplementLines());
+    }
+
+    /**
+     * @param  list<OrderLine>  $source
+     * @return list<array{product_id: int, name: string, quantity: int, is_hot: bool, line_type: string, size_code: string|null, size_label: string|null}>
+     */
+    private function lineSnapshots(array $source): array
+    {
         $lines = [];
-        foreach ($this->productionLines() as $line) {
+        foreach ($source as $line) {
             $lines[] = [
                 'product_id' => $line->productId(),
                 'name' => $line->name(),

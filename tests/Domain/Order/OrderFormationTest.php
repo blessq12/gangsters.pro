@@ -91,6 +91,76 @@ final class OrderFormationTest extends TestCase
         ], $types);
     }
 
+    public function test_набор_4_ролла_даёт_2_слота_при_rolls_per_set_2(): void
+    {
+        // эталон: rolls_per_set=2, max_sets=3; набор rolls_per_unit=4 → floor(4/2)=2
+        $formed = OrderFormation::apply(
+            baseLines: [
+                $this->line(50, 'Набор 4 ролла', 120000, 1, OrderLineType::Set),
+            ],
+            delivery: OrderDeliveryInfo::pickup(),
+            rules: $this->policy(giftMin: 99999999, rollsPerSet: 2, maxSets: 3, deliveryActive: false),
+            facts: new OrderFormationFacts(
+                complements: [
+                    ['product_id' => 10, 'name' => 'Соус'],
+                    ['product_id' => 11, 'name' => 'Васаби'],
+                ],
+                gift: null,
+                rollsPerUnitByLineId: [
+                    50 => 4,
+                ],
+            ),
+            channel: 'pickup',
+            at: new DateTimeImmutable('2026-11-19 12:00:00'),
+            timezone: 'UTC',
+        );
+
+        $types = array_map(
+            static fn (OrderLine $line): string => $line->lineType()->value.':'.$line->productId().'x'.$line->quantity(),
+            $formed['lines'],
+        );
+
+        $this->assertSame([
+            'set:50x1',
+            'complement:10x2',
+            'complement:11x2',
+        ], $types);
+    }
+
+    public function test_набор_qty_2_умножает_роллы(): void
+    {
+        // 4 ролла × qty 2 = 8 → floor(8/2)=4, cap max_sets=3 → 3 слота
+        $formed = OrderFormation::apply(
+            baseLines: [
+                $this->line(50, 'Набор 4 ролла', 120000, 2, OrderLineType::Set),
+            ],
+            delivery: OrderDeliveryInfo::pickup(),
+            rules: $this->policy(giftMin: 99999999, rollsPerSet: 2, maxSets: 3, deliveryActive: false),
+            facts: new OrderFormationFacts(
+                complements: [
+                    ['product_id' => 10, 'name' => 'Соус'],
+                ],
+                gift: null,
+                rollsPerUnitByLineId: [
+                    50 => 4,
+                ],
+            ),
+            channel: 'pickup',
+            at: new DateTimeImmutable('2026-11-19 12:00:00'),
+            timezone: 'UTC',
+        );
+
+        $types = array_map(
+            static fn (OrderLine $line): string => $line->lineType()->value.':'.$line->productId().'x'.$line->quantity(),
+            $formed['lines'],
+        );
+
+        $this->assertSame([
+            'set:50x2',
+            'complement:10x3',
+        ], $types);
+    }
+
     public function test_платный_комплект_в_корзине_не_мешает_бесплатной_добавке(): void
     {
         $formed = OrderFormation::apply(

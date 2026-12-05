@@ -99,10 +99,33 @@ onBeforeUnmount(() => {
 
 const galleryImages = computed(() => buildProductGallerySlides(props.product));
 
+const selectedSizeCode = ref(null);
+const selectedSize = computed(() => {
+    const sizes = Array.isArray(props.product?.sizes) ? props.product.sizes : [];
+    const code = String(selectedSizeCode.value || "").trim();
+    return sizes.find((size) => size.code === code) ?? null;
+});
+const canAdd = computed(
+    () => !props.product?.hasSizeGrid || selectedSize.value != null,
+);
+
+watch(
+    () => props.product?.id,
+    () => {
+        selectedSizeCode.value = null;
+    },
+);
+
 const { qtyInCart, isFav, addToCart, incrementCart, decrementCart, toggleFavorite } =
-    useProductActions(computed(() => props.product));
+    useProductActions(
+        computed(() => props.product),
+        selectedSize,
+    );
 
 function handleModalAddToCart() {
+    if (!canAdd.value) {
+        return;
+    }
     addToCart(1);
 }
 
@@ -217,6 +240,9 @@ function handleModalIncrement() {
                                         <ProductDetailInfo
                                             :product="product"
                                             :qty-in-cart="qtyInCart"
+                                            :selected-size-code="selectedSizeCode"
+                                            :can-add="canAdd"
+                                            @update:selected-size-code="selectedSizeCode = $event"
                                             @add-to-cart="handleModalAddToCart"
                                             @increment="handleModalIncrement"
                                             @decrement="decrementCart"

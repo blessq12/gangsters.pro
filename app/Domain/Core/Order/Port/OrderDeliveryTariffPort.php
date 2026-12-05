@@ -30,11 +30,4 @@ interface OrderDeliveryTariffPort
      * @return OrderDeliveryZoneSnapshot|null
      */
     public function matchZoneByCoordinates(int $branchId, ?float $latitude, ?float $longitude): ?array;
-
-    /**
-     * Зона по id в конфиге филиала.
-     *
-     * @return OrderDeliveryZoneSnapshot|null
-     */
-    public function findZoneById(int $branchId, string $zoneId): ?array;
 }

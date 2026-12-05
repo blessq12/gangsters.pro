@@ -25,6 +25,10 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    pricePrefix: {
+        type: String,
+        default: "",
+    },
 });
 
 const emit = defineEmits(["add-to-cart", "increment", "decrement"]);
@@ -75,7 +79,9 @@ const qtyBtnClass = computed(() => tokens.value.qtyBtn || tokens.value.qtyMiniBt
 const qtyLabelClass = computed(() => tokens.value.qtyLabel || tokens.value.qtyNum);
 
 const formattedPrice = computed(() =>
-    props.price != null ? `${formatMoneyRublesRu(props.price)}\u00a0₽` : null,
+    props.price != null
+        ? `${props.pricePrefix || ""}${formatMoneyRublesRu(props.price)}\u00a0₽`
+        : null,
 );
 
 const formattedOldPrice = computed(() => {

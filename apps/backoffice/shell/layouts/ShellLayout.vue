@@ -2,16 +2,23 @@
 import { onMounted, onUnmounted, ref, watch, computed } from "vue";
 import { useRoute } from "vue-router";
 import { useAuthStore } from "../store/authStore";
+import { useOpsRealtime } from "../composables/useOpsRealtime.js";
+import { useWebPush } from "../composables/useWebPush.js";
 import ShellSidebar from "../components/ShellSidebar.vue";
 import ShellTopbar from "../components/ShellTopbar.vue";
 import ToastHost from "../components/ToastHost.vue";
 import { OrderNotesHost, closeNotes } from "../modules/orderNotes/index.js";
+import { useOrderNotesStore } from "../modules/orderNotes/orderNotesStore.js";
+import { onOpsNotification } from "../realtime/opsRealtimeBus.js";
 
 const COLLAPSE_KEY = "bo-sidebar-collapsed";
 const DESKTOP_QUERY = "(min-width: 1024px)";
 
 const route = useRoute();
 const auth = useAuthStore();
+const { teardown: teardownOpsRealtime } = useOpsRealtime();
+useWebPush();
+const orderNotesStore = useOrderNotesStore();
 
 const collapsed = ref(readCollapsed());
 const mobileOpen = ref(false);
@@ -19,6 +26,8 @@ const isDesktop = ref(true);
 
 /** @type {MediaQueryList|null} */
 let media = null;
+/** @type {null | (() => void)} */
+let stopNotesOps = null;
 
 const showChrome = computed(
     () =>
@@ -71,10 +80,30 @@ onMounted(() => {
     media = window.matchMedia(DESKTOP_QUERY);
     syncMedia();
     media.addEventListener("change", syncMedia);
+    stopNotesOps = onOpsNotification((payload) => {
+        if (String(payload?.type || "") !== "order.note_added") {
+            return;
+        }
+        const orderId = payload.order_id;
+        const note =
+            payload.data && typeof payload.data === "object"
+                ? /** @type {Record<string, unknown>} */ (payload.data).note
+                : null;
+        if (orderId == null || !note || typeof note !== "object") {
+            return;
+        }
+        orderNotesStore.applyRemoteNote(
+            orderId,
+            /** @type {Record<string, unknown>} */ (note),
+        );
+    });
 });
 
 onUnmounted(() => {
     media?.removeEventListener("change", syncMedia);
+    stopNotesOps?.();
+    stopNotesOps = null;
+    teardownOpsRealtime();
 });
 </script>
 

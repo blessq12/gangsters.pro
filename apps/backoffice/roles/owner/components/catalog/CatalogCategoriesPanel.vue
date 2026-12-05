@@ -113,7 +113,6 @@ async function save() {
         slug: form.slug.trim() || null,
         sort_order: Number(form.sort_order),
         is_active: Boolean(form.is_active),
-        role: null,
     };
     try {
         await saveApi.run(() =>

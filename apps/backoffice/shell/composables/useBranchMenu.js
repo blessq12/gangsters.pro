@@ -42,6 +42,7 @@ import { useApi } from "./useApi.js";
  * @property {string|null} size_label
  * @property {number|null} price_rubles
  * @property {number|null} price_kopecks
+ * @property {Array<{product_id:number, name?:string, quantity:number, size_code?:string|null, size_label?:string|null}>} [composition]
  */
 
 /**
@@ -269,6 +270,7 @@ export function useBranchMenu() {
                 size_label: null,
                 price_rubles: item.price_rubles,
                 price_kopecks: item.price_kopecks,
+                composition: Array.isArray(item.composition) ? item.composition : [],
             };
         }
         if (item.has_sizes) {

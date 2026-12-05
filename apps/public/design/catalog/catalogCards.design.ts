@@ -55,14 +55,6 @@ export const catalogCardsDesign = {
 
     shared: {
         noPhotoText: "Нет фото",
-        tagTone: {
-            red: "border-red-400/50 bg-red-500/20 text-red-100",
-            green: "border-green-400/50 bg-green-500/20 text-green-100",
-            slate: "border-slate-400/50 bg-slate-500/20 text-app-canvas-fg",
-            sky: "border-sky-400/50 bg-sky-500/20 text-sky-100",
-            violet: "border-violet-400/50 bg-violet-500/20 text-violet-100",
-            default: "border-app-accent/60 bg-app-accent/20 text-app-accent",
-        },
         setBadge:
             "inline-flex w-fit items-center border border-violet-400/50 bg-violet-500/20 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-100 backdrop-blur sm:text-[11px]",
         setCountPill:
@@ -82,8 +74,6 @@ export const catalogCardsDesign = {
             "pointer-events-none absolute left-2.5 top-2.5 z-20 flex max-w-[70%] flex-col gap-1 sm:left-3 sm:top-3",
         weightPill:
             "inline-flex w-fit items-center bg-black/70 px-2 py-1 text-[10px] font-semibold tabular-nums text-app-canvas-fg backdrop-blur sm:px-2.5 sm:text-[11px]",
-        tagsRow: "flex flex-wrap gap-1",
-        tagPill: "inline-flex items-center px-2 py-0.5 text-[10px] font-medium backdrop-blur",
         imageHit: "absolute inset-0 z-[1] cursor-pointer",
         cartAddIconBtn:
             "inline-flex h-9 w-9 shrink-0 items-center justify-center bg-app-accent text-black transition hover:scale-[1.03] sm:h-8 sm:w-8",
@@ -114,8 +104,6 @@ export const catalogCardsDesign = {
         badgesCol: "pointer-events-none absolute left-3 top-3 z-20 flex max-w-[70%] flex-col gap-1",
         weightPill:
             "inline-flex items-center bg-black/70 px-2.5 py-1 text-[10px] font-semibold tabular-nums text-app-canvas-fg backdrop-blur",
-        tagsRow: "flex flex-wrap gap-1",
-        tagPill: "inline-flex items-center px-2 py-0.5 text-[10px] font-medium backdrop-blur",
         favFab: "absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center border border-transparent bg-black/45 text-app-canvas-fg backdrop-blur transition-[transform,box-shadow,border-color,color] duration-300 ease-out hover:border-app-accent/60 hover:text-app-accent",
         favFabActive: "border-app-accent/60 text-app-accent",
         favFabIcon:
@@ -154,7 +142,6 @@ export const catalogCardsDesign = {
         weightInline: "shrink-0 text-[11px] font-semibold tabular-nums text-app-canvas-fg/85",
         setBadgeInline:
             "shrink-0 inline-flex w-fit items-center border border-violet-400/50 bg-violet-500/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-violet-100",
-        primaryTagInline: "self-start",
         actionsBar: "flex w-full min-w-0 shrink-0 flex-nowrap items-center gap-2",
         favBtn: "flex h-9 w-9 shrink-0 items-center justify-center border border-transparent bg-black/45 text-app-canvas-fg backdrop-blur transition hover:border-app-accent/60 hover:text-app-accent",
         favBtnActive: "border-app-accent/60 text-app-accent",

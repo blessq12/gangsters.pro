@@ -1,4 +1,4 @@
-import { computed, inject, onMounted, ref, unref, watch } from "vue";
+import { computed, inject, onBeforeUnmount, onMounted, ref, unref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useCatalogStore } from "../store";
 import { getProductNutritionNumbers, hasProductNutrition } from "../domain/productView";
@@ -6,7 +6,7 @@ import { CatalogSearchActionSourceKey } from "./search";
 import { useCheckoutSession } from "../../checkout/application/session";
 import { useCheckoutStore } from "../../checkout/store";
 import { useFavoritesStore } from "../../client/store/favoritesStore";
-import { DOMAIN_EVENTS, emitDomainEvent } from "../../../platform/domainEvents";
+import { DOMAIN_EVENTS, emitDomainEvent, subscribeDomainEvent } from "../../../platform/domainEvents";
 
 function pickSetLinesSource(product) {
     const topLevel = Array.isArray(product?.lines) ? product.lines : [];
@@ -93,10 +93,17 @@ export function useCatalogItemDisplay(productSource) {
                 const productId = line.product_id ?? line.productId ?? null;
                 if (productId == null) return null;
 
+                const sizeLabel = String(line.size_label || line.size_code || "").trim();
+                const baseName = resolveLineProductName(line, catalogProductNameById.value);
                 return {
                     productId: Number(productId),
                     quantity: Number(line.quantity) || 0,
-                    productName: resolveLineProductName(line, catalogProductNameById.value),
+                    productName:
+                        sizeLabel !== "" && baseName && !baseName.includes(` · ${sizeLabel}`)
+                            ? `${baseName} · ${sizeLabel}`
+                            : baseName,
+                    sizeCode: line.size_code ?? null,
+                    sizeLabel: sizeLabel !== "" ? sizeLabel : null,
                 };
             })
             .filter(Boolean);
@@ -136,31 +143,6 @@ export function useCatalogItemDisplay(productSource) {
     };
 }
 
-function normalizeProductTags(product) {
-    const tags =
-        (Array.isArray(product?.tags) && product.tags) ||
-        (Array.isArray(product?.raw?.tags) && product.raw.tags) ||
-        (Array.isArray(product?.raw?.product_tags) && product.raw.product_tags) ||
-        [];
-
-    if (!Array.isArray(tags)) return [];
-
-    return tags
-        .map((tag) => {
-            const code = String(tag?.code || "").trim();
-            if (!code) return null;
-
-            return {
-                code,
-                label: String(tag?.label || code).trim(),
-                color: String(tag?.color || "amber")
-                    .trim()
-                    .toLowerCase(),
-            };
-        })
-        .filter(Boolean);
-}
-
 export function useCatalogCardView(productSource) {
     const product = computed(() => unref(productSource) ?? null);
 
@@ -192,8 +174,6 @@ export function useCatalogCardView(productSource) {
         return `${px}% ${py}%`;
     });
 
-    const primaryTag = computed(() => normalizeProductTags(product.value)[0] ?? null);
-
     const { isSet, isProduct, setCountLabel } = useCatalogItemDisplay(product);
 
     return {
@@ -201,7 +181,6 @@ export function useCatalogCardView(productSource) {
         primaryThumb,
         imageSrcset,
         imageObjectPosition,
-        primaryTag,
         isSet,
         isProduct,
         setCountLabel,
@@ -257,8 +236,17 @@ export function useProductMeta(productSource) {
 
 export function useCatalogPageModel() {
     const catalogStore = useCatalogStore();
-    const { menuSections, menuProducts, categoryTabs, tagTabs, loading } =
-        storeToRefs(catalogStore);
+    const { menuSections, menuProducts, categoryTabs, loading } = storeToRefs(catalogStore);
+
+    const showProductDetailModal = ref(false);
+
+    const openProductDetail = (product) => {
+        if (!product) {
+            return;
+        }
+        catalogStore.setSelectedProduct(product);
+        showProductDetailModal.value = true;
+    };
 
     onMounted(() => {
         if (!catalogStore.hasLoaded && !catalogStore.loading) {
@@ -266,12 +254,19 @@ export function useCatalogPageModel() {
         }
     });
 
-    const showProductDetailModal = ref(false);
-
-    const openProductDetail = (product) => {
-        catalogStore.setSelectedProduct(product);
-        showProductDetailModal.value = true;
-    };
+    const unsubProductDetail = subscribeDomainEvent(
+        DOMAIN_EVENTS.PRODUCT_DETAIL_REQUESTED,
+        (payload) => {
+            const product = payload?.product ?? null;
+            if (!product) {
+                return;
+            }
+            openProductDetail(product);
+        },
+    );
+    onBeforeUnmount(() => {
+        unsubProductDetail();
+    });
 
     watch(showProductDetailModal, (isOpen) => {
         if (!isOpen) {
@@ -284,10 +279,6 @@ export function useCatalogPageModel() {
         set: (value) => catalogStore.setSelectedCategoryId(value),
     });
 
-    const selectedTag = computed({
-        get: () => catalogStore.selectedTag,
-        set: (value) => catalogStore.setSelectedTag(value),
-    });
     const desktopCardsPerRow = computed({
         get: () => catalogStore.desktopCardsPerRow,
         set: (value) => catalogStore.setDesktopCardsPerRow(value),
@@ -305,20 +296,18 @@ export function useCatalogPageModel() {
         showProductDetailModal,
         openProductDetail,
         selectedCategoryId,
-        selectedTag,
         desktopCardsPerRow,
         mobileCardViewMode,
         menuSections,
         menuProducts,
         categoryTabs,
-        tagTabs,
         selectedProduct,
         loading,
         catalogEmptyMessage,
     };
 }
 
-export function useProductActions(productSource) {
+export function useProductActions(productSource, sizeSource = null) {
     const checkoutStore = useCheckoutStore();
     const cartReadModel = useCheckoutSession();
     const favoritesStore = useFavoritesStore();
@@ -327,37 +316,70 @@ export function useProductActions(productSource) {
 
     const product = computed(() => unref(productSource) ?? null);
     const productId = computed(() => product.value?.id ?? null);
+    const selectedSize = computed(() => {
+        const raw = sizeSource != null ? unref(sizeSource) : null;
+        if (!raw || typeof raw !== "object") {
+            return null;
+        }
+        const code = String(raw.code || raw.size_code || "").trim();
+        return code !== "" ? raw : null;
+    });
+    const requiresSize = computed(() => Boolean(product.value?.hasSizeGrid));
 
-    const qtyInCart = computed(() =>
-        productId.value ? cartReadModel.quantityByProduct(productId.value) : 0,
-    );
+    const qtyInCart = computed(() => {
+        if (!productId.value) return 0;
+        const sizeCode = selectedSize.value?.code ?? selectedSize.value?.size_code ?? null;
+        return cartReadModel.quantityByProduct(productId.value, sizeCode);
+    });
 
     const isFav = computed(() =>
         productId.value ? favoritesStore.isFavorite(productId.value) : false,
     );
 
-    const addToCart = async (qty = 1) => {
-        if (!productId.value) return;
+    const addToCart = async (qty = 1, options = null) => {
+        if (!productId.value) return false;
+        if (requiresSize.value && !options?.size_code && !selectedSize.value) {
+            return false;
+        }
+        const size =
+            options?.size_code != null
+                ? {
+                      size_code: options.size_code,
+                      size_label: options.size_label ?? options.size_code,
+                      unitPrice: options.unitPrice ?? options.unit_price ?? null,
+                  }
+                : selectedSize.value
+                  ? {
+                        size_code: selectedSize.value.code,
+                        size_label: selectedSize.value.label,
+                        unitPrice: selectedSize.value.price,
+                    }
+                  : null;
         emitDomainEvent(DOMAIN_EVENTS.CART_ADD_REQUESTED, {
             product: product.value,
             qty,
             source: cartEventSource,
+            size_code: size?.size_code ?? null,
         });
-        await checkoutStore.addToCart(product.value, qty);
+        await checkoutStore.addToCart(product.value, qty, size);
+        return true;
     };
 
     const incrementCart = async () => {
         if (!productId.value) return;
+        const sizeCode = selectedSize.value?.code ?? null;
         emitDomainEvent(DOMAIN_EVENTS.CART_INCREMENT_REQUESTED, {
             productId: productId.value,
             source: cartEventSource,
+            size_code: sizeCode,
         });
-        await checkoutStore.incrementCart(productId.value);
+        await checkoutStore.incrementCart(productId.value, sizeCode);
     };
 
     const decrementCart = async () => {
         if (!productId.value) return;
-        await checkoutStore.decrementCart(productId.value);
+        const sizeCode = selectedSize.value?.code ?? null;
+        await checkoutStore.decrementCart(productId.value, sizeCode);
     };
 
     const toggleFavorite = () => {
@@ -376,6 +398,7 @@ export function useProductActions(productSource) {
         productId,
         qtyInCart,
         isFav,
+        requiresSize,
         addToCart,
         incrementCart,
         decrementCart,

@@ -193,6 +193,7 @@ final class KitchenTicket
                 orderId: $this->orderId,
                 ticketId: $this->id,
                 startedAt: $this->startedAt,
+                employeeId: $employeeId,
             ));
         }
     }
@@ -400,6 +401,7 @@ final class KitchenTicket
                 orderId: $this->orderId,
                 ticketId: $this->id,
                 completedAt: $this->completedAt,
+                employeeId: $employeeId,
             ));
         }
     }

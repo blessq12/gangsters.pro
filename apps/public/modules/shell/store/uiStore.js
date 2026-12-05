@@ -31,6 +31,12 @@ export const useUiStore = defineStore("ui", {
         giftAutoPromptDismissed: false,
         showClosedForOrdersModal: false,
         catalogSearchOpen: false,
+        /** Компактный выбор размера порции (не ProductDetail). */
+        showSizePickerModal: false,
+        sizePickerProduct: null,
+        sizePickerPreselectCode: null,
+        /** Смена размера существующей линии: { productId, sizeCode, qty }. */
+        sizePickerReplace: null,
     }),
     getters: {
         resolvedDockBadges:
@@ -165,6 +171,31 @@ export const useUiStore = defineStore("ui", {
         closeCatalogSearch() {
             this.catalogSearchOpen = false;
         },
+        /**
+         * @param {{
+         *   product: object,
+         *   preselectCode?: string|null,
+         *   replace?: { productId: number, sizeCode: string|null, qty: number }|null,
+         * }} options
+         */
+        openSizePicker({ product, preselectCode = null, replace = null } = {}) {
+            if (!product || !product.id) {
+                return;
+            }
+            this.sizePickerProduct = product;
+            this.sizePickerPreselectCode =
+                preselectCode != null && String(preselectCode).trim() !== ""
+                    ? String(preselectCode).trim()
+                    : null;
+            this.sizePickerReplace = replace && typeof replace === "object" ? replace : null;
+            this.showSizePickerModal = true;
+        },
+        closeSizePicker() {
+            this.showSizePickerModal = false;
+            this.sizePickerProduct = null;
+            this.sizePickerPreselectCode = null;
+            this.sizePickerReplace = null;
+        },
         resetGiftAutoPromptDismissed() {
             this.giftAutoPromptDismissed = false;
         },
@@ -229,6 +260,10 @@ export const useUiStore = defineStore("ui", {
             this.giftAutoPromptDismissed = false;
             this.showClosedForOrdersModal = false;
             this.catalogSearchOpen = false;
+            this.showSizePickerModal = false;
+            this.sizePickerProduct = null;
+            this.sizePickerPreselectCode = null;
+            this.sizePickerReplace = null;
             if (typeof window !== "undefined") {
                 window.localStorage.removeItem(UI_STORAGE_KEY);
             }

@@ -56,7 +56,12 @@ const sheetId = computed(() => {
     return Number.isFinite(id) && id > 0 ? id : null;
 });
 
+/** Филиал листа из API; fallback — филиал смены курьера. */
 const branchId = computed(() => {
+    const fromSheet = Number(sheet.value?.branch_id);
+    if (Number.isFinite(fromSheet) && fromSheet > 0) {
+        return fromSheet;
+    }
     const raw = employee.value?.branch_id;
     const id = Number(raw);
     return Number.isFinite(id) && id > 0 ? id : null;
@@ -64,6 +69,7 @@ const branchId = computed(() => {
 
 const mapOrders = computed(() => {
     const stops = Array.isArray(sheet.value?.stops) ? sheet.value.stops : [];
+    const city = String(branchCity.value || "").trim();
     return stops.map((stop) => {
         const order = stop?.order ?? null;
         const address = order?.address ?? order?.delivery?.address ?? null;
@@ -73,7 +79,8 @@ const mapOrders = computed(() => {
             subtitle: String(order?.client?.name ?? "").trim() || `Остановка ${stop.position}`,
             street: address?.street ? String(address.street) : "",
             house: address?.house ? String(address.house) : "",
-            city: address?.city ? String(address.city) : branchCity.value,
+            // Город всегда филиала — не address.city из payload.
+            city,
             latitude: address?.lat ?? address?.latitude ?? null,
             longitude: address?.lng ?? address?.longitude ?? null,
         };
@@ -93,14 +100,14 @@ function clientPhoneHref(phone) {
 async function load() {
     if (!sheetId.value) {
         sheet.value = null;
-        toast.error("Некорректный лист");
+        toast.error("Некорректный лист", { context: "delivery" });
         return;
     }
     try {
         sheet.value = await detailApi.run(() => getRouteSheet(sheetId.value));
     } catch (err) {
         sheet.value = null;
-        toast.error(err instanceof Error ? err.message : "Не удалось открыть лист");
+        toast.error(err instanceof Error ? err.message : "Не удалось открыть лист", { context: "delivery" });
     }
 }
 
@@ -128,7 +135,7 @@ async function confirmDelivered() {
         return;
     }
     if (!deliverPaymentMethod.value) {
-        toast.error("Выбери способ оплаты");
+        toast.error("Выбери способ оплаты", { context: "delivery" });
         return;
     }
     const orderId = deliverOrderId.value;
@@ -140,9 +147,9 @@ async function confirmDelivered() {
                 payment_method: deliverPaymentMethod.value,
             }),
         );
-        toast.success("Доставлен");
+        toast.success("Доставлен", { context: "delivery" });
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось закрыть остановку");
+        toast.error(err instanceof Error ? err.message : "Не удалось закрыть остановку", { context: "delivery" });
     }
 }
 
@@ -154,7 +161,7 @@ function askWriteOff(orderId) {
 
 async function confirmWriteOff() {
     if (!String(writeOffReason.value).trim()) {
-        toast.error("Нужна причина списания");
+        toast.error("Нужна причина списания", { context: "delivery" });
         return;
     }
     if (!sheetId.value || !writeOffOrderId.value) {
@@ -169,9 +176,9 @@ async function confirmWriteOff() {
                 reason: writeOffReason.value.trim(),
             }),
         );
-        toast.success("Списан");
+        toast.success("Списан", { context: "delivery" });
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось списать заказ");
+        toast.error(err instanceof Error ? err.message : "Не удалось списать заказ", { context: "delivery" });
     }
 }
 
@@ -206,10 +213,10 @@ async function toggleMapFullscreen() {
         } else if (el.webkitRequestFullscreen) {
             el.webkitRequestFullscreen();
         } else {
-            toast.error("Полноэкранный режим недоступен на этом устройстве");
+            toast.error("Полноэкранный режим недоступен на этом устройстве", { context: "delivery" });
         }
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось открыть карту на весь экран");
+        toast.error(err instanceof Error ? err.message : "Не удалось открыть карту на весь экран", { context: "delivery" });
     }
 }
 
@@ -230,6 +237,10 @@ watch(sheetId, () => {
     load();
 });
 
+watch(branchId, () => {
+    loadBranchCity();
+});
+
 onMounted(async () => {
     fullscreenSupported.value = Boolean(
         document.documentElement.requestFullscreen ||
@@ -240,7 +251,8 @@ onMounted(async () => {
     if (!auth.bootstrapped) {
         await auth.bootstrap();
     }
-    await Promise.all([loadBranchCity(), load()]);
+    await load();
+    await loadBranchCity();
 });
 
 onBeforeUnmount(() => {

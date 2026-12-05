@@ -59,8 +59,13 @@ export const catalogModalDesign = {
             "whitespace-nowrap text-xs font-medium tabular-nums text-app-canvas-fg/55 line-through sm:text-sm",
         priceHeaderBtn:
             "inline-flex shrink-0 items-center whitespace-nowrap text-base font-bold tabular-nums text-app-accent transition-transform duration-200 hover:scale-[1.02] sm:text-xl lg:text-2xl",
-        tagsRow: "mb-2 flex flex-wrap gap-1.5",
-        tagPill: "inline-flex items-center px-2 py-0.5 text-[11px] font-medium backdrop-blur",
+        sizeChipsRow: "mb-3 flex flex-wrap gap-2",
+        sizeChip:
+            "inline-flex min-h-10 flex-col items-start justify-center border border-app-canvas-fg/25 bg-black/35 px-3 py-1.5 text-left transition-colors hover:border-app-accent/60",
+        sizeChipActive: "border-app-accent bg-app-accent/20 text-app-accent",
+        sizeChipLabel: "text-xs font-semibold text-app-canvas-fg sm:text-sm",
+        sizeChipMeta: "text-[11px] tabular-nums text-app-canvas-fg/70",
+        sizeChipMetaActive: "text-app-accent/90",
         controlsRow: "flex w-full min-w-0 shrink-0 flex-nowrap items-center justify-start gap-2",
         actionIsland:
             "relative flex w-fit shrink-0 flex-nowrap items-center gap-1.5 bg-black/45 px-2 py-1 backdrop-blur-xl",

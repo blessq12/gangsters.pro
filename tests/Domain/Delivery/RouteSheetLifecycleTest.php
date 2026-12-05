@@ -52,6 +52,7 @@ final class RouteSheetLifecycleTest extends TestCase
         $this->assertInstanceOf(RouteSheetTaken::class, $events[0]);
         $this->assertSame(7, $events[0]->courierId);
         $this->assertSame([10], $events[0]->orderIds);
+        $this->assertNull($events[0]->actorEmployeeId);
     }
 
     public function test_try_complete_когда_есть_pending_noop(): void

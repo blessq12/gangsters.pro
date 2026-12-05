@@ -31,7 +31,5 @@ interface TechCardRepository
      */
     public function save(TechCard $techCard): void;
 
-    public function deleteByProductId(int $productId): void;
-
     public function deleteByProductAndSize(int $productId, ?string $sizeCode): void;
 }

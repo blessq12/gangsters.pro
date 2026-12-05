@@ -6,6 +6,7 @@ import { getQueue, markTicketLineDone, startTicketLine } from "../../../api/prod
 import { useApi } from "../../../shell/composables/useApi.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
+import { onOpsNotification } from "../../../shell/realtime/opsRealtimeBus.js";
 import { useAuthStore } from "../../../shell/store/authStore.js";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
@@ -67,7 +68,8 @@ const lineColumns = [
 
 /** @type {ReturnType<typeof setInterval>|null} */
 let pollTimer = null;
-const POLL_MS = 12000;
+/** Safety-net: realtime primary; poll реже. */
+const POLL_MS = 20000;
 
 /**
  * @param {string|undefined} status
@@ -136,7 +138,7 @@ async function load(silent = false) {
         }));
     } catch (err) {
         if (!silent) {
-            toast.error(err instanceof Error ? err.message : "Не удалось загрузить очередь");
+            toast.error(err instanceof Error ? err.message : "Не удалось загрузить очередь", { context: "kitchen" });
         }
     }
 }
@@ -187,10 +189,10 @@ async function onStartLine(line) {
     }
     try {
         await actionApi.run(() => startTicketLine(line.order_id, line.id));
-        toast.success("Взято в работу");
+        toast.success("Взято в работу", { context: "kitchen" });
         await load(true);
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось взять в работу");
+        toast.error(err instanceof Error ? err.message : "Не удалось взять в работу", { context: "kitchen" });
     }
 }
 
@@ -203,10 +205,10 @@ async function onDoneLine(line) {
     }
     try {
         await actionApi.run(() => markTicketLineDone(line.order_id, line.id));
-        toast.success("Позиция готова");
+        toast.success("Позиция готова", { context: "kitchen" });
         await load(true);
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось отметить позицию");
+        toast.error(err instanceof Error ? err.message : "Не удалось отметить позицию", { context: "kitchen" });
     }
 }
 
@@ -232,12 +234,20 @@ watch(tab, () => {
     restartPoll();
 });
 
+/** @type {null | (() => void)} */
+let stopOps = null;
+
 onMounted(async () => {
     if (!auth.bootstrapped) {
         await auth.bootstrap();
     }
     await load();
     restartPoll();
+    stopOps = onOpsNotification((payload) => {
+        if (String(payload?.context || "") === "kitchen") {
+            load(true);
+        }
+    });
 });
 
 onUnmounted(() => {
@@ -245,6 +255,8 @@ onUnmounted(() => {
         clearInterval(pollTimer);
         pollTimer = null;
     }
+    stopOps?.();
+    stopOps = null;
 });
 </script>
 

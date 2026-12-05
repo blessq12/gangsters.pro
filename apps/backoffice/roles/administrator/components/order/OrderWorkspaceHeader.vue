@@ -6,7 +6,16 @@ defineProps({
     title: { type: String, required: true },
     statusLabel: { type: String, default: "" },
     statusVariant: { type: String, default: "neutral" },
-    modeLabel: { type: String, default: "" },
+    /**
+     * Отдельный badge «Предзаказ» — только если status уже не preorder,
+     * но слот задан. Экран передаёт пустую строку при антидубле.
+     */
+    preorderLabel: { type: String, default: "" },
+    /** Время слота рядом со status / badge */
+    preorderTime: { type: String, default: "" },
+    /** «через …» / «просрочен …» — только status===preorder; inline после времени */
+    preorderRemaining: { type: String, default: "" },
+    preorderOverdue: { type: Boolean, default: false },
     backLabel: { type: String, default: "Назад" },
     primaryLabel: { type: String, default: "" },
     primaryDisabled: { type: Boolean, default: false },
@@ -19,39 +28,56 @@ defineEmits(["back", "primary", "secondary", "command"]);
 </script>
 
 <template>
-    <div class="space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-3">
-                <UiButton class="!bg-white/10 !text-bo-fg" @click="$emit('back')">
-                    {{ backLabel }}
-                </UiButton>
-                <h1 class="text-lg font-semibold tracking-tight text-bo-fg">
-                    {{ title }}
-                </h1>
-                <UiBadge v-if="statusLabel" :variant="statusVariant" :text="statusLabel" />
-                <UiBadge v-if="modeLabel" variant="neutral" :text="modeLabel" />
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <slot name="actions" />
-                <UiButton
-                    v-for="command in commands"
-                    :key="command.id"
-                    :disabled="commandsDisabled"
-                    @click="$emit('command', command.id)"
+    <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <UiButton class="!bg-white/10 !text-bo-fg shrink-0" @click="$emit('back')">
+                {{ backLabel }}
+            </UiButton>
+            <h1 class="text-lg font-semibold tracking-tight text-bo-fg">
+                {{ title }}
+            </h1>
+            <UiBadge v-if="statusLabel" :variant="statusVariant" :text="statusLabel" />
+            <UiBadge v-if="preorderLabel" variant="warning" :text="preorderLabel" />
+            <span
+                v-if="preorderTime || preorderRemaining"
+                class="inline-flex flex-wrap items-baseline gap-x-1 text-sm tabular-nums text-bo-fg"
+            >
+                <span v-if="preorderTime" class="font-medium">{{ preorderTime }}</span>
+                <span
+                    v-if="preorderTime && preorderRemaining"
+                    class="text-bo-muted"
+                    aria-hidden="true"
+                    >·</span
                 >
-                    {{ command.label }}
-                </UiButton>
-                <UiButton
-                    v-if="secondaryLabel"
-                    class="!bg-white/10 !text-bo-fg"
-                    @click="$emit('secondary')"
+                <span
+                    v-if="preorderRemaining"
+                    class="text-xs"
+                    :class="preorderOverdue ? 'text-red-300' : 'text-bo-muted'"
                 >
-                    {{ secondaryLabel }}
-                </UiButton>
-                <UiButton v-if="primaryLabel" :disabled="primaryDisabled" @click="$emit('primary')">
-                    {{ primaryLabel }}
-                </UiButton>
-            </div>
+                    {{ preorderRemaining }}
+                </span>
+            </span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <slot name="actions" />
+            <UiButton
+                v-for="command in commands"
+                :key="command.id"
+                :disabled="commandsDisabled"
+                @click="$emit('command', command.id)"
+            >
+                {{ command.label }}
+            </UiButton>
+            <UiButton
+                v-if="secondaryLabel"
+                class="!bg-white/10 !text-bo-fg"
+                @click="$emit('secondary')"
+            >
+                {{ secondaryLabel }}
+            </UiButton>
+            <UiButton v-if="primaryLabel" :disabled="primaryDisabled" @click="$emit('primary')">
+                {{ primaryLabel }}
+            </UiButton>
         </div>
     </div>
 </template>

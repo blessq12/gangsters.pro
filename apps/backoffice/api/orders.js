@@ -74,10 +74,6 @@ export function cancelOrder(id) {
     });
 }
 
-/**
- * @param {number|string} id
- * @param {{ branch_id: number }} data
- */
 /** @param {number|string} id */
 export function completePickup(id) {
     return request("POST", `/orders/${id}/complete-pickup`);

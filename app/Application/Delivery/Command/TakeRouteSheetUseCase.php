@@ -32,7 +32,7 @@ final class TakeRouteSheetUseCase
             $this->couriers->assertActiveCourier($dto->courierId);
 
             $sheet = $this->requireSheet($dto->sheetId);
-            $sheet = $sheet->take($dto->courierId);
+            $sheet = $sheet->take($dto->courierId, $dto->actorEmployeeId);
             $this->sheets->save($sheet);
             $this->events->publish($sheet);
 

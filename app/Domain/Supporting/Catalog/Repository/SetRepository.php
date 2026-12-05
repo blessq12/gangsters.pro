@@ -21,11 +21,6 @@ interface SetRepository
      */
     public function listAll(): array;
 
-    /**
-     * @return list<Set>
-     */
-    public function listActive(): array;
-
     public function save(Set $set): void;
 
     public function delete(int $id): void;

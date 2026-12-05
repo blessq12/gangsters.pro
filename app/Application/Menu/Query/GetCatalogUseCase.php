@@ -4,13 +4,10 @@ namespace App\Application\Menu\Query;
 
 use App\Domain\Supporting\Catalog\Entity\Category;
 use App\Domain\Supporting\Catalog\Entity\Set;
-use App\Domain\Supporting\Catalog\Entity\Tag;
 use App\Domain\Supporting\Catalog\Repository\CategoryRepository;
 use App\Domain\Supporting\Catalog\Repository\ProductTagRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
-use App\Domain\Supporting\Catalog\Repository\TagRepository;
 use App\Domain\Supporting\Catalog\SystemTagCodes;
-use App\Domain\Supporting\Menu\Entity\BranchCategoryEntry;
 use App\Domain\Supporting\Menu\Entity\BranchCategoryPlacement;
 use App\Domain\Supporting\Menu\Entity\BranchMenuItem;
 use App\Domain\Supporting\Menu\Entity\BranchSetOffer;
@@ -19,27 +16,24 @@ use App\Domain\Supporting\Menu\Port\MenuBranchLookupPort;
 use App\Domain\Supporting\Menu\Port\MenuCatalogLookupPort;
 use App\Domain\Supporting\Menu\Repository\BranchCategoryEntryRepository;
 use App\Domain\Supporting\Menu\Repository\BranchCategoryPlacementRepository;
-use App\Domain\Supporting\Menu\Repository\BranchEntryTagRepository;
 use App\Domain\Supporting\Menu\Repository\BranchMenuRepository;
 use App\Domain\Supporting\Menu\Repository\BranchSetOfferRepository;
 use App\Shared\ValueObject\Money;
 
 /**
  * Публичное меню филиала.
- * Catalog: Category/Tag/Set (+состав). Menu: placement/entries/offers/tag assigns + product prices.
- * Вид узла (обычный / сопутствующий / только пулы офферов) — из системных тегов товаров узла.
+ * Catalog: Category/Set (+состав). Menu: placement/entries/offers + product prices.
+ * Системные теги товара — только внутренняя классификация узлов (не в JSON витрины).
  */
 final class GetCatalogUseCase
 {
     public function __construct(
         private readonly MenuBranchLookupPort $branches,
         private readonly CategoryRepository $categories,
-        private readonly TagRepository $tags,
         private readonly SetRepository $sets,
         private readonly BranchCategoryPlacementRepository $placements,
         private readonly BranchCategoryEntryRepository $entries,
         private readonly BranchSetOfferRepository $setOffers,
-        private readonly BranchEntryTagRepository $entryTags,
         private readonly BranchMenuRepository $menu,
         private readonly MenuCatalogLookupPort $catalog,
         private readonly ProductTagRepository $productTags,
@@ -57,7 +51,6 @@ final class GetCatalogUseCase
         $this->branches->assertBranchActive($branchId);
 
         $menuByProductId = $this->indexMenu($this->menu->listAvailableByBranch($branchId));
-        $tagById = $this->indexTags($this->tags->listActive());
         $categoryById = $this->indexCategories($this->categories->listActive());
         $offerBySetId = $this->indexOffers($this->setOffers->listAvailableByBranch($branchId));
 
@@ -75,7 +68,6 @@ final class GetCatalogUseCase
                 $branchId,
                 $category,
                 $placement,
-                $tagById,
                 $menuByProductId,
                 $offerBySetId,
             );
@@ -179,7 +171,6 @@ final class GetCatalogUseCase
         int $branchId,
         Category $category,
         BranchCategoryPlacement $placement,
-        array $tagById,
         array $menuByProductId,
         array $offerBySetId,
     ): array {
@@ -200,9 +191,6 @@ final class GetCatalogUseCase
 
         $productsById = $this->catalog->presentActiveProductsByIds($productIds);
         $setsById = $this->indexSets($this->sets->findByIds($setIds));
-
-        $productTagIds = $this->entryTags->findTagIdsForEntries($branchId, BranchMenuEntryKind::Product, $productIds);
-        $setTagIds = $this->entryTags->findTagIdsForEntries($branchId, BranchMenuEntryKind::Set, $setIds);
 
         $lineProductIds = [];
         foreach ($setsById as $set) {
@@ -228,8 +216,7 @@ final class GetCatalogUseCase
                 ) {
                     continue;
                 }
-                $tags = $this->resolveTags($setTagIds[$set->id()] ?? [], $tagById);
-                $items[] = $this->presentSet($set, $offer, $tags, $lineNames, $lineWeights);
+                $items[] = $this->presentSet($set, $offer, $lineNames, $lineWeights);
 
                 continue;
             }
@@ -239,8 +226,7 @@ final class GetCatalogUseCase
             if ($offers === [] || $product === null) {
                 continue;
             }
-            $tags = $this->resolveTags($productTagIds[$link->entryId()] ?? [], $tagById);
-            $product['tags'] = $tags;
+            unset($product['tags']);
             $sizeGrid = is_array($product['size_grid'] ?? null) ? $product['size_grid'] : [];
             if ($sizeGrid !== []) {
                 $sizes = $this->presentSizedOffers($sizeGrid, $offers);
@@ -283,7 +269,6 @@ final class GetCatalogUseCase
     }
 
     /**
-     * @param  list<array{code: string, label: string, color: string}>  $tags
      * @param  array<int, string>  $lineNames
      * @param  array<int, int|null>  $lineWeights
      * @return array<string, mixed>
@@ -291,7 +276,6 @@ final class GetCatalogUseCase
     private function presentSet(
         Set $set,
         BranchSetOffer $offer,
-        array $tags,
         array $lineNames,
         array $lineWeights,
     ): array {
@@ -313,7 +297,6 @@ final class GetCatalogUseCase
             'slug' => $set->slug(),
             'description' => $set->description(),
             'status' => $set->status()->value,
-            'tags' => $tags,
             'composition' => $composition,
             'lines' => $composition,
             'price' => [
@@ -321,29 +304,6 @@ final class GetCatalogUseCase
                 'currency' => Money::CURRENCY,
             ],
         ];
-    }
-
-    /**
-     * @param  list<int>  $tagIds
-     * @param  array<int, Tag>  $tagById
-     * @return list<array{code: string, label: string, color: string}>
-     */
-    private function resolveTags(array $tagIds, array $tagById): array
-    {
-        $tags = [];
-        foreach ($tagIds as $tagId) {
-            $tag = $tagById[$tagId] ?? null;
-            if ($tag === null || ! $tag->isActive()) {
-                continue;
-            }
-            $tags[] = [
-                'code' => $tag->code(),
-                'label' => $tag->label(),
-                'color' => $tag->color(),
-            ];
-        }
-
-        return $tags;
     }
 
     /**
@@ -397,20 +357,6 @@ final class GetCatalogUseCase
         }
 
         return $sizes;
-    }
-
-    /**
-     * @param  list<Tag>  $tags
-     * @return array<int, Tag>
-     */
-    private function indexTags(array $tags): array
-    {
-        $indexed = [];
-        foreach ($tags as $tag) {
-            $indexed[$tag->id()] = $tag;
-        }
-
-        return $indexed;
     }
 
     /**

@@ -10,5 +10,6 @@ final readonly class KitchenTicketCompleted
         public int $orderId,
         public int $ticketId,
         public DateTimeImmutable $completedAt,
+        public int $employeeId,
     ) {}
 }

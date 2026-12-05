@@ -156,10 +156,14 @@ final class DeliveryController extends Controller
             'courier_id' => ['required', 'integer', 'min:1'],
         ]);
 
+        $user = $request->user();
+        $actorId = $user instanceof EmployeeModel ? (int) $user->id : null;
+
         try {
             $result = $useCase->execute(new TakeRouteSheetDto(
                 sheetId: $id,
                 courierId: (int) $validated['courier_id'],
+                actorEmployeeId: $actorId,
             ));
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);

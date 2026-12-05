@@ -81,6 +81,7 @@ final class KitchenTicketMapper
                 packedAt: $lineRow->packed_at !== null
                     ? DateTimeImmutable::createFromInterface($lineRow->packed_at)
                     : null,
+                packOnly: (bool) ($lineRow->pack_only ?? false),
                 setId: $setId,
                 setName: $setName,
                 setRef: $setRef,
@@ -122,6 +123,7 @@ final class KitchenTicketMapper
                 'name' => $line->name(),
                 'quantity' => $line->quantity(),
                 'is_hot' => $line->isHot(),
+                'pack_only' => $line->isPackOnly(),
                 'set_id' => $line->setId(),
                 'set_name' => $line->setName(),
                 'set_ref' => $line->setRef(),

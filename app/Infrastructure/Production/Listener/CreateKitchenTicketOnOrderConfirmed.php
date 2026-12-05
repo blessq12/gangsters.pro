@@ -8,7 +8,7 @@ use App\Domain\Core\Production\Entity\KitchenTicket;
 use App\Domain\Core\Production\Repository\KitchenTicketRepository;
 
 /**
- * Order подтверждён → KitchenTicket (сеты раскрыты в товарные линии).
+ * Order подтверждён → KitchenTicket (кухня + pack-only комплектные).
  */
 final class CreateKitchenTicketOnOrderConfirmed
 {
@@ -25,7 +25,10 @@ final class CreateKitchenTicketOnOrderConfirmed
             return;
         }
 
-        $lines = $this->expander->expand($event->branchId, $event->productionLines);
+        $lines = [
+            ...$this->expander->expand($event->branchId, $event->productionLines),
+            ...$this->expander->packOnlyComplements($event->packingComplements),
+        ];
         if ($lines === []) {
             return;
         }

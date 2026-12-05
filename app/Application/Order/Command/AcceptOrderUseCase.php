@@ -35,7 +35,7 @@ final class AcceptOrderUseCase
             }
 
             $order->accept();
-            $order->confirm();
+            $order->confirm($dto->actorEmployeeId);
             $this->orders->save($order);
             $this->events->publish($order);
 

@@ -5,6 +5,7 @@ import { acceptOrder, completePickup, listOrders } from "../../../api/orders.js"
 import { useApi } from "../../../shell/composables/useApi.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
+import { onOpsNotification } from "../../../shell/realtime/opsRealtimeBus.js";
 import PeriodRangePicker from "../../../shell/components/PeriodRangePicker.vue";
 import ShellIcon from "../../../shell/components/ShellIcon.vue";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
@@ -178,7 +179,7 @@ async function load() {
         statusCounts.value = counts && typeof counts === "object" ? counts : {};
         applyPayload(payload, mapListRow);
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось загрузить заказы");
+        toast.error(err instanceof Error ? err.message : "Не удалось загрузить заказы", { context: "orders" });
     }
 }
 
@@ -239,10 +240,10 @@ async function submitPending() {
     try {
         if (action === "confirm") {
             await actionApi.run(() => acceptOrder(orderId));
-            toast.success("Заказ подтверждён. Тикет и платёж созданы.");
+            toast.success("Заказ подтверждён. Тикет и платёж созданы.", { context: "orders" });
         } else if (action === "pickup") {
             await actionApi.run(() => completePickup(orderId));
-            toast.success("Заказ выдан. Платёж оплачен.");
+            toast.success("Заказ выдан. Платёж оплачен.", { context: "orders" });
         } else {
             const _exhaustive = action;
             void _exhaustive;
@@ -250,7 +251,7 @@ async function submitPending() {
         }
         await load();
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось выполнить действие");
+        toast.error(err instanceof Error ? err.message : "Не удалось выполнить действие", { context: "orders" });
     }
 }
 
@@ -285,6 +286,9 @@ watch(
         }
     },
 );
+/** @type {null | (() => void)} */
+let stopOps = null;
+
 onMounted(() => {
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -295,6 +299,12 @@ onMounted(() => {
         statusFilter.value = next;
     }
     tickTimer = setInterval(refreshPreorderLabels, 30000);
+    stopOps = onOpsNotification((payload) => {
+        const ctx = String(payload?.context || "");
+        if (ctx === "orders" || ctx === "packing" || ctx === "delivery") {
+            load();
+        }
+    });
 });
 onUnmounted(() => {
     if (tickTimer) {
@@ -305,6 +315,8 @@ onUnmounted(() => {
         clearTimeout(searchTimer);
         searchTimer = null;
     }
+    stopOps?.();
+    stopOps = null;
 });
 </script>
 

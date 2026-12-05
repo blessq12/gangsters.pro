@@ -99,15 +99,17 @@ function collectSearchableParts(product, categoryNames) {
         push(raw.weight);
     }
 
-    const tags = Array.isArray(product?.tags) ? product.tags : [];
-    for (const tag of tags) {
-        push(tag?.label);
-        push(tag?.code);
-    }
-
     const lines = Array.isArray(product?.lines) ? product.lines : [];
     for (const line of lines) {
         push(line?.product_name);
+        push(line?.size_label);
+        push(line?.size_code);
+    }
+
+    const sizes = Array.isArray(product?.sizes) ? product.sizes : [];
+    for (const size of sizes) {
+        push(size?.label);
+        push(size?.code);
     }
 
     if (product?.nutrition && typeof product.nutrition === "object") {

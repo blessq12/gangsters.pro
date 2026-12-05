@@ -83,7 +83,7 @@ async function load() {
         const pool = payload?.pool && typeof payload.pool === "object" ? payload.pool : payload;
         applyPayload(pool);
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось загрузить тикеты");
+        toast.error(err instanceof Error ? err.message : "Не удалось загрузить тикеты", { context: "kitchen" });
     }
 }
 
@@ -93,7 +93,7 @@ async function openDetail(row) {
     try {
         detail.value = await detailApi.run(() => getTicket(row.order_id));
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось открыть тикет");
+        toast.error(err instanceof Error ? err.message : "Не удалось открыть тикет", { context: "kitchen" });
         detailOpen.value = false;
     }
 }
@@ -130,10 +130,10 @@ async function onPackLine(line) {
         detail.value = await actionApi.run(() =>
             markTicketLinePacked(detail.value.order_id, line.id),
         );
-        toast.success("Позиция собрана");
+        toast.success("Позиция собрана", { context: "kitchen" });
         await load();
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось отметить сборку");
+        toast.error(err instanceof Error ? err.message : "Не удалось отметить сборку", { context: "kitchen" });
     }
 }
 

@@ -109,29 +109,6 @@ export function listBranchCategories(branchId) {
     return request("GET", `/company/branches/${branchId}/categories`);
 }
 
-/**
- * @param {number|string} branchId
- * @param {{
- *   name: string,
- *   slug?: string|null,
- *   sort_order: number,
- *   is_active: boolean,
- *   items?: Array<{ entry_kind: 'product'|'set', entry_id: number, sort_order: number }>,
- * }} data
- */
-export function storeBranchCategory(branchId, data) {
-    return request("POST", `/company/branches/${branchId}/categories`, data);
-}
-
-/**
- * @param {number|string} branchId
- * @param {number|string} id
- * @param {Record<string, unknown>} data
- */
-export function updateBranchCategory(branchId, id, data) {
-    return request("PUT", `/company/branches/${branchId}/categories/${id}`, data);
-}
-
 /** @param {number|string} branchId @param {number|string} id */
 export function deleteBranchCategory(branchId, id) {
     return request("DELETE", `/company/branches/${branchId}/categories/${id}`);
@@ -154,61 +131,8 @@ export function replaceBranchCategoryItems(branchId, categoryId, items) {
 }
 
 /** @param {number|string} branchId */
-export function listBranchTags(branchId) {
-    return request("GET", `/company/branches/${branchId}/tags`);
-}
-
-/**
- * @param {number|string} branchId
- * @param {{ code: string, label: string, color: string, is_active: boolean, sort_order: number }} data
- */
-export function storeBranchTag(branchId, data) {
-    return request("POST", `/company/branches/${branchId}/tags`, data);
-}
-
-/**
- * @param {number|string} branchId
- * @param {number|string} id
- * @param {{ code: string, label: string, color: string, is_active: boolean, sort_order: number }} data
- */
-export function updateBranchTag(branchId, id, data) {
-    return request("PUT", `/company/branches/${branchId}/tags/${id}`, data);
-}
-
-/** @param {number|string} branchId @param {number|string} id */
-export function deleteBranchTag(branchId, id) {
-    return request("DELETE", `/company/branches/${branchId}/tags/${id}`);
-}
-
-/** @param {number|string} branchId */
 export function listBranchSets(branchId) {
     return request("GET", `/company/branches/${branchId}/sets`);
-}
-
-/**
- * @param {number|string} branchId
- * @param {{
- *   name: string,
- *   slug?: string|null,
- *   description?: string|null,
- *   is_available: boolean,
- *   price_kopecks: number,
- *   status: 'active'|'archived',
- *   lines: Array<{ catalog_item_id: number, quantity: number }>,
- *   tag_ids?: number[],
- * }} data
- */
-export function storeBranchSet(branchId, data) {
-    return request("POST", `/company/branches/${branchId}/sets`, data);
-}
-
-/**
- * @param {number|string} branchId
- * @param {number|string} id
- * @param {Record<string, unknown>} data
- */
-export function updateBranchSet(branchId, id, data) {
-    return request("PUT", `/company/branches/${branchId}/sets/${id}`, data);
 }
 
 /** @param {number|string} branchId @param {number|string} id */

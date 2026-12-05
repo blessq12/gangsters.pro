@@ -117,6 +117,9 @@ function onConfirm() {
                   size_label: null,
                   price_rubles: props.item.price_rubles ?? null,
                   price_kopecks: props.item.price_kopecks ?? null,
+                  composition: Array.isArray(props.item.composition)
+                      ? props.item.composition
+                      : [],
               }
             : hasSizes.value
               ? {

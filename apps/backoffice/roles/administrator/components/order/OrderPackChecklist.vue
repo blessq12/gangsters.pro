@@ -14,11 +14,15 @@ const props = defineProps({
     actionLoading: { type: Boolean, default: false },
     /** Сборка доступна (заказ ready) — кнопка пульсирует */
     active: { type: Boolean, default: false },
+    /** false = встроенная панель без dropdown-chrome и без elevated-карточки */
+    dropdown: { type: Boolean, default: true },
+    /** Скрыть внутренний прогресс (родитель показывает в шапке) */
+    hideProgress: { type: Boolean, default: false },
 });
 
 defineEmits(["pack"]);
 
-const open = ref(false);
+const open = ref(!props.dropdown);
 const rootEl = ref(/** @type {HTMLElement|null} */ (null));
 
 /**
@@ -34,32 +38,80 @@ function canPack(line) {
 function setProgressLabel(groupLines) {
     const progress = setPackedProgress(groupLines);
     if (progress.complete) {
-        return "набор собран";
+        return "собрано";
     }
-    return `собрано ${progress.packed}/${progress.total}`;
+    return `${progress.packed}/${progress.total}`;
 }
+
+/**
+ * @param {Record<string, unknown>} line
+ */
+function lineStatusHint(line) {
+    if (line?.packed_by) {
+        return "собрано";
+    }
+    if (line?.pack_only) {
+        return "нужно положить";
+    }
+    if (line?.status !== "done") {
+        return "ещё на кухне";
+    }
+    return "";
+}
+
+/**
+ * @param {Record<string, unknown>} line
+ */
+function lineStatusClass(line) {
+    if (line?.packed_by) {
+        return "text-emerald-300";
+    }
+    if (line?.pack_only) {
+        return "text-amber-300";
+    }
+    if (line?.status !== "done") {
+        return "text-bo-muted";
+    }
+    return "text-bo-muted";
+}
+
+const kitchenLines = computed(() =>
+    (Array.isArray(props.lines) ? props.lines : []).filter((line) => !line?.pack_only),
+);
+
+const complementLines = computed(() =>
+    (Array.isArray(props.lines) ? props.lines : []).filter((line) => Boolean(line?.pack_only)),
+);
 
 const pendingCount = computed(() => props.lines.filter((line) => canPack(line)).length);
 
 const packedCount = computed(() => props.lines.filter((line) => Boolean(line?.packed_by)).length);
 
-const sections = computed(() => groupTicketLinesBySet(Array.isArray(props.lines) ? props.lines : []));
+const activeTotal = computed(() =>
+    props.lines.filter((line) => String(line?.status) !== "cancelled").length,
+);
+
+const sections = computed(() => groupTicketLinesBySet(kitchenLines.value));
 
 const attention = computed(() => props.active && pendingCount.value > 0);
+
+const hasContent = computed(() => sections.value.length > 0 || complementLines.value.length > 0);
 
 function toggle() {
     open.value = !open.value;
 }
 
 function close() {
-    open.value = false;
+    if (props.dropdown) {
+        open.value = false;
+    }
 }
 
 /**
  * @param {MouseEvent} event
  */
 function onDocumentClick(event) {
-    if (!open.value || !rootEl.value) {
+    if (!props.dropdown || !open.value || !rootEl.value) {
         return;
     }
     const target = event.target;
@@ -78,7 +130,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div ref="rootEl" class="relative">
+    <!-- Dropdown trigger (workspace) -->
+    <div v-if="dropdown" ref="rootEl" class="relative">
         <button
             type="button"
             class="pack-trigger relative inline-flex h-11 items-center gap-2 border px-3 text-bo-fg"
@@ -104,14 +157,14 @@ onBeforeUnmount(() => {
 
         <div
             v-if="open"
-            class="absolute right-0 z-40 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] border border-bo-border bg-bo-elevated p-3 shadow-bo-lg sm:w-[26rem]"
+            class="absolute right-0 z-40 mt-2 w-[22rem] max-w-[calc(100vw-2rem)] border border-bo-border bg-bo-elevated shadow-bo-lg sm:w-[26rem]"
             @click.stop
         >
-            <div class="mb-3 flex items-center justify-between gap-2">
+            <div class="flex items-center justify-between gap-2 border-b border-bo-border px-3 py-2.5">
                 <div>
-                    <p class="text-sm font-medium text-bo-fg">Сборка позиций</p>
+                    <p class="text-sm font-medium text-bo-fg">Сборка</p>
                     <p class="text-xs text-bo-muted">
-                        На месте: {{ packedCount }} / {{ lines.length }}
+                        На месте: {{ packedCount }} / {{ activeTotal }}
                     </p>
                 </div>
                 <button
@@ -123,93 +176,250 @@ onBeforeUnmount(() => {
                     ×
                 </button>
             </div>
-
-            <p class="mb-3 text-sm text-bo-muted">
-                Подтверди, что каждая позиция на месте. После всех отметок заказ станет «собран».
-            </p>
-
-            <p v-if="loading" class="text-sm text-bo-muted">Загрузка тикета…</p>
-            <div v-else-if="sections.length" class="max-h-72 space-y-3 overflow-y-auto text-sm">
-                <template v-for="section in sections" :key="section.key">
-                    <div
-                        v-if="section.type === 'set'"
-                        class="space-y-2 border border-bo-border bg-black/10 p-3"
-                    >
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex min-w-0 flex-wrap items-center gap-2">
-                                <UiBadge variant="warning" text="Набор" />
-                                <span class="truncate font-medium text-bo-fg">{{
-                                    section.set_name
-                                }}</span>
-                            </div>
-                            <span
-                                class="shrink-0 text-xs"
-                                :class="
-                                    setPackedProgress(section.lines).complete
-                                        ? 'text-emerald-300'
-                                        : 'text-bo-muted'
-                                "
+            <div class="max-h-80 overflow-y-auto">
+                <p v-if="loading" class="px-3 py-4 text-sm text-bo-muted">Загрузка тикета…</p>
+                <p v-else-if="!hasContent" class="px-3 py-4 text-sm text-bo-muted">
+                    Тикет не найден.
+                </p>
+                <div v-else class="divide-y divide-bo-border text-sm">
+                    <template v-for="section in sections" :key="section.key">
+                        <template v-if="section.type === 'set'">
+                            <div
+                                class="flex items-center justify-between gap-2 bg-white/[0.03] px-3 py-2"
                             >
-                                {{ setProgressLabel(section.lines) }}
-                            </span>
-                        </div>
-                        <ul class="space-y-2">
-                            <li
+                                <div class="flex min-w-0 items-center gap-2">
+                                    <UiBadge variant="warning" text="Набор" />
+                                    <span class="truncate font-medium text-bo-fg">{{
+                                        section.set_name
+                                    }}</span>
+                                </div>
+                                <span
+                                    class="shrink-0 text-xs"
+                                    :class="
+                                        setPackedProgress(section.lines).complete
+                                            ? 'text-emerald-300'
+                                            : 'text-bo-muted'
+                                    "
+                                >
+                                    {{ setProgressLabel(section.lines) }}
+                                </span>
+                            </div>
+                            <div
                                 v-for="line in section.lines"
                                 :key="line.id ?? `${line.product_id}-${line.name}`"
-                                class="flex flex-wrap items-center justify-between gap-3 border border-bo-border bg-black/20 px-3 py-2"
+                                class="flex items-center justify-between gap-3 px-3 py-2.5 pl-5"
                             >
-                                <span>
+                                <span class="min-w-0 truncate text-bo-fg">
                                     {{ line.name || `Позиция #${line.product_id}` }}
                                     × {{ line.quantity }}
-                                    <span v-if="line.packed_by" class="ml-2 text-emerald-300"
-                                        >собрано</span
-                                    >
                                     <span
-                                        v-else-if="line.status !== 'done'"
-                                        class="ml-2 text-bo-muted"
+                                        v-if="lineStatusHint(line)"
+                                        class="ml-2 text-xs"
+                                        :class="lineStatusClass(line)"
+                                        >{{ lineStatusHint(line) }}</span
                                     >
-                                        ещё на кухне
-                                    </span>
                                 </span>
                                 <UiButton
                                     v-if="canPack(line)"
+                                    class="!h-8 shrink-0 !px-2.5 !text-xs"
                                     :disabled="actionLoading"
                                     @click="$emit('pack', line)"
                                 >
                                     На месте
                                 </UiButton>
-                            </li>
-                        </ul>
-                    </div>
-                    <div
-                        v-else
-                        class="flex flex-wrap items-center justify-between gap-3 border border-bo-border bg-black/20 px-3 py-2"
-                    >
-                        <span>
-                            {{ section.line.name || `Позиция #${section.line.product_id}` }}
-                            × {{ section.line.quantity }}
-                            <span v-if="section.line.packed_by" class="ml-2 text-emerald-300"
-                                >собрано</span
-                            >
-                            <span
-                                v-else-if="section.line.status !== 'done'"
-                                class="ml-2 text-bo-muted"
-                            >
-                                ещё на кухне
+                            </div>
+                        </template>
+                        <div
+                            v-else
+                            class="flex items-center justify-between gap-3 px-3 py-2.5"
+                        >
+                            <span class="min-w-0 truncate text-bo-fg">
+                                {{ section.line.name || `Позиция #${section.line.product_id}` }}
+                                × {{ section.line.quantity }}
+                                <span
+                                    v-if="lineStatusHint(section.line)"
+                                    class="ml-2 text-xs"
+                                    :class="lineStatusClass(section.line)"
+                                    >{{ lineStatusHint(section.line) }}</span
+                                >
                             </span>
+                            <UiButton
+                                v-if="canPack(section.line)"
+                                class="!h-8 shrink-0 !px-2.5 !text-xs"
+                                :disabled="actionLoading"
+                                @click="$emit('pack', section.line)"
+                            >
+                                На месте
+                            </UiButton>
+                        </div>
+                    </template>
+                    <template v-if="complementLines.length > 0">
+                        <p
+                            class="bg-white/[0.03] px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-bo-muted"
+                        >
+                            Комплектные
+                        </p>
+                        <div
+                            v-for="line in complementLines"
+                            :key="line.id ?? `c-${line.product_id}`"
+                            class="flex items-center justify-between gap-3 px-3 py-2.5"
+                        >
+                            <span class="min-w-0 truncate text-bo-fg">
+                                {{ line.name || `Позиция #${line.product_id}` }}
+                                × {{ line.quantity }}
+                                <span
+                                    v-if="lineStatusHint(line)"
+                                    class="ml-2 text-xs"
+                                    :class="lineStatusClass(line)"
+                                    >{{ lineStatusHint(line) }}</span
+                                >
+                            </span>
+                            <UiButton
+                                v-if="canPack(line)"
+                                class="!h-8 shrink-0 !px-2.5 !text-xs"
+                                :disabled="actionLoading"
+                                @click="$emit('pack', line)"
+                            >
+                                На месте
+                            </UiButton>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Embedded panel (PackingScreen): секции наборов/комплектных, скролл у родителя -->
+    <div v-else class="w-full text-sm">
+        <p
+            v-if="!hideProgress"
+            class="border-b border-bo-border px-3 py-2.5 text-xs text-bo-muted sm:px-4"
+        >
+            На месте: {{ packedCount }} / {{ activeTotal }} · кухня после готово, комплектные сразу
+        </p>
+        <p v-if="loading" class="px-3 py-6 text-bo-muted sm:px-4">Загрузка тикета…</p>
+        <p v-else-if="!hasContent" class="px-3 py-6 text-bo-muted sm:px-4">Тикет не найден.</p>
+        <div v-else class="flex flex-col gap-5 px-3 py-4 sm:gap-6 sm:px-4">
+            <template v-for="section in sections" :key="section.key">
+                <!-- Набор: одна визуальная секция -->
+                <div
+                    v-if="section.type === 'set'"
+                    class="overflow-hidden rounded-md border border-bo-border border-l-2 border-l-bo-accent bg-white/[0.05]"
+                >
+                    <div
+                        class="flex items-center justify-between gap-3 px-3 pb-3 pt-3 sm:px-3.5"
+                    >
+                        <div class="flex min-w-0 items-center gap-2">
+                            <UiBadge variant="warning" text="Набор" />
+                            <span class="truncate font-medium text-bo-fg">{{
+                                section.set_name
+                            }}</span>
+                        </div>
+                        <span
+                            class="shrink-0 text-xs"
+                            :class="
+                                setPackedProgress(section.lines).complete
+                                    ? 'text-emerald-300'
+                                    : 'text-bo-muted'
+                            "
+                        >
+                            собрано
+                            {{ setPackedProgress(section.lines).packed }}/{{
+                                setPackedProgress(section.lines).total
+                            }}
+                        </span>
+                    </div>
+                    <div class="divide-y divide-bo-border/70">
+                        <div
+                            v-for="line in section.lines"
+                            :key="line.id ?? `${line.product_id}-${line.name}`"
+                            class="flex items-center justify-between gap-4 px-3 py-3 sm:px-3.5 sm:py-3.5"
+                        >
+                            <span class="min-w-0 truncate text-bo-fg">
+                                {{ line.name || `Позиция #${line.product_id}` }}
+                                × {{ line.quantity }}
+                                <span
+                                    v-if="lineStatusHint(line)"
+                                    class="ml-2 text-xs"
+                                    :class="lineStatusClass(line)"
+                                    >{{ lineStatusHint(line) }}</span
+                                >
+                            </span>
+                            <UiButton
+                                v-if="canPack(line)"
+                                class="!h-8 shrink-0 !px-2.5 !text-xs"
+                                :disabled="actionLoading"
+                                @click="$emit('pack', line)"
+                            >
+                                На месте
+                            </UiButton>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Обычная позиция: плоская строка без карточки секции -->
+                <div
+                    v-else
+                    class="flex items-center justify-between gap-4 border-b border-bo-border/60 px-1 py-3 sm:py-3.5"
+                >
+                    <span class="min-w-0 truncate text-bo-fg">
+                        {{ section.line.name || `Позиция #${section.line.product_id}` }}
+                        × {{ section.line.quantity }}
+                        <span
+                            v-if="lineStatusHint(section.line)"
+                            class="ml-2 text-xs"
+                            :class="lineStatusClass(section.line)"
+                            >{{ lineStatusHint(section.line) }}</span
+                        >
+                    </span>
+                    <UiButton
+                        v-if="canPack(section.line)"
+                        class="!h-8 shrink-0 !px-2.5 !text-xs"
+                        :disabled="actionLoading"
+                        @click="$emit('pack', section.line)"
+                    >
+                        На месте
+                    </UiButton>
+                </div>
+            </template>
+
+            <!-- Комплектные: своя секция, тот же воздух -->
+            <div
+                v-if="complementLines.length > 0"
+                class="overflow-hidden rounded-md border border-bo-border bg-white/[0.05]"
+            >
+                <p
+                    class="px-3 pb-3 pt-3 text-[11px] font-medium uppercase tracking-wide text-bo-muted sm:px-3.5"
+                >
+                    Комплектные
+                </p>
+                <div class="divide-y divide-bo-border/70">
+                    <div
+                        v-for="line in complementLines"
+                        :key="line.id ?? `c-${line.product_id}`"
+                        class="flex items-center justify-between gap-4 px-3 py-3 sm:px-3.5 sm:py-3.5"
+                    >
+                        <span class="min-w-0 truncate text-bo-fg">
+                            {{ line.name || `Позиция #${line.product_id}` }}
+                            × {{ line.quantity }}
+                            <span
+                                v-if="lineStatusHint(line)"
+                                class="ml-2 text-xs"
+                                :class="lineStatusClass(line)"
+                                >{{ lineStatusHint(line) }}</span
+                            >
                         </span>
                         <UiButton
-                            v-if="canPack(section.line)"
+                            v-if="canPack(line)"
+                            class="!h-8 shrink-0 !px-2.5 !text-xs"
                             :disabled="actionLoading"
-                            @click="$emit('pack', section.line)"
+                            @click="$emit('pack', line)"
                         >
                             На месте
                         </UiButton>
                     </div>
-                </template>
+                </div>
             </div>
-            <p v-else class="text-sm text-bo-muted">Тикет не найден.</p>
         </div>
     </div>
 </template>

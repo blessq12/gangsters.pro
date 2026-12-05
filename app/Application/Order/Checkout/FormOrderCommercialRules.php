@@ -61,7 +61,7 @@ class FormOrderCommercialRules
 
     /**
      * @param  list<OrderLine>  $baseLines
-     * @param  array<int, int>  $complementSelections  productId → желаемое кол-во; пусто = все комплекты по максимуму
+     * @param  array<int, int>  $complementSelections  productId → желаемое кол-во; пусто = авто max (entitled)
      * @return array{
      *     lines: list<OrderLine>,
      *     delivery: OrderDeliveryInfo,

@@ -1,11 +1,17 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
+import { getDashboardSummary } from "../../api/dashboard.js";
 import { createSearchContext } from "../search/createSearchContext.js";
 import { roleHasGlobalSearch } from "../search/providers/index.js";
 import AccountMenu from "./AccountMenu.vue";
 import BranchMenuModal from "./menu/BranchMenuModal.vue";
 import GlobalSearchPanel from "./search/GlobalSearchPanel.vue";
+import { onOpsNotification } from "../realtime/opsRealtimeBus.js";
 import ShellIcon from "./ShellIcon.vue";
+
+/** Safety-net: realtime packing/kitchen.completed обновляет счётчик. */
+const READY_POLL_MS = 60_000;
 
 const props = defineProps({
     collapsed: { type: Boolean, default: false },
@@ -15,15 +21,37 @@ const props = defineProps({
 
 const emit = defineEmits(["toggle-sidebar"]);
 
+const router = useRouter();
+const route = useRoute();
 const { role, branchId, ensureContext } = createSearchContext();
 
 const menuOpen = ref(false);
+/** Последний известный ops.ready; при ошибке refresh не сбрасываем. */
+const readyCount = ref(0);
+
+/** @type {ReturnType<typeof setInterval>|null} */
+let pollTimer = null;
 
 const showBranchMenu = computed(
     () => (role.value === "administrator" || role.value === "owner") && branchId.value != null,
 );
 
 const showGlobalSearch = computed(() => roleHasGlobalSearch(role.value));
+
+const showPacking = computed(() => role.value === "administrator");
+
+const packingActive = computed(() => route.name === "administrator-packing");
+
+const readyBadge = computed(() => {
+    const n = readyCount.value;
+    if (!Number.isFinite(n) || n < 1) {
+        return "";
+    }
+    if (n > 99) {
+        return "99+";
+    }
+    return String(n);
+});
 
 const toggleLabel = computed(() => {
     if (props.isDesktop) {
@@ -32,9 +60,97 @@ const toggleLabel = computed(() => {
     return props.mobileOpen ? "Закрыть меню" : "Открыть меню";
 });
 
-onMounted(() => {
-    ensureContext();
+async function refreshReadyCount() {
+    if (!showPacking.value || branchId.value == null) {
+        return;
+    }
+    try {
+        const summary = await getDashboardSummary({ branch_id: branchId.value });
+        const n = Number(summary?.ops?.ready ?? 0);
+        if (Number.isFinite(n) && n >= 0) {
+            readyCount.value = n;
+        }
+    } catch {
+        // тихо: оставляем прошлый count
+    }
+}
+
+function goPacking() {
+    router.push({ name: "administrator-packing" });
+}
+
+function onWindowFocus() {
+    refreshReadyCount();
+}
+
+function onVisibilityChange() {
+    if (document.visibilityState === "visible") {
+        refreshReadyCount();
+    }
+}
+
+function startReadyPolling() {
+    stopReadyPolling();
+    if (!showPacking.value) {
+        return;
+    }
+    pollTimer = setInterval(() => {
+        refreshReadyCount();
+    }, READY_POLL_MS);
+    window.addEventListener("focus", onWindowFocus);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+}
+
+function stopReadyPolling() {
+    if (pollTimer != null) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+    }
+    window.removeEventListener("focus", onWindowFocus);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+}
+
+/** @type {null | (() => void)} */
+let stopOps = null;
+
+onMounted(async () => {
+    await ensureContext();
+    if (showPacking.value) {
+        await refreshReadyCount();
+        startReadyPolling();
+    }
+    stopOps = onOpsNotification((payload) => {
+        if (!showPacking.value) {
+            return;
+        }
+        const ctx = String(payload?.context || "");
+        const type = String(payload?.type || "");
+        if (ctx === "packing" || type.includes("ticket_completed") || type.includes("fully_packed")) {
+            refreshReadyCount();
+        }
+    });
 });
+
+onBeforeUnmount(() => {
+    stopReadyPolling();
+    stopOps?.();
+    stopOps = null;
+});
+
+watch(branchId, (id) => {
+    if (showPacking.value && id != null) {
+        refreshReadyCount();
+    }
+});
+
+watch(
+    () => route.name,
+    (name) => {
+        if (showPacking.value && name === "administrator-packing") {
+            refreshReadyCount();
+        }
+    },
+);
 </script>
 
 <template>
@@ -64,8 +180,29 @@ onMounted(() => {
             />
         </div>
 
-        <div class="ml-auto flex min-w-0 items-center gap-3 sm:gap-4">
+        <div class="ml-auto flex min-w-0 items-center gap-3 overflow-visible sm:gap-4">
             <GlobalSearchPanel v-if="showGlobalSearch" />
+            <button
+                v-if="showPacking"
+                type="button"
+                class="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-visible transition-colors"
+                :class="
+                    packingActive
+                        ? 'bg-bo-accent/20 text-bo-fg'
+                        : 'text-bo-muted hover:bg-white/[0.06] hover:text-bo-fg'
+                "
+                aria-label="Сборка"
+                title="Сборка"
+                @click="goPacking"
+            >
+                <ShellIcon name="pack" class="h-5 w-5" />
+                <span
+                    v-if="readyBadge"
+                    class="absolute -right-0.5 -top-0.5 z-10 inline-flex min-w-[1.125rem] items-center justify-center rounded-sm bg-bo-accent px-1 text-[10px] font-semibold leading-4 text-bo-fg tabular-nums"
+                >
+                    {{ readyBadge }}
+                </span>
+            </button>
             <button
                 v-if="showBranchMenu"
                 type="button"

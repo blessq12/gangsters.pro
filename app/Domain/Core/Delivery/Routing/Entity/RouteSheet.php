@@ -126,7 +126,7 @@ final class RouteSheet
         return $this->stops;
     }
 
-    public function take(int $courierId): self
+    public function take(int $courierId, ?int $actorEmployeeId = null): self
     {
         if ($this->status !== RouteSheetStatus::Released) {
             throw new \InvalidArgumentException('Этот лист нельзя взять в доставку.');
@@ -151,6 +151,7 @@ final class RouteSheet
                 routeSheetId: $this->id(),
                 orderIds: $orderIds,
                 courierId: $courierId,
+                actorEmployeeId: $actorEmployeeId,
             )],
         );
     }

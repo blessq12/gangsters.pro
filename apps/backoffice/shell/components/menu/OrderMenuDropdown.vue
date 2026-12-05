@@ -70,7 +70,8 @@ function openItem(item) {
         sizeCode.value = String(item.sizes?.[0]?.code || "");
         return;
     }
-    emit("add", {
+    /** @type {Record<string, unknown>} */
+    const payload = {
         kind: String(item.kind || "product"),
         id: Number(item.id),
         product_id: Number(item.id),
@@ -79,7 +80,11 @@ function openItem(item) {
         size_label: null,
         price_rubles: item.price_rubles ?? null,
         price_kopecks: item.price_kopecks ?? null,
-    });
+    };
+    if (payload.kind === "set") {
+        payload.composition = Array.isArray(item.composition) ? item.composition : [];
+    }
+    emit("add", payload);
     closePicker();
 }
 

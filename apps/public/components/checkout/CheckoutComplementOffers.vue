@@ -63,7 +63,10 @@ function paidQty(row) {
 }
 
 function selectedFreeQty(row) {
-    return cartStore.complementSelectionQty(row.id);
+    // Selection + уже сформированные free-линии (авто max до sync).
+    const fromSelection = cartStore.complementSelectionQty(row.id);
+    const fromFormed = Number(row.freeQty) || 0;
+    return Math.max(fromSelection, fromFormed);
 }
 
 function displayQty(row) {

@@ -101,6 +101,7 @@ function complementLines(lines, policy, facts) {
         return [];
     }
 
+    // Независимо per-SKU: каждый комплектный до entitled, без общего бюджета.
     const result = [];
     for (const complement of facts.complements) {
         const quantity = facts.complementQuantity(complement.product_id, sets);

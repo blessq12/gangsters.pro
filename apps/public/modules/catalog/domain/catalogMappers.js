@@ -13,23 +13,6 @@ function parseCatalogWeightGrams(weight) {
     return Math.round(grams);
 }
 
-function normalizeProductTags(rawTags) {
-    if (!Array.isArray(rawTags)) return [];
-
-    return rawTags
-        .map((tag) => {
-            const code = String(tag?.code || "").trim();
-            if (!code) return null;
-
-            return {
-                code,
-                label: String(tag?.label || code).trim(),
-                color: String(tag?.color || "amber").trim(),
-            };
-        })
-        .filter(Boolean);
-}
-
 /**
  * @param {unknown} price
  * @returns {number}
@@ -159,6 +142,45 @@ function normalizeCatalogImages(apiImages) {
 }
 
 /**
+ * @param {unknown} rawSizes
+ * @returns {list<{code: string, label: string, unit: string, amount: number|null, price: number}>}
+ */
+function normalizeCatalogSizes(rawSizes) {
+    if (!Array.isArray(rawSizes)) {
+        return [];
+    }
+
+    return rawSizes
+        .map((row) => {
+            if (!row || typeof row !== "object") {
+                return null;
+            }
+            const code = String(row.code || "").trim();
+            if (!code) {
+                return null;
+            }
+            const price = parseCatalogPriceRubles(row.price);
+            if (!(price > 0)) {
+                return null;
+            }
+            const amountRaw = row.amount;
+            const amount =
+                amountRaw != null && amountRaw !== "" && Number.isFinite(Number(amountRaw))
+                    ? Number(amountRaw)
+                    : null;
+
+            return {
+                code,
+                label: String(row.label || code).trim() || code,
+                unit: String(row.unit || "").trim(),
+                amount,
+                price: roundRubles2(price),
+            };
+        })
+        .filter(Boolean);
+}
+
+/**
  * @param {unknown} apiProduct
  * @returns {object|null}
  */
@@ -168,7 +190,12 @@ function normalizeCatalogProduct(apiProduct) {
     const id = apiProduct.id ?? null;
     if (!id) return null;
 
-    const price = parseCatalogPriceRubles(apiProduct.price);
+    const sizes = normalizeCatalogSizes(apiProduct.sizes);
+    const hasSizeGrid = sizes.length > 0;
+    const fromPrice = hasSizeGrid
+        ? Math.min(...sizes.map((size) => size.price))
+        : parseCatalogPriceRubles(apiProduct.price);
+    const price = hasSizeGrid ? fromPrice : parseCatalogPriceRubles(apiProduct.price);
     const oldPrice = resolveDisplayOldPrice(
         price,
         parseOptionalCatalogPriceRubles(
@@ -212,9 +239,11 @@ function normalizeCatalogProduct(apiProduct) {
         slug: String(apiProduct.slug || "").trim(),
         name: apiProduct.name || "",
         price,
+        fromPrice,
+        hasSizeGrid,
+        sizes,
         oldPrice,
         weight,
-        tags: normalizeProductTags(apiProduct.tags),
         images: imageUrl ? [imageUrl] : [],
         imageSrcset,
         imageFocus,
@@ -247,23 +276,31 @@ function normalizeCatalogSet(apiSet) {
     );
     const { imageUrl, imageSrcset, imageFocus } = normalizeCatalogImages(apiSet.images);
 
-    const lines = Array.isArray(apiSet.lines)
+    const sourceLines = Array.isArray(apiSet.lines)
         ? apiSet.lines
-              .map((line) => {
-                  if (!line || typeof line !== "object") return null;
-                  const productId = line.product_id ?? line.productId ?? null;
-                  if (productId == null) return null;
-                  const productName = String(
-                      line.product_name || line.productName || line.name || "",
-                  ).trim();
-                  return {
-                      product_id: productId,
-                      quantity: Number(line.quantity) || 0,
-                      product_name: productName || null,
-                  };
-              })
-              .filter(Boolean)
-        : [];
+        : Array.isArray(apiSet.composition)
+          ? apiSet.composition
+          : [];
+    const lines = sourceLines
+        .map((line) => {
+            if (!line || typeof line !== "object") return null;
+            const productId = line.product_id ?? line.productId ?? null;
+            if (productId == null) return null;
+            const productName = String(
+                line.product_name || line.productName || line.name || "",
+            ).trim();
+            const sizeCode = String(line.size_code ?? line.sizeCode ?? "").trim();
+            const sizeLabel = String(line.size_label ?? line.sizeLabel ?? "").trim();
+
+            return {
+                product_id: productId,
+                quantity: Number(line.quantity) || 0,
+                product_name: productName || null,
+                size_code: sizeCode !== "" ? sizeCode : null,
+                size_label: sizeLabel !== "" ? sizeLabel : sizeCode !== "" ? sizeCode : null,
+            };
+        })
+        .filter(Boolean);
 
     const description =
         typeof apiSet.description === "string" && apiSet.description.trim()
@@ -276,10 +313,12 @@ function normalizeCatalogSet(apiSet) {
         slug: String(apiSet.slug || "").trim(),
         name: apiSet.name || "",
         price,
+        fromPrice: price,
+        hasSizeGrid: false,
+        sizes: [],
         oldPrice,
         weight: parseCatalogWeightGrams(apiSet.weight),
         description,
-        tags: normalizeProductTags(apiSet.tags),
         images: imageUrl ? [imageUrl] : [],
         imageSrcset,
         imageFocus,

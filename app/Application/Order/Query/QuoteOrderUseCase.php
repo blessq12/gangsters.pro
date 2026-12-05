@@ -360,6 +360,22 @@ class QuoteOrderUseCase
         foreach ($lines as $line) {
             $source = $byId[$line->productId()] ?? null;
             $kind = $line->lineType()->value;
+            $sizeCode = $line->sizeCode();
+            $sizeLabel = $line->sizeLabel();
+            $sourcePayload = is_array($source['payload'] ?? null) ? $source['payload'] : [];
+            $payload = [
+                'kind' => $kind,
+                'catalog_kind' => $kind === OrderLineType::Set->value ? 'set' : 'product',
+                'size_code' => $sizeCode,
+                'size_label' => $sizeLabel,
+            ];
+            if ($kind === OrderLineType::Set->value) {
+                $composition = $sourcePayload['composition'] ?? null;
+                if (! is_array($composition) && is_array($source['composition'] ?? null)) {
+                    $composition = $source['composition'];
+                }
+                $payload['composition'] = is_array($composition) ? $composition : [];
+            }
             $presented[] = [
                 'product_id' => $line->productId(),
                 'product_name' => $line->name(),
@@ -369,10 +385,9 @@ class QuoteOrderUseCase
                 'line_total_rubles' => intdiv($line->lineTotalKopecks(), 100),
                 'sku' => is_array($source) ? ($source['sku'] ?? null) : null,
                 'images' => is_array($source) && is_array($source['images'] ?? null) ? $source['images'] : [],
-                'payload' => [
-                    'kind' => $kind,
-                    'catalog_kind' => $kind === OrderLineType::Set->value ? 'set' : 'product',
-                ],
+                'size_code' => $sizeCode,
+                'size_label' => $sizeLabel,
+                'payload' => $payload,
             ];
         }
 

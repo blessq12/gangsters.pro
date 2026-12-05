@@ -107,11 +107,6 @@ final class EloquentTechCardRepository implements TechCardRepository
         });
     }
 
-    public function deleteByProductId(int $productId): void
-    {
-        TechCardModel::query()->where('product_id', $productId)->delete();
-    }
-
     public function deleteByProductAndSize(int $productId, ?string $sizeCode): void
     {
         $query = TechCardModel::query()->where('product_id', $productId);

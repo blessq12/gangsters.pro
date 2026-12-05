@@ -1,18 +1,84 @@
 <?php
 
+use App\Domain\Supporting\Staff\Entity\Employee;
+use App\Domain\Supporting\Staff\Enum\StaffRole;
+use App\Domain\Supporting\Staff\Repository\EmployeeRepository;
+use App\Infrastructure\Staff\Model\EmployeeModel;
 use Illuminate\Support\Facades\Broadcast;
 
-/*
-|--------------------------------------------------------------------------
-| Broadcast Channels
-|--------------------------------------------------------------------------
-|
-| Here you may register all of the event broadcasting channels that your
-| application supports. The given channel authorization callbacks are
-| used to check if an authenticated user can listen to the channel.
-|
-*/
+/**
+ * @param  list<string>  $allowedRoles
+ */
+function backofficeCanJoinOpsChannel(
+    EmployeeModel $user,
+    int $branchId,
+    array $allowedRoles,
+): bool {
+    if ($branchId < 1) {
+        return false;
+    }
 
-Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
-    return (int) $user->id === (int) $id;
+    /** @var EmployeeRepository $employees */
+    $employees = app(EmployeeRepository::class);
+    $employee = $employees->findById((int) $user->id);
+    if (! $employee instanceof Employee || ! $employee->isActive()) {
+        return false;
+    }
+
+    $ownedBranch = $employee->branchId();
+    $isOwner = $employee->hasRole(StaffRole::Owner);
+    if ($ownedBranch !== null && $ownedBranch !== $branchId) {
+        return false;
+    }
+    if ($ownedBranch === null && ! $isOwner) {
+        return false;
+    }
+
+    $headerRole = trim((string) request()->header('X-Backoffice-Role', ''));
+    if ($headerRole !== '') {
+        $active = StaffRole::tryFrom($headerRole);
+        if (! $active instanceof StaffRole || ! $employee->hasRole($active)) {
+            return false;
+        }
+
+        return in_array($active->value, $allowedRoles, true);
+    }
+
+    foreach ($employee->roles() as $role) {
+        if (in_array($role->value, $allowedRoles, true)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+Broadcast::channel('branch.{branchId}.ops', function (EmployeeModel $user, int $branchId) {
+    return backofficeCanJoinOpsChannel($user, $branchId, [
+        StaffRole::Administrator->value,
+        StaffRole::Owner->value,
+    ]);
+});
+
+Broadcast::channel('branch.{branchId}.kitchen', function (EmployeeModel $user, int $branchId) {
+    return backofficeCanJoinOpsChannel($user, $branchId, [
+        StaffRole::Kitchen->value,
+        StaffRole::Administrator->value,
+    ]);
+});
+
+Broadcast::channel('branch.{branchId}.delivery', function (EmployeeModel $user, int $branchId) {
+    return backofficeCanJoinOpsChannel($user, $branchId, [
+        StaffRole::Courier->value,
+        StaffRole::Administrator->value,
+    ]);
+});
+
+Broadcast::channel('branch.{branchId}.notes', function (EmployeeModel $user, int $branchId) {
+    return backofficeCanJoinOpsChannel($user, $branchId, [
+        StaffRole::Administrator->value,
+        StaffRole::Owner->value,
+        StaffRole::Kitchen->value,
+        StaffRole::Courier->value,
+    ]);
 });

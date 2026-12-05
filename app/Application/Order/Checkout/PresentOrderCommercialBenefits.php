@@ -73,6 +73,21 @@ final class PresentOrderCommercialBenefits
             ? min(intdiv($rollCount, $rollsPerSet), $maxSets)
             : 0;
 
+        $complementOffers = [];
+        if ((bool) ($complement['is_active'] ?? false)) {
+            foreach ($facts->complements() as $row) {
+                $productId = (int) ($row['product_id'] ?? 0);
+                if ($productId < 1) {
+                    continue;
+                }
+                $complementOffers[] = [
+                    'id' => $productId,
+                    'product_id' => $productId,
+                    'name' => (string) ($row['name'] ?? ''),
+                ];
+            }
+        }
+
         return [
             'gift_active' => (bool) ($giftRule['is_active'] ?? false),
             'gift_weekday_ok' => $weekdayOk,
@@ -89,6 +104,7 @@ final class PresentOrderCommercialBenefits
             'complement_entitled' => $entitled,
             'remaining_roll_count' => max(0, ($entitled + 1) * $rollsPerSet - $rollCount),
             'complement_active' => (bool) ($complement['is_active'] ?? false),
+            'complements' => $complementOffers,
             'delivery_active' => (bool) ($deliveryBenefit['is_active'] ?? false),
             'delivery_reached' => $channel === DeliveryMethod::Courier->value
                 && (bool) ($deliveryBenefit['is_active'] ?? false)

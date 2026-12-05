@@ -46,22 +46,6 @@ final class EloquentOrderDeliveryTariffPort implements OrderDeliveryTariffPort
         return $matched !== null ? $this->zoneSnapshot($matched) : null;
     }
 
-    public function findZoneById(int $branchId, string $zoneId): ?array
-    {
-        $config = $this->deliveryConfigs->findByBranch($branchId);
-        if ($config === null) {
-            return null;
-        }
-
-        foreach ($config->zones() as $zone) {
-            if ($zone->id() === $zoneId) {
-                return $this->zoneSnapshot($zone);
-            }
-        }
-
-        return null;
-    }
-
     /**
      * @return array{id: string, name: string, fee_kopecks: int, is_remote: bool, geometry: array<string, mixed>}
      */

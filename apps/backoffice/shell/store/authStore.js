@@ -9,6 +9,7 @@ import {
     persistBackofficeActiveRole,
     persistBackofficeAuthToken,
 } from "../authToken";
+import { revokePushSubscriptionOnLogout } from "../push/revokePushSubscription.js";
 
 function normalizeRoles(employee) {
     if (!employee || typeof employee !== "object") {
@@ -228,9 +229,20 @@ export const useAuthStore = defineStore("backoffice-auth", {
             return payload;
         },
         async logout() {
+            const hadToken = Boolean(getBackofficeAuthToken());
             try {
-                if (getBackofficeAuthToken()) {
-                    await request("POST", "/auth/logout");
+                if (hadToken) {
+                    // Push best-effort: не ждём serviceWorker.ready вечно.
+                    try {
+                        await revokePushSubscriptionOnLogout();
+                    } catch {
+                        /* noop */
+                    }
+                    try {
+                        await request("POST", "/auth/logout");
+                    } catch {
+                        /* clear auth всё равно */
+                    }
                 }
             } finally {
                 this.clearActiveRole();

@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { useCatalogCardView } from "../../modules/catalog/application/models";
 import { useProductActions } from "../../modules/catalog/application/models";
 import { useAppDesign } from "../../design/useAppDesign";
+import { useUiStore } from "../../modules/shell/store/uiStore";
 
 const props = defineProps({
     product: {
@@ -16,12 +17,13 @@ const emit = defineEmits(["imageClick"]);
 const m = useAppDesign().components.catalog.cards.mobileGrid;
 const cs = useAppDesign().components.catalog.cards.shared;
 
-const { primaryThumb, imageSrcset, imageObjectPosition, primaryTag } = useCatalogCardView(
+const { primaryThumb, imageSrcset, imageObjectPosition } = useCatalogCardView(
     computed(() => props.product),
 );
 
 const imageSizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw";
 
+const uiStore = useUiStore();
 const { qtyInCart, isFav, addToCart, incrementCart, decrementCart, toggleFavorite } =
     useProductActions(computed(() => props.product));
 
@@ -54,17 +56,33 @@ function handleToggleFavorite() {
     setLiveMessage(wasFav ? "Убрано из избранного" : "Добавлено в избранное");
 }
 
+function openSizePicker() {
+    uiStore.openSizePicker({ product: props.product });
+}
+
 function handleAddToCart() {
+    if (props.product?.hasSizeGrid) {
+        openSizePicker();
+        return;
+    }
     addToCart(1);
     setLiveMessage("Добавлено в корзину");
 }
 
 function handleIncrement() {
+    if (props.product?.hasSizeGrid) {
+        openSizePicker();
+        return;
+    }
     incrementCart();
     setLiveMessage("Количество увеличено");
 }
 
 function handleDecrement() {
+    if (props.product?.hasSizeGrid) {
+        openSizePicker();
+        return;
+    }
     decrementCart();
     setLiveMessage("Количество уменьшено");
 }
@@ -97,7 +115,7 @@ function handleDecrement() {
                 @click.stop="emit('imageClick', product)"
             />
 
-            <CatalogCardBadges :product="product" :primary-tag="primaryTag" variant="mobileGrid" />
+            <CatalogCardBadges :product="product" variant="mobileGrid" />
 
             <button
                 type="button"
@@ -130,8 +148,9 @@ function handleDecrement() {
                 </h3>
 
                 <CatalogCardCommerce
-                    :price="product.price"
-                    :old-price="product.oldPrice"
+                    :price="product.fromPrice ?? product.price"
+                    :old-price="product.hasSizeGrid ? null : product.oldPrice"
+                    :price-prefix="product.hasSizeGrid ? 'от\u00a0' : ''"
                     :qty-in-cart="qtyInCart"
                     variant="mobileGrid"
                     @add-to-cart="handleAddToCart"

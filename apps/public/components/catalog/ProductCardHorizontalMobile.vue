@@ -3,6 +3,7 @@ import { computed } from "vue";
 import { useCatalogCardView } from "../../modules/catalog/application/models";
 import { useProductActions } from "../../modules/catalog/application/models";
 import { useAppDesign } from "../../design/useAppDesign";
+import { useUiStore } from "../../modules/shell/store/uiStore";
 
 const props = defineProps({
     product: {
@@ -16,12 +17,13 @@ const emit = defineEmits(["imageClick"]);
 const h = useAppDesign().components.catalog.cards.horizontalMobile;
 const cs = useAppDesign().components.catalog.cards.shared;
 
-const { primaryThumb, imageSrcset, imageObjectPosition, primaryTag } = useCatalogCardView(
+const { primaryThumb, imageSrcset, imageObjectPosition } = useCatalogCardView(
     computed(() => props.product),
 );
 
 const imageSizes = "(max-width: 640px) 40vw, 240px";
 
+const uiStore = useUiStore();
 const { qtyInCart, isFav, addToCart, incrementCart, decrementCart, toggleFavorite } =
     useProductActions(computed(() => props.product));
 
@@ -31,19 +33,32 @@ const displayWeight = computed(() => {
     return Math.round(grams);
 });
 
+function openSizePicker() {
+    uiStore.openSizePicker({ product: props.product });
+}
+
 function handleAddToCart() {
+    if (props.product?.hasSizeGrid) {
+        openSizePicker();
+        return;
+    }
     addToCart(1);
 }
 
 function handleIncrement() {
+    if (props.product?.hasSizeGrid) {
+        openSizePicker();
+        return;
+    }
     incrementCart();
 }
 
-function tagToneClass(color) {
-    const c = String(color || "")
-        .trim()
-        .toLowerCase();
-    return cs.tagTone[c] ?? cs.tagTone.default;
+function handleDecrement() {
+    if (props.product?.hasSizeGrid) {
+        openSizePicker();
+        return;
+    }
+    decrementCart();
 }
 </script>
 
@@ -77,13 +92,6 @@ function tagToneClass(color) {
                 </span>
             </div>
 
-            <span
-                v-if="primaryTag"
-                :class="[h.setBadgeInline, h.primaryTagInline, tagToneClass(primaryTag.color)]"
-            >
-                {{ primaryTag.label }}
-            </span>
-
             <div :class="h.actionsBar">
                 <button
                     type="button"
@@ -95,13 +103,14 @@ function tagToneClass(color) {
                 </button>
 
                 <CatalogCardCommerce
-                    :price="product.price"
-                    :old-price="product.oldPrice"
+                    :price="product.fromPrice ?? product.price"
+                    :old-price="product.hasSizeGrid ? null : product.oldPrice"
+                    :price-prefix="product.hasSizeGrid ? 'от\u00a0' : ''"
                     :qty-in-cart="qtyInCart"
                     variant="horizontal"
                     @add-to-cart="handleAddToCart"
                     @increment="handleIncrement"
-                    @decrement="decrementCart"
+                    @decrement="handleDecrement"
                 />
             </div>
         </div>

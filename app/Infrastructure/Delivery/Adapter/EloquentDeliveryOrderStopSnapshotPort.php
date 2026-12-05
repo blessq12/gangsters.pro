@@ -64,6 +64,8 @@ final class EloquentDeliveryOrderStopSnapshotPort implements DeliveryOrderStopSn
                 'floor' => $address->floor(),
                 'apartment' => $address->apartment(),
                 'comment' => $address->comment(),
+                'lat' => $address->lat(),
+                'lng' => $address->lng(),
             ],
             'client' => [
                 'name' => $client->name(),

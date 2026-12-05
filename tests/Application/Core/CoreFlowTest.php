@@ -431,6 +431,10 @@ final class CoreFlowTest extends TestCase
         );
 
         foreach ($ticket->lines() as $line) {
+            if ($line->isPackOnly()) {
+                // Комплектные сразу done — кухня их не готовит.
+                continue;
+            }
             $startUseCase->execute(new MarkTicketLineStartWorkDto(
                 orderId: $orderId,
                 lineId: $line->id(),

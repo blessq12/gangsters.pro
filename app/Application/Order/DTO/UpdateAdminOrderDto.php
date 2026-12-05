@@ -29,7 +29,9 @@ final readonly class UpdateAdminOrderDto
      *     name: string,
      *     unit_price_kopecks: int,
      *     quantity: int,
-     *     line_type: string
+     *     line_type: string,
+     *     size_code?: string|null,
+     *     size_label?: string|null
      * }>|null  $lines
      */
     public function __construct(
