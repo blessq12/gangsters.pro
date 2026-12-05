@@ -16,6 +16,8 @@ import {
 } from "../realtime/opsToastPolicy.js";
 
 const EVENT_NAME = ".ops.notification";
+/** Схлопывает дребезг bootstrapped/role/branch_id на старте. */
+const SUBSCRIBE_DEBOUNCE_MS = 80;
 
 /**
  * Подписка на private-branch.*.* после auth bootstrap.
@@ -28,6 +30,8 @@ export function useOpsRealtime() {
 
     /** @type {string[]} */
     let joined = [];
+    /** @type {ReturnType<typeof setTimeout>|null} */
+    let subscribeTimer = null;
 
     function leaveAll() {
         const echo = getEcho();
@@ -98,11 +102,21 @@ export function useOpsRealtime() {
         }
     }
 
-    function subscribe() {
+    /**
+     * Полный disconnect только при logout / явном teardown —
+     * не на каждом «ещё не готов» тике (Safari abort CONNECTING).
+     */
+    function disconnectIfLoggedOut() {
+        if (auth.loggingOut || (bootstrapped.value && !isAuthenticated.value)) {
+            disconnectEcho();
+        }
+    }
+
+    function subscribeNow() {
         leaveAll();
 
         if (!bootstrapped.value || !isAuthenticated.value || auth.loggingOut) {
-            disconnectEcho();
+            disconnectIfLoggedOut();
             return;
         }
 
@@ -162,7 +176,21 @@ export function useOpsRealtime() {
         });
     }
 
+    function scheduleSubscribe() {
+        if (subscribeTimer != null) {
+            clearTimeout(subscribeTimer);
+        }
+        subscribeTimer = setTimeout(() => {
+            subscribeTimer = null;
+            subscribeNow();
+        }, SUBSCRIBE_DEBOUNCE_MS);
+    }
+
     function teardown() {
+        if (subscribeTimer != null) {
+            clearTimeout(subscribeTimer);
+            subscribeTimer = null;
+        }
         leaveAll();
         disconnectEcho();
     }
@@ -170,13 +198,13 @@ export function useOpsRealtime() {
     watch(
         [bootstrapped, isAuthenticated, role, () => employee.value?.branch_id],
         () => {
-            subscribe();
+            scheduleSubscribe();
         },
         { immediate: true },
     );
 
     return {
-        subscribe,
+        subscribe: scheduleSubscribe,
         teardown,
     };
 }

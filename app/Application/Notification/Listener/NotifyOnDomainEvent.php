@@ -7,10 +7,11 @@ use App\Domain\Core\Order\Event\OrderNoteAdded;
 use App\Domain\Supporting\Notification\Port\PushNotifierPort;
 use App\Domain\Supporting\Notification\Port\RealtimeNotifierPort;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Единственный handler матрицы notification.listen:
- * Domain Event → Mapper → Realtime + Push.
+ * Domain Event → Mapper → Realtime (best-effort) + Push.
  */
 final class NotifyOnDomainEvent
 {
@@ -42,7 +43,19 @@ final class NotifyOnDomainEvent
                 ]);
             }
 
-            $this->realtime->notify($notification);
+            // Realtime не валит UseCase / Web Push при падении Reverb.
+            try {
+                $this->realtime->notify($notification);
+            } catch (Throwable $e) {
+                Log::warning('ops.realtime.notify_failed', [
+                    'event' => $event::class,
+                    'type' => $notification->type,
+                    'branch_id' => $notification->branchId,
+                    'audience' => $notification->audience,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+
             $this->push->notify($notification);
         }
     }

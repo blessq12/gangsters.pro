@@ -63,6 +63,7 @@ export function isRealtimeConfigured() {
 
 /**
  * Singleton Echo (протокол Reverb / Pusher).
+ * Пока CONNECTING — возвращаем тот же инстанс, без второго connect/abort.
  * @returns {import('laravel-echo').default|null}
  */
 export function getEcho() {
@@ -129,6 +130,10 @@ export function getEcho() {
     return echoInstance;
 }
 
+/**
+ * Явный teardown (logout / unmount ShellLayout).
+ * Не вызывать на промежуточных «ещё не готов» тиках подписки.
+ */
 export function disconnectEcho() {
     if (!echoInstance) {
         return;
