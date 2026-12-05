@@ -47,6 +47,33 @@ const employeeId = computed(() => {
     return Number.isFinite(id) && id > 0 ? id : null;
 });
 
+/**
+ * Soft Echo: без detailApi.loading, merge lines по id.
+ * @param {Record<string, unknown>} next
+ */
+function mergeTicket(next) {
+    if (!ticket.value) {
+        ticket.value = next;
+        return;
+    }
+    const prevLines = Array.isArray(ticket.value.lines) ? ticket.value.lines : [];
+    /** @type {Map<number, Record<string, unknown>>} */
+    const byId = new Map(
+        prevLines.map((line) => [Number(line.id), /** @type {Record<string, unknown>} */ (line)]),
+    );
+    const mergedLines = (Array.isArray(next.lines) ? next.lines : []).map((fresh) => {
+        const row = /** @type {Record<string, unknown>} */ (fresh);
+        const prev = byId.get(Number(row.id));
+        if (prev) {
+            Object.assign(prev, row);
+            return prev;
+        }
+        return row;
+    });
+    Object.assign(ticket.value, next);
+    ticket.value.lines = mergedLines;
+}
+
 async function load() {
     if (!orderId.value) {
         return;
@@ -56,6 +83,18 @@ async function load() {
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось открыть тикет", { context: "kitchen" });
         ticket.value = null;
+    }
+}
+
+async function softReload() {
+    if (!orderId.value) {
+        return;
+    }
+    try {
+        const next = await getTicket(orderId.value);
+        mergeTicket(next);
+    } catch {
+        /* soft — без toast */
     }
 }
 
@@ -130,7 +169,7 @@ watch(orderId, load);
 useOpsListSync({
     match: (payload) => matchTicketForOrder(orderId.value)(payload),
     onSync: () => {
-        load();
+        void softReload();
     },
 });
 
@@ -155,7 +194,7 @@ onMounted(async () => {
             />
         </div>
 
-        <p v-if="detailApi.loading" class="text-sm text-bo-muted">Загрузка…</p>
+        <p v-if="detailApi.loading && !ticket" class="text-sm text-bo-muted">Загрузка…</p>
 
         <UiCard v-else-if="ticket" :title="String(orderNumber)">
             <template #actions>

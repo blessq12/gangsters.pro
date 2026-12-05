@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { acceptOrder, completePickup, listOrders } from "../../../api/orders.js";
+import { acceptOrder, completePickup, getOrder, listOrders } from "../../../api/orders.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
@@ -51,6 +51,8 @@ const nowTick = ref(Date.now());
 let tickTimer = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
 let searchTimer = null;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let countsTimer = null;
 
 /** Чипы статусов: «Все» + полный список этапов. */
 const STATUS_CHIPS = [
@@ -164,24 +166,215 @@ async function toggleSearch() {
     }
 }
 
+function listQuery() {
+    return {
+        offset: offset.value,
+        limit: perPage,
+        status: statusFilter.value || undefined,
+        from: period.from || undefined,
+        to: period.to || undefined,
+        q: q.value.trim() || undefined,
+    };
+}
+
 async function load() {
     try {
-        const payload = await listApi.run(() =>
-            listOrders({
-                offset: offset.value,
-                limit: perPage,
-                status: statusFilter.value || undefined,
-                from: period.from || undefined,
-                to: period.to || undefined,
-                q: q.value.trim() || undefined,
-            }),
-        );
+        const payload = await listApi.run(() => listOrders(listQuery()));
         const counts = payload?.status_counts;
         statusCounts.value = counts && typeof counts === "object" ? counts : {};
         applyPayload(payload, mapListRow);
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить заказы", { context: "orders" });
     }
+}
+
+/**
+ * @param {string|null|undefined} status
+ */
+function matchesStatusFilter(status) {
+    if (!statusFilter.value) {
+        return true;
+    }
+    return String(status || "") === statusFilter.value;
+}
+
+/**
+ * @param {number|string} id
+ */
+function findRowIndex(id) {
+    const target = Number(id);
+    return rows.value.findIndex((row) => Number(row.id) === target);
+}
+
+/**
+ * @param {Record<string, unknown>|null|undefined} payload
+ * @returns {number[]}
+ */
+function collectSoftOrderIds(payload) {
+    /** @type {Set<number>} */
+    const ids = new Set();
+    if (!payload || typeof payload !== "object") {
+        return [];
+    }
+    const single = Number(payload.order_id);
+    if (Number.isFinite(single) && single > 0) {
+        ids.add(single);
+    }
+    const rootIds = Array.isArray(payload.order_ids) ? payload.order_ids : [];
+    for (const raw of rootIds) {
+        const id = Number(raw);
+        if (Number.isFinite(id) && id > 0) {
+            ids.add(id);
+        }
+    }
+    const data = payload.data;
+    if (data && typeof data === "object") {
+        const nested = /** @type {Record<string, unknown>} */ (data).order_ids;
+        if (Array.isArray(nested)) {
+            for (const raw of nested) {
+                const id = Number(raw);
+                if (Number.isFinite(id) && id > 0) {
+                    ids.add(id);
+                }
+            }
+        }
+    }
+    return [...ids];
+}
+
+/**
+ * In-place merge: сохраняем identity строк с тем же id.
+ * @param {{ items?: unknown[], total?: number }|null|undefined} payload
+ */
+function mergeRowsFromList(payload) {
+    const serverRows = (Array.isArray(payload?.items) ? payload.items : []).map((item) =>
+        mapListRow(/** @type {Record<string, unknown>} */ (item)),
+    );
+    /** @type {Map<number, Record<string, unknown>>} */
+    const oldById = new Map(
+        rows.value.map((row) => [Number(row.id), /** @type {Record<string, unknown>} */ (row)]),
+    );
+    const merged = serverRows.map((fresh) => {
+        const prev = oldById.get(Number(fresh.id));
+        if (prev) {
+            Object.assign(prev, fresh);
+            return prev;
+        }
+        return fresh;
+    });
+    const sameRefs =
+        merged.length === rows.value.length && merged.every((row, index) => row === rows.value[index]);
+    if (!sameRefs) {
+        rows.value = merged;
+    }
+    total.value = Number(payload?.total ?? 0);
+}
+
+/**
+ * @param {ReturnType<typeof mapListRow>} mapped
+ * @param {string} [type]
+ */
+function applyMappedOrder(mapped, type = "") {
+    const onPage = findRowIndex(mapped.id) >= 0;
+    const inFilter = matchesStatusFilter(mapped.status);
+    const searching = q.value.trim() !== "";
+
+    if (onPage) {
+        if (inFilter) {
+            const idx = findRowIndex(mapped.id);
+            Object.assign(rows.value[idx], mapped);
+        } else {
+            const idx = findRowIndex(mapped.id);
+            if (idx >= 0) {
+                rows.value.splice(idx, 1);
+                total.value = Math.max(0, total.value - 1);
+            }
+        }
+        return;
+    }
+
+    if (
+        type === "order.placed" &&
+        inFilter &&
+        !searching &&
+        page.value === 1 &&
+        (statusFilter.value === "" || statusFilter.value === "new")
+    ) {
+        rows.value.unshift(mapped);
+        if (rows.value.length > perPage) {
+            rows.value.splice(perPage);
+        }
+        total.value += 1;
+    }
+}
+
+/**
+ * @param {number} orderId
+ * @param {string} [type]
+ */
+async function patchOrderById(orderId, type = "") {
+    try {
+        const order = await getOrder(orderId);
+        applyMappedOrder(mapListRow(order), type);
+    } catch {
+        /* точечный fail — без full replace */
+    }
+}
+
+async function refreshCountsSilent() {
+    try {
+        const payload = await listOrders(listQuery());
+        const counts = payload?.status_counts;
+        statusCounts.value = counts && typeof counts === "object" ? counts : {};
+    } catch {
+        /* noop */
+    }
+}
+
+function scheduleCountsRefresh() {
+    if (countsTimer) {
+        clearTimeout(countsTimer);
+    }
+    countsTimer = setTimeout(() => {
+        countsTimer = null;
+        void refreshCountsSilent();
+    }, 400);
+}
+
+/**
+ * Тихий listOrders без listApi.loading. applyRows → mergeById, не слепая замена.
+ * @param {{ applyRows?: boolean }} [options]
+ */
+async function silentReload(options = {}) {
+    const applyRows = options.applyRows !== false;
+    try {
+        const payload = await listOrders(listQuery());
+        const counts = payload?.status_counts;
+        statusCounts.value = counts && typeof counts === "object" ? counts : {};
+        if (applyRows) {
+            mergeRowsFromList(payload);
+        }
+    } catch {
+        /* soft path — без toast-спама */
+    }
+}
+
+/**
+ * Soft path Echo: точечный upsert / merge без «Загрузка…».
+ * @param {Record<string, unknown>|undefined} payload
+ */
+async function softSync(payload) {
+    const type = String(payload?.type || "");
+    const ids = collectSoftOrderIds(payload);
+
+    if (ids.length === 0) {
+        // sheet_taken и т.п. без id — редкий merge, не applyPayload.
+        await silentReload({ applyRows: true });
+        return;
+    }
+
+    await Promise.all(ids.map((id) => patchOrderById(id, type)));
+    scheduleCountsRefresh();
 }
 
 function refreshPreorderLabels() {
@@ -248,7 +441,8 @@ async function submitPending() {
             void _exhaustive;
             return;
         }
-        await load();
+        await patchOrderById(Number(orderId), "");
+        scheduleCountsRefresh();
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось выполнить действие", { context: "orders" });
     }
@@ -287,8 +481,8 @@ watch(
 );
 useOpsListSync({
     match: matchLiveOrders,
-    onSync: () => {
-        load();
+    onSync: (payload) => {
+        void softSync(payload);
     },
 });
 
@@ -311,6 +505,10 @@ onUnmounted(() => {
     if (searchTimer) {
         clearTimeout(searchTimer);
         searchTimer = null;
+    }
+    if (countsTimer) {
+        clearTimeout(countsTimer);
+        countsTimer = null;
     }
 });
 </script>
@@ -418,7 +616,7 @@ onUnmounted(() => {
                         <span v-else class="text-bo-muted">—</span>
                     </template>
                     <template #cell-actions="{ row }">
-                        <div v-if="quickActionsFor(row).length" class="flex flex-wrap gap-2">
+                        <div class="flex min-h-9 flex-wrap items-center gap-2">
                             <UiButton
                                 v-for="command in quickActionsFor(row)"
                                 :key="command.id"
@@ -428,8 +626,11 @@ onUnmounted(() => {
                             >
                                 {{ command.label }}
                             </UiButton>
+                            <span
+                                v-if="quickActionsFor(row).length === 0"
+                                class="text-bo-muted"
+                            >—</span>
                         </div>
-                        <span v-else class="text-bo-muted">—</span>
                     </template>
                 </UiTable>
             </div>

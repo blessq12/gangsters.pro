@@ -99,7 +99,108 @@ function lineStatusVariant(status) {
     return "neutral";
 }
 
-async function load(silent = false) {
+/**
+ * @param {Record<string, unknown>} ticket
+ */
+function mapOrdersRow(ticket) {
+    return {
+        order_id: ticket.order_id,
+        order_number: ticket.order_number || ticket.order?.number || `#${ticket.order_id}`,
+        order_status: String(ticket.order?.status || "").trim(),
+        status: ticket.status,
+        lines_preview: formatTicketLinesPreview(ticket.lines),
+        next: ticketHint(ticket.status),
+        _raw: ticket,
+    };
+}
+
+/**
+ * @param {Record<string, unknown>} line
+ */
+function mapLineRow(line) {
+    return {
+        id: line.id,
+        order_id: line.order_id,
+        order_number: line.order_number || `#${line.order_id}`,
+        name: line.name || `Позиция #${line.id}`,
+        set_name: line.set_name || null,
+        set_ref: line.set_ref || null,
+        quantity: line.quantity ?? 1,
+        status: line.status,
+        in_progress_by: line.in_progress_by ?? null,
+        is_hot: line.is_hot === true,
+        ticket_status: line.ticket_status,
+        _raw: line,
+    };
+}
+
+function rowKeyField() {
+    return tab.value === "orders" ? "order_id" : "id";
+}
+
+/**
+ * @param {Record<string, unknown>|null|undefined} payload
+ */
+function pageFromQueuePayload(payload) {
+    if (tab.value === "orders") {
+        return payload?.pool && typeof payload.pool === "object" ? payload.pool : payload;
+    }
+    return payload?.lines && typeof payload.lines === "object" ? payload.lines : payload;
+}
+
+/**
+ * @param {unknown} item
+ */
+function mapQueueItem(item) {
+    const row = /** @type {Record<string, unknown>} */ (item);
+    return tab.value === "orders" ? mapOrdersRow(row) : mapLineRow(row);
+}
+
+/**
+ * In-place merge: сохраняем identity строк с тем же ключом.
+ * @param {{ items?: unknown[], total?: number }|null|undefined} pagePayload
+ * @param {string} keyField
+ */
+function mergeByKey(pagePayload, keyField) {
+    const serverRows = (Array.isArray(pagePayload?.items) ? pagePayload.items : []).map(mapQueueItem);
+    /** @type {Map<number, Record<string, unknown>>} */
+    const oldByKey = new Map(
+        rows.value.map((row) => [Number(row[keyField]), /** @type {Record<string, unknown>} */ (row)]),
+    );
+    const merged = serverRows.map((fresh) => {
+        const prev = oldByKey.get(Number(fresh[keyField]));
+        if (prev) {
+            Object.assign(prev, fresh);
+            return prev;
+        }
+        return fresh;
+    });
+    const sameRefs =
+        merged.length === rows.value.length && merged.every((row, index) => row === rows.value[index]);
+    if (!sameRefs) {
+        rows.value = merged;
+    }
+    total.value = Number(pagePayload?.total ?? 0);
+}
+
+async function silentMerge() {
+    if (!branchId.value) {
+        return;
+    }
+    try {
+        const payload = await getQueue(branchId.value, {
+            offset: offset.value,
+            limit: perPage,
+            type: tab.value,
+        });
+        mergeByKey(pageFromQueuePayload(payload), rowKeyField());
+    } catch {
+        /* soft path — без toast */
+    }
+}
+
+/** User-driven: tab/page/branch/mount — с loading. */
+async function load() {
     if (!branchId.value) {
         clearItems();
         return;
@@ -112,41 +213,18 @@ async function load(silent = false) {
                 type: tab.value,
             }),
         );
-
-        if (tab.value === "orders") {
-            const pool = payload?.pool && typeof payload.pool === "object" ? payload.pool : payload;
-            applyPayload(pool, (ticket) => ({
-                order_id: ticket.order_id,
-                order_number: ticket.order_number || ticket.order?.number || `#${ticket.order_id}`,
-                order_status: String(ticket.order?.status || "").trim(),
-                status: ticket.status,
-                lines_preview: formatTicketLinesPreview(ticket.lines),
-                next: ticketHint(ticket.status),
-                _raw: ticket,
-            }));
-            return;
-        }
-
-        const linesPage = payload?.lines && typeof payload.lines === "object" ? payload.lines : payload;
-        applyPayload(linesPage, (line) => ({
-            id: line.id,
-            order_id: line.order_id,
-            order_number: line.order_number || `#${line.order_id}`,
-            name: line.name || `Позиция #${line.id}`,
-            set_name: line.set_name || null,
-            set_ref: line.set_ref || null,
-            quantity: line.quantity ?? 1,
-            status: line.status,
-            in_progress_by: line.in_progress_by ?? null,
-            is_hot: line.is_hot === true,
-            ticket_status: line.ticket_status,
-            _raw: line,
-        }));
+        applyPayload(pageFromQueuePayload(payload), mapQueueItem);
     } catch (err) {
-        if (!silent) {
-            toast.error(err instanceof Error ? err.message : "Не удалось загрузить очередь", { context: "kitchen" });
-        }
+        toast.error(err instanceof Error ? err.message : "Не удалось загрузить очередь", { context: "kitchen" });
     }
+}
+
+/**
+ * @param {Record<string, unknown>|undefined} _payload
+ */
+async function softSync(_payload) {
+    // line API нет — silent getQueue + merge (payload ids копятся в useOpsListSync).
+    await silentMerge();
 }
 
 /**
@@ -195,9 +273,15 @@ async function onStartLine(line) {
     }
     try {
         await actionApi.run(() => startTicketLine(line.order_id, line.id));
-        await load(true);
+        // optimistic: строка остаётся, статус в работе
+        Object.assign(line, {
+            status: "in_progress",
+            in_progress_by: employeeId.value,
+        });
+        await silentMerge();
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось взять в работу", { context: "kitchen" });
+        await silentMerge();
     }
 }
 
@@ -210,9 +294,10 @@ async function onDoneLine(line) {
     }
     try {
         await actionApi.run(() => markTicketLineDone(line.order_id, line.id));
-        await load(true);
+        await silentMerge();
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось отметить позицию", { context: "kitchen" });
+        await silentMerge();
     }
 }
 
@@ -220,7 +305,9 @@ function restartPoll() {
     if (pollTimer) {
         clearInterval(pollTimer);
     }
-    pollTimer = setInterval(() => load(true), POLL_MS);
+    pollTimer = setInterval(() => {
+        void silentMerge();
+    }, POLL_MS);
 }
 
 watch(page, () => {
@@ -240,8 +327,8 @@ watch(tab, () => {
 
 useOpsListSync({
     match: matchQueue,
-    onSync: () => {
-        load(true);
+    onSync: (payload) => {
+        void softSync(payload);
     },
 });
 
@@ -360,23 +447,29 @@ onUnmounted(() => {
                         </span>
                     </template>
                     <template #cell-action="{ row }">
-                        <UiButton
-                            v-if="canStartLine(row)"
-                            :disabled="actionApi.loading"
-                            @click.stop="onStartLine(row)"
-                        >
-                            В работу
-                        </UiButton>
-                        <UiButton
-                            v-else-if="canFinishLine(row)"
-                            :disabled="actionApi.loading"
-                            @click.stop="onDoneLine(row)"
-                        >
-                            Готово
-                        </UiButton>
-                        <span v-else-if="isForeignInProgress(row)" class="text-xs text-bo-muted">
-                            занято
-                        </span>
+                        <div class="flex min-h-9 flex-wrap items-center gap-2">
+                            <UiButton
+                                v-if="canStartLine(row)"
+                                :disabled="actionApi.loading"
+                                @click.stop="onStartLine(row)"
+                            >
+                                В работу
+                            </UiButton>
+                            <UiButton
+                                v-else-if="canFinishLine(row)"
+                                :disabled="actionApi.loading"
+                                @click.stop="onDoneLine(row)"
+                            >
+                                Готово
+                            </UiButton>
+                            <span
+                                v-else-if="isForeignInProgress(row)"
+                                class="text-xs text-bo-muted"
+                            >
+                                занято
+                            </span>
+                            <span v-else class="text-bo-muted">—</span>
+                        </div>
                     </template>
                 </UiTable>
             </template>

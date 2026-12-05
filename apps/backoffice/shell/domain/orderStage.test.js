@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+    ORDER_STATUSES,
     administratorCommands,
+    orderStatusVariant,
     shortStage,
     stageHint,
     ticketHint,
@@ -116,5 +118,18 @@ describe("shortStage / stageHint / ticketHint", () => {
         assert.match(queued, /Подтверждён/);
         assert.equal(queued.includes("уже «Готовится»"), false);
         assert.match(ticketHint("started"), /Готовится/);
+    });
+});
+
+describe("orderStatusVariant", () => {
+    it("каждый ORDER_STATUSES — уникальный variant (без warning-коллапса)", () => {
+        const variants = ORDER_STATUSES.map((status) => orderStatusVariant(status));
+        assert.equal(variants.length, ORDER_STATUSES.length);
+        assert.equal(new Set(variants).size, ORDER_STATUSES.length);
+
+        const active = ["confirmed", "preparing", "ready", "assigned_to_route", "in_transit"];
+        const activeVariants = active.map((status) => orderStatusVariant(status));
+        assert.equal(new Set(activeVariants).size, active.length);
+        assert.equal(activeVariants.every((v) => v === "warning"), false);
     });
 });

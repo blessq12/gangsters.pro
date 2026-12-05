@@ -9,6 +9,10 @@ import ShellTopbar from "../components/ShellTopbar.vue";
 import { OrderNotesHost, closeNotes } from "../modules/orderNotes/index.js";
 import { useOrderNotesStore } from "../modules/orderNotes/orderNotesStore.js";
 import { onOpsNotification } from "../realtime/opsRealtimeBus.js";
+import {
+    bindOpsPushSoundListener,
+    bindOpsSoundUnlockOnce,
+} from "../realtime/opsSound.js";
 
 const COLLAPSE_KEY = "bo-sidebar-collapsed";
 const DESKTOP_QUERY = "(min-width: 1024px)";
@@ -75,7 +79,20 @@ watch(
     },
 );
 
+// Пока !unlocked — listener висит; после login / remount снова bind.
+watch(
+    () => auth.isAuthenticated,
+    (ok) => {
+        if (ok) {
+            bindOpsSoundUnlockOnce();
+        }
+    },
+    { immediate: true },
+);
+
 onMounted(() => {
+    bindOpsSoundUnlockOnce();
+    bindOpsPushSoundListener();
     media = window.matchMedia(DESKTOP_QUERY);
     syncMedia();
     media.addEventListener("change", syncMedia);

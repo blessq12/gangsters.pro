@@ -31,17 +31,18 @@ const ORDER_STATUS_LABEL = {
     cancelled: "Отменён",
 };
 
+/** Уникальный hue на каждый ORDER_STATUSES — соседние этапы разные. */
 const ORDER_STATUS_VARIANT = {
-    new: "neutral",
-    preorder: "warning",
-    confirmed: "warning",
+    new: "info",
+    preorder: "violet",
+    confirmed: "orange",
     preparing: "warning",
-    ready: "warning",
-    packed: "success",
-    assigned_to_route: "warning",
-    in_transit: "warning",
+    ready: "lime",
+    packed: "cyan",
+    assigned_to_route: "indigo",
+    in_transit: "teal",
     delivered: "success",
-    written_off: "danger",
+    written_off: "rose",
     cancelled: "danger",
 };
 

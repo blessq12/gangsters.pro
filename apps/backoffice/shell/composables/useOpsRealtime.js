@@ -9,6 +9,7 @@ import {
     readReverbConfig,
 } from "../realtime/echo.js";
 import { emitOpsNotification } from "../realtime/opsRealtimeBus.js";
+import { playOpsSound } from "../realtime/opsSound.js";
 import {
     channelKindsForRole,
     shouldShowOpsToast,
@@ -64,6 +65,11 @@ export function useOpsRealtime() {
             })
         ) {
             return;
+        }
+
+        const soundType = String(payload.type || "");
+        if (soundType === "order.placed" || soundType === "order.confirmed.kitchen") {
+            playOpsSound(soundType);
         }
 
         const context = String(payload.context || "system");

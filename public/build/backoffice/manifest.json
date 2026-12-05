@@ -3,8 +3,8 @@
     "file": "assets/role-administrator-DANRq34_.css",
     "src": "_role-administrator-!~{002}~.js"
   },
-  "_role-administrator-CBV_Y0h4.js": {
-    "file": "assets/role-administrator-CBV_Y0h4.js",
+  "_role-administrator-D6i4lXDW.js": {
+    "file": "assets/role-administrator-D6i4lXDW.js",
     "name": "role-administrator",
     "isDynamicEntry": true,
     "css": [
@@ -15,34 +15,34 @@
     "file": "assets/role-owner-ONOHyjQt.css",
     "src": "_role-owner-!~{004}~.js"
   },
-  "_role-owner-C9HfrYq2.js": {
-    "file": "assets/role-owner-C9HfrYq2.js",
+  "_role-owner-kgidhDim.js": {
+    "file": "assets/role-owner-kgidhDim.js",
     "name": "role-owner",
     "isDynamicEntry": true,
     "imports": [
-      "_role-administrator-CBV_Y0h4.js",
-      "_vendor-tiptap-BzpEOXdT.js"
+      "_role-administrator-D6i4lXDW.js",
+      "_vendor-tiptap-IYIdlg3W.js"
     ],
     "css": [
       "assets/role-owner-ONOHyjQt.css"
     ]
   },
-  "_vendor-tiptap-BzpEOXdT.js": {
-    "file": "assets/vendor-tiptap-BzpEOXdT.js",
+  "_vendor-tiptap-IYIdlg3W.js": {
+    "file": "assets/vendor-tiptap-IYIdlg3W.js",
     "name": "vendor-tiptap",
     "imports": [
-      "_role-administrator-CBV_Y0h4.js"
+      "_role-administrator-D6i4lXDW.js"
     ]
   },
   "apps/backoffice/app.js": {
-    "file": "assets/app-7BqDWhst.js",
+    "file": "assets/app-Bn0bsmNq.js",
     "name": "app",
     "src": "apps/backoffice/app.js",
     "isEntry": true,
     "imports": [
-      "_role-administrator-CBV_Y0h4.js",
-      "_role-owner-C9HfrYq2.js",
-      "_vendor-tiptap-BzpEOXdT.js"
+      "_role-administrator-D6i4lXDW.js",
+      "_role-owner-kgidhDim.js",
+      "_vendor-tiptap-IYIdlg3W.js"
     ],
     "dynamicImports": [
       "apps/backoffice/shell/pages/LoginPage.vue",
@@ -52,15 +52,19 @@
       "apps/backoffice/shell/pages/AccountProfilePage.vue",
       "apps/backoffice/shell/pages/RootRedirectPage.vue",
       "apps/backoffice/shell/pages/NotFoundPage.vue",
-      "_role-owner-C9HfrYq2.js",
-      "_role-administrator-CBV_Y0h4.js",
+      "_role-owner-kgidhDim.js",
+      "_role-administrator-D6i4lXDW.js",
       "apps/backoffice/roles/production/index.js",
       "apps/backoffice/roles/courier/index.js"
     ],
     "css": [
-      "assets/app-B6uy3M6k.css"
+      "assets/app-C1mk_ZVu.css"
     ],
     "assets": [
+      "assets/order-placed-CmwjVKZF.mp3",
+      "assets/order-placed-DBcrCU6K.ogg",
+      "assets/kitchen-ticket-Cs2xI-hI.mp3",
+      "assets/kitchen-ticket-DJW7cG1k.ogg",
       "assets/logo-mark-BTlBO8ev.svg"
     ]
   },
@@ -68,102 +72,118 @@
     "file": "assets/logo-mark-BTlBO8ev.svg",
     "src": "apps/backoffice/assets/logo-mark.svg"
   },
+  "apps/backoffice/assets/sounds/kitchen-ticket.mp3": {
+    "file": "assets/kitchen-ticket-Cs2xI-hI.mp3",
+    "src": "apps/backoffice/assets/sounds/kitchen-ticket.mp3"
+  },
+  "apps/backoffice/assets/sounds/kitchen-ticket.ogg": {
+    "file": "assets/kitchen-ticket-DJW7cG1k.ogg",
+    "src": "apps/backoffice/assets/sounds/kitchen-ticket.ogg"
+  },
+  "apps/backoffice/assets/sounds/order-placed.mp3": {
+    "file": "assets/order-placed-CmwjVKZF.mp3",
+    "src": "apps/backoffice/assets/sounds/order-placed.mp3"
+  },
+  "apps/backoffice/assets/sounds/order-placed.ogg": {
+    "file": "assets/order-placed-DBcrCU6K.ogg",
+    "src": "apps/backoffice/assets/sounds/order-placed.ogg"
+  },
   "apps/backoffice/roles/courier/index.js": {
-    "file": "assets/role-courier-BXpJgpKL.js",
+    "file": "assets/role-courier-CWGom30e.js",
     "name": "role-courier",
     "src": "apps/backoffice/roles/courier/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_role-administrator-CBV_Y0h4.js"
+      "_role-administrator-D6i4lXDW.js"
     ]
   },
   "apps/backoffice/roles/production/index.js": {
-    "file": "assets/role-production-C_GhUN4X.js",
+    "file": "assets/role-production-xZ0neqta.js",
     "name": "role-production",
     "src": "apps/backoffice/roles/production/index.js",
     "isDynamicEntry": true,
     "imports": [
-      "_role-administrator-CBV_Y0h4.js",
-      "_role-owner-C9HfrYq2.js",
-      "_vendor-tiptap-BzpEOXdT.js"
+      "_role-administrator-D6i4lXDW.js",
+      "_role-owner-kgidhDim.js",
+      "_vendor-tiptap-IYIdlg3W.js"
     ]
   },
   "apps/backoffice/shell/pages/AccountProfilePage.vue": {
-    "file": "assets/AccountProfilePage-CLvFAsVR.js",
+    "file": "assets/AccountProfilePage-PFMSDE6I.js",
     "name": "AccountProfilePage",
     "src": "apps/backoffice/shell/pages/AccountProfilePage.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_role-administrator-CBV_Y0h4.js",
+      "_role-administrator-D6i4lXDW.js",
       "apps/backoffice/app.js",
-      "_role-owner-C9HfrYq2.js",
-      "_vendor-tiptap-BzpEOXdT.js"
+      "_role-owner-kgidhDim.js",
+      "_vendor-tiptap-IYIdlg3W.js"
     ]
   },
   "apps/backoffice/shell/pages/ForgotPasswordPage.vue": {
-    "file": "assets/ForgotPasswordPage-wOay-ay9.js",
+    "file": "assets/ForgotPasswordPage-COWjbCzB.js",
     "name": "ForgotPasswordPage",
     "src": "apps/backoffice/shell/pages/ForgotPasswordPage.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_role-administrator-CBV_Y0h4.js"
+      "_role-administrator-D6i4lXDW.js"
     ]
   },
   "apps/backoffice/shell/pages/LoginPage.vue": {
-    "file": "assets/LoginPage-BiXMa3-4.js",
+    "file": "assets/LoginPage-D1TG9Zsl.js",
     "name": "LoginPage",
     "src": "apps/backoffice/shell/pages/LoginPage.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_role-administrator-CBV_Y0h4.js",
+      "_role-administrator-D6i4lXDW.js",
       "apps/backoffice/app.js",
-      "_role-owner-C9HfrYq2.js",
-      "_vendor-tiptap-BzpEOXdT.js"
+      "_role-owner-kgidhDim.js",
+      "_vendor-tiptap-IYIdlg3W.js"
     ]
   },
   "apps/backoffice/shell/pages/NotFoundPage.vue": {
-    "file": "assets/NotFoundPage-CozV2ZXw.js",
+    "file": "assets/NotFoundPage-CbVzzkit.js",
     "name": "NotFoundPage",
     "src": "apps/backoffice/shell/pages/NotFoundPage.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_role-administrator-CBV_Y0h4.js"
+      "_role-administrator-D6i4lXDW.js"
     ]
   },
   "apps/backoffice/shell/pages/RootRedirectPage.vue": {
-    "file": "assets/RootRedirectPage-BDpS5ILD.js",
+    "file": "assets/RootRedirectPage-BKpBqK5o.js",
     "name": "RootRedirectPage",
     "src": "apps/backoffice/shell/pages/RootRedirectPage.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_role-administrator-CBV_Y0h4.js",
+      "_role-administrator-D6i4lXDW.js",
       "apps/backoffice/app.js",
-      "_role-owner-C9HfrYq2.js",
-      "_vendor-tiptap-BzpEOXdT.js"
+      "_role-owner-kgidhDim.js",
+      "_vendor-tiptap-IYIdlg3W.js"
     ]
   },
   "apps/backoffice/shell/pages/SelectPanelPage.vue": {
-    "file": "assets/SelectPanelPage-CbD7aaEl.js",
+    "file": "assets/SelectPanelPage-DfbgUqto.js",
     "name": "SelectPanelPage",
     "src": "apps/backoffice/shell/pages/SelectPanelPage.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_role-administrator-CBV_Y0h4.js",
+      "_role-administrator-D6i4lXDW.js",
       "apps/backoffice/app.js",
-      "_role-owner-C9HfrYq2.js",
-      "_vendor-tiptap-BzpEOXdT.js"
+      "_role-owner-kgidhDim.js",
+      "_vendor-tiptap-IYIdlg3W.js"
     ]
   },
   "apps/backoffice/shell/pages/SetupPinPage.vue": {
-    "file": "assets/SetupPinPage-Cj92BOdD.js",
+    "file": "assets/SetupPinPage-CWyXG3lD.js",
     "name": "SetupPinPage",
     "src": "apps/backoffice/shell/pages/SetupPinPage.vue",
     "isDynamicEntry": true,
     "imports": [
-      "_role-administrator-CBV_Y0h4.js",
+      "_role-administrator-D6i4lXDW.js",
       "apps/backoffice/app.js",
-      "_role-owner-C9HfrYq2.js",
-      "_vendor-tiptap-BzpEOXdT.js"
+      "_role-owner-kgidhDim.js",
+      "_vendor-tiptap-IYIdlg3W.js"
     ]
   }
 }
