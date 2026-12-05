@@ -70,7 +70,8 @@ const lineColumns = [
 /** @type {ReturnType<typeof setInterval>|null} */
 let pollTimer = null;
 /** Safety-net: realtime primary; poll реже. */
-const POLL_MS = 20000;
+/** Fallback, если realtime временно молчит. */
+const POLL_MS = 90_000;
 
 /**
  * @param {string|undefined} status

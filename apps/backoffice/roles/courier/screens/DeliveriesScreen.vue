@@ -42,7 +42,8 @@ const columns = [
 /** @type {ReturnType<typeof setInterval>|null} */
 let pollTimer = null;
 /** Safety-net: realtime primary; poll реже. */
-const POLL_MS = 30000;
+/** Fallback, если realtime временно молчит. */
+const POLL_MS = 90_000;
 
 /**
  * @param {Record<string, unknown>} sheet
