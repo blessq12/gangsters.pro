@@ -35,7 +35,7 @@
     ]
   },
   "apps/backoffice/app.js": {
-    "file": "assets/app-dacGA1nW.js",
+    "file": "assets/app-Donj3wmH.js",
     "name": "app",
     "src": "apps/backoffice/app.js",
     "isEntry": true,
@@ -58,7 +58,7 @@
       "apps/backoffice/roles/courier/index.js"
     ],
     "css": [
-      "assets/app-5FOskxB1.css"
+      "assets/app-DN102sFB.css"
     ],
     "assets": [
       "assets/order-placed-CmwjVKZF.mp3",
@@ -109,7 +109,7 @@
     ]
   },
   "apps/backoffice/shell/pages/AccountProfilePage.vue": {
-    "file": "assets/AccountProfilePage-OAv4gG0T.js",
+    "file": "assets/AccountProfilePage-Cr7h9rJD.js",
     "name": "AccountProfilePage",
     "src": "apps/backoffice/shell/pages/AccountProfilePage.vue",
     "isDynamicEntry": true,
@@ -130,7 +130,7 @@
     ]
   },
   "apps/backoffice/shell/pages/LoginPage.vue": {
-    "file": "assets/LoginPage-Di76iBBh.js",
+    "file": "assets/LoginPage-2gFTcnQU.js",
     "name": "LoginPage",
     "src": "apps/backoffice/shell/pages/LoginPage.vue",
     "isDynamicEntry": true,
@@ -151,7 +151,7 @@
     ]
   },
   "apps/backoffice/shell/pages/RootRedirectPage.vue": {
-    "file": "assets/RootRedirectPage-BQEhotwz.js",
+    "file": "assets/RootRedirectPage-CxrWZjPT.js",
     "name": "RootRedirectPage",
     "src": "apps/backoffice/shell/pages/RootRedirectPage.vue",
     "isDynamicEntry": true,
@@ -163,7 +163,7 @@
     ]
   },
   "apps/backoffice/shell/pages/SelectPanelPage.vue": {
-    "file": "assets/SelectPanelPage-CBZSgINR.js",
+    "file": "assets/SelectPanelPage-DxMWtA5o.js",
     "name": "SelectPanelPage",
     "src": "apps/backoffice/shell/pages/SelectPanelPage.vue",
     "isDynamicEntry": true,
@@ -175,7 +175,7 @@
     ]
   },
   "apps/backoffice/shell/pages/SetupPinPage.vue": {
-    "file": "assets/SetupPinPage-xNEUhrp0.js",
+    "file": "assets/SetupPinPage-DMSIg8yy.js",
     "name": "SetupPinPage",
     "src": "apps/backoffice/shell/pages/SetupPinPage.vue",
     "isDynamicEntry": true,

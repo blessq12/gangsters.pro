@@ -9,6 +9,7 @@ use App\Domain\Core\Order\Event\OrderLinesChanged;
 use App\Domain\Core\Order\Event\OrderPickedUp;
 use App\Domain\Core\Order\Event\OrderStatusChanged;
 use App\Infrastructure\Client\Listener\BroadcastClientOrderStatusOnChanged;
+use App\Infrastructure\Client\Listener\PushClientOrderStatusOnChanged;
 use App\Domain\Core\Production\Event\KitchenTicketCompleted;
 use App\Domain\Core\Production\Event\KitchenTicketLinePacked;
 use App\Domain\Core\Production\Event\KitchenTicketStarted;
@@ -81,6 +82,7 @@ return [
 
         OrderStatusChanged::class => [
             BroadcastClientOrderStatusOnChanged::class,
+            PushClientOrderStatusOnChanged::class,
         ],
 
         OrderCancelled::class => [

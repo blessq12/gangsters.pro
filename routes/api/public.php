@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\PublicApi\CompanyController;
 use App\Http\Controllers\Api\PublicApi\DeliveryController;
 use App\Http\Controllers\Api\PublicApi\MarketingController;
 use App\Http\Controllers\Api\PublicApi\OrderController;
+use App\Http\Controllers\Api\PublicApi\PushSubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -38,6 +39,10 @@ Route::prefix('public')->group(function (): void {
         Route::get('ping', static function () {
             return response()->json(['ok' => true]);
         });
+
+        Route::get('push/vapid-public-key', [PushSubscriptionController::class, 'vapidPublicKey']);
+        Route::post('push/subscriptions', [PushSubscriptionController::class, 'store']);
+        Route::delete('push/subscriptions', [PushSubscriptionController::class, 'destroy']);
 
         Route::post('client/logout', [ClientController::class, 'logout']);
         Route::get('client/profile', [ClientController::class, 'profile']);

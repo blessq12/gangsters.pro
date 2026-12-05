@@ -47,3 +47,21 @@ setUnauthorizedHandler(() => {
 
 app.mount("#app");
 registerPwa();
+
+/** SW notificationclick → router (когда Client.navigate недоступен). */
+if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (event) => {
+        const data = event?.data;
+        if (!data || data.type !== "ops.navigate") {
+            return;
+        }
+        let url = String(data.url || "").trim();
+        if (!url) {
+            return;
+        }
+        if (url.startsWith("/backoffice")) {
+            url = url.slice("/backoffice".length) || "/";
+        }
+        router.push(url).catch(() => {});
+    });
+}

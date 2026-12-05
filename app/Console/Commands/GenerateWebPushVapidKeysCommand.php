@@ -6,7 +6,7 @@ use Illuminate\Console\Command;
 use Minishlink\WebPush\VAPID;
 
 /**
- * Генерация VAPID-ключей для backoffice Web Push.
+ * Генерация VAPID-ключей для Web Push (BO + Public, одна пара).
  * Private key не коммитить — только в .env.
  */
 final class GenerateWebPushVapidKeysCommand extends Command

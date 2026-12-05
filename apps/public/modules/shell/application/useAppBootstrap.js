@@ -90,6 +90,7 @@ import {
     useClientFavoritesProcess,
 } from "../../client/application/useClientFavoritesProcess";
 import { useClientOrderRealtime } from "../../client/application/useClientOrderRealtime";
+import { useClientWebPush } from "../../client/application/useClientWebPush";
 
 let bootstrapInitialized = false;
 let cleanupProcesses = [];
@@ -107,6 +108,7 @@ export function useAppBootstrap() {
         catalogStore.initFromStorage();
 
         const clientOrderRealtime = useClientOrderRealtime();
+        useClientWebPush();
 
         cleanupProcesses = [
             useSessionLifecycleProcess(),

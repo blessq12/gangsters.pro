@@ -19,6 +19,7 @@ import {
 } from "../../../api/client";
 import { isAxiosUnauthorized } from "../../../platform/mapApiError";
 import { resolvePreferredAddressId } from "../application/resolvePreferredAddressId";
+import { revokeClientPushSubscriptionOnLogout } from "../push/revokeClientPushSubscription.js";
 
 const USER_KEY = "gangsters_user";
 
@@ -125,9 +126,14 @@ export const useUserStore = defineStore("user", {
             const token = this.token;
             if (token) {
                 try {
+                    await revokeClientPushSubscriptionOnLogout();
+                } catch {
+                    /* push revoke best-effort */
+                }
+                try {
                     await logoutClientRequest();
                 } catch {
-                    /* revoke best-effort */
+                    /* logout best-effort */
                 }
             }
             this.setToken(null);

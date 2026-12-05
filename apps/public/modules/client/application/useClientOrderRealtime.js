@@ -6,7 +6,7 @@ import {
     getEcho,
     isRealtimeConfigured,
 } from "../../../realtime/echo.js";
-import { formatOrderStatusRu } from "./orderDisplay.js";
+import { showClientOrderStatusToastOnce } from "./clientOrderStatusToast.js";
 import { useOrderStore } from "../store/orderStore.js";
 import { useUserStore } from "../store/userStore.js";
 
@@ -14,7 +14,7 @@ const EVENT_NAME = ".client.order_status_changed";
 
 /**
  * Подписка на private client.{id} при логине: toast + refresh истории.
- * Без WebPush (follow-up).
+ * Web Push — useClientWebPush (антидубль toast через clientOrderStatusToast).
  */
 export function useClientOrderRealtime() {
     const userStore = useUserStore();
@@ -78,11 +78,11 @@ export function useClientOrderRealtime() {
         }
         channel.listen(EVENT_NAME, (payload) => {
             console.log("[client-realtime] event", EVENT_NAME, payload);
-            const status = String(payload?.status || "");
-            const number = String(payload?.number || "").trim();
-            const label = status ? formatOrderStatusRu(status) : "Статус обновлён";
-            const title = number ? `Заказ ${number}` : "Заказ";
-            toast.info(`${title}: ${label}`);
+            showClientOrderStatusToastOnce(toast, {
+                orderId: payload?.order_id,
+                status: payload?.status,
+                number: payload?.number,
+            });
             void orderStore.fetchOrders().catch(() => {});
         });
         joined = name;
