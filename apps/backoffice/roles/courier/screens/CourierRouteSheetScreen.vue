@@ -5,7 +5,9 @@ import { storeToRefs } from "pinia";
 import { getBranch } from "../../../api/company.js";
 import { getRouteSheet, settleStop } from "../../../api/delivery.js";
 import { useApi } from "../../../shell/composables/useApi.js";
+import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { useToast } from "../../../shell/composables/useToast.js";
+import { matchCourierSheet } from "../../../shell/realtime/opsListMatch.js";
 import { useAuthStore } from "../../../shell/store/authStore.js";
 import { OrderNotesTrigger } from "../../../shell/modules/orderNotes/index.js";
 import RouteOrdersMap from "../../../shell/components/maps/RouteOrdersMap.vue";
@@ -239,6 +241,13 @@ watch(sheetId, () => {
 
 watch(branchId, () => {
     loadBranchCity();
+});
+
+useOpsListSync({
+    match: (payload) => matchCourierSheet(sheetId.value)(payload),
+    onSync: () => {
+        load();
+    },
 });
 
 onMounted(async () => {

@@ -3,9 +3,10 @@ import { onMounted, onUnmounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { listCourierRouteSheets } from "../../../api/delivery.js";
 import { useApi } from "../../../shell/composables/useApi.js";
+import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
-import { onOpsNotification } from "../../../shell/realtime/opsRealtimeBus.js";
+import { matchDeliveries } from "../../../shell/realtime/opsListMatch.js";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
 import UiPagination from "../../../shell/components/ui/UiPagination.vue";
@@ -114,17 +115,16 @@ watch(statusFilter, () => {
     /* page reset handled in setStatusFilter */
 });
 
-/** @type {null | (() => void)} */
-let stopOps = null;
+useOpsListSync({
+    match: matchDeliveries,
+    onSync: () => {
+        load(true);
+    },
+});
 
 onMounted(() => {
     load();
     pollTimer = setInterval(() => load(true), POLL_MS);
-    stopOps = onOpsNotification((payload) => {
-        if (String(payload?.context || "") === "delivery") {
-            load(true);
-        }
-    });
 });
 
 onUnmounted(() => {
@@ -132,8 +132,6 @@ onUnmounted(() => {
         clearInterval(pollTimer);
         pollTimer = null;
     }
-    stopOps?.();
-    stopOps = null;
 });
 </script>
 

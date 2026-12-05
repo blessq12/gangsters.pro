@@ -7,7 +7,9 @@ import { createRouteSheet, takeRouteSheet } from "../../../api/delivery.js";
 import { listOrders } from "../../../api/orders.js";
 import { listEmployees } from "../../../api/staff.js";
 import { useApi } from "../../../shell/composables/useApi.js";
+import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { useToast } from "../../../shell/composables/useToast.js";
+import { matchAssembleReady } from "../../../shell/realtime/opsListMatch.js";
 import { useAuthStore } from "../../../shell/store/authStore.js";
 import { formatAddress, orderNumberOf } from "../../../shell/domain/orderStage.js";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
@@ -141,6 +143,13 @@ async function loadBranchCity() {
         branchCity.value = "";
     }
 }
+
+useOpsListSync({
+    match: matchAssembleReady,
+    onSync: () => {
+        loadReadyOrders();
+    },
+});
 
 onMounted(async () => {
     if (!auth.bootstrapped) {

@@ -7,7 +7,8 @@ import { roleHasGlobalSearch } from "../search/providers/index.js";
 import AccountMenu from "./AccountMenu.vue";
 import BranchMenuModal from "./menu/BranchMenuModal.vue";
 import GlobalSearchPanel from "./search/GlobalSearchPanel.vue";
-import { onOpsNotification } from "../realtime/opsRealtimeBus.js";
+import { useOpsListSync } from "../composables/useOpsListSync.js";
+import { matchTopbarReady } from "../realtime/opsListMatch.js";
 import ShellIcon from "./ShellIcon.vue";
 
 /** Safety-net: realtime packing/kitchen.completed обновляет счётчик. */
@@ -110,8 +111,12 @@ function stopReadyPolling() {
     document.removeEventListener("visibilitychange", onVisibilityChange);
 }
 
-/** @type {null | (() => void)} */
-let stopOps = null;
+useOpsListSync({
+    match: (payload) => showPacking.value && matchTopbarReady(payload),
+    onSync: () => {
+        refreshReadyCount();
+    },
+});
 
 onMounted(async () => {
     await ensureContext();
@@ -119,22 +124,10 @@ onMounted(async () => {
         await refreshReadyCount();
         startReadyPolling();
     }
-    stopOps = onOpsNotification((payload) => {
-        if (!showPacking.value) {
-            return;
-        }
-        const ctx = String(payload?.context || "");
-        const type = String(payload?.type || "");
-        if (ctx === "packing" || type.includes("ticket_completed") || type.includes("fully_packed")) {
-            refreshReadyCount();
-        }
-    });
 });
 
 onBeforeUnmount(() => {
     stopReadyPolling();
-    stopOps?.();
-    stopOps = null;
 });
 
 watch(branchId, (id) => {

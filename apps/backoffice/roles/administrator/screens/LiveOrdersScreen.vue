@@ -3,9 +3,10 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from
 import { useRoute, useRouter } from "vue-router";
 import { acceptOrder, completePickup, listOrders } from "../../../api/orders.js";
 import { useApi } from "../../../shell/composables/useApi.js";
+import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
-import { onOpsNotification } from "../../../shell/realtime/opsRealtimeBus.js";
+import { matchLiveOrders } from "../../../shell/realtime/opsListMatch.js";
 import PeriodRangePicker from "../../../shell/components/PeriodRangePicker.vue";
 import ShellIcon from "../../../shell/components/ShellIcon.vue";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
@@ -286,8 +287,12 @@ watch(
         }
     },
 );
-/** @type {null | (() => void)} */
-let stopOps = null;
+useOpsListSync({
+    match: matchLiveOrders,
+    onSync: () => {
+        load();
+    },
+});
 
 onMounted(() => {
     const now = new Date();
@@ -299,12 +304,6 @@ onMounted(() => {
         statusFilter.value = next;
     }
     tickTimer = setInterval(refreshPreorderLabels, 30000);
-    stopOps = onOpsNotification((payload) => {
-        const ctx = String(payload?.context || "");
-        if (ctx === "orders" || ctx === "packing" || ctx === "delivery") {
-            load();
-        }
-    });
 });
 onUnmounted(() => {
     if (tickTimer) {
@@ -315,8 +314,6 @@ onUnmounted(() => {
         clearTimeout(searchTimer);
         searchTimer = null;
     }
-    stopOps?.();
-    stopOps = null;
 });
 </script>
 

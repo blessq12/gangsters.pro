@@ -4,9 +4,10 @@ import { useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { getQueue, markTicketLineDone, startTicketLine } from "../../../api/production.js";
 import { useApi } from "../../../shell/composables/useApi.js";
+import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
-import { onOpsNotification } from "../../../shell/realtime/opsRealtimeBus.js";
+import { matchQueue } from "../../../shell/realtime/opsListMatch.js";
 import { useAuthStore } from "../../../shell/store/authStore.js";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
@@ -234,8 +235,12 @@ watch(tab, () => {
     restartPoll();
 });
 
-/** @type {null | (() => void)} */
-let stopOps = null;
+useOpsListSync({
+    match: matchQueue,
+    onSync: () => {
+        load(true);
+    },
+});
 
 onMounted(async () => {
     if (!auth.bootstrapped) {
@@ -243,11 +248,6 @@ onMounted(async () => {
     }
     await load();
     restartPoll();
-    stopOps = onOpsNotification((payload) => {
-        if (String(payload?.context || "") === "kitchen") {
-            load(true);
-        }
-    });
 });
 
 onUnmounted(() => {
@@ -255,8 +255,6 @@ onUnmounted(() => {
         clearInterval(pollTimer);
         pollTimer = null;
     }
-    stopOps?.();
-    stopOps = null;
 });
 </script>
 

@@ -4,7 +4,9 @@ import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { getTicket, markTicketLineDone, startTicketLine } from "../../../api/production.js";
 import { useApi } from "../../../shell/composables/useApi.js";
+import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { useToast } from "../../../shell/composables/useToast.js";
+import { matchTicketForOrder } from "../../../shell/realtime/opsListMatch.js";
 import { useAuthStore } from "../../../shell/store/authStore.js";
 import { OrderNotesTrigger } from "../../../shell/modules/orderNotes/index.js";
 import { groupTicketLinesBySet } from "../../../shell/domain/groupTicketLinesBySet.js";
@@ -123,6 +125,14 @@ async function onLineDone(line) {
 }
 
 watch(orderId, load);
+
+useOpsListSync({
+    match: (payload) => matchTicketForOrder(orderId.value)(payload),
+    onSync: () => {
+        load();
+    },
+});
+
 onMounted(async () => {
     if (!auth.bootstrapped) {
         await auth.bootstrap();

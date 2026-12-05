@@ -5,8 +5,10 @@ import { storeToRefs } from "pinia";
 import { getRouteSheet, listRouteSheets, takeRouteSheet } from "../../../api/delivery.js";
 import { listEmployees } from "../../../api/staff.js";
 import { useApi } from "../../../shell/composables/useApi.js";
+import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
+import { matchLogistics } from "../../../shell/realtime/opsListMatch.js";
 import { useAuthStore } from "../../../shell/store/authStore.js";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
@@ -139,6 +141,14 @@ async function onAssignCourier() {
 }
 
 watch(page, loadSheets);
+
+useOpsListSync({
+    match: matchLogistics,
+    onSync: () => {
+        loadSheets();
+    },
+});
+
 onMounted(async () => {
     await loadCouriers();
     await loadSheets();

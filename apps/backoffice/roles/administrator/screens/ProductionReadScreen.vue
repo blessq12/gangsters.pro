@@ -2,9 +2,11 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { getQueue, getTicket, markTicketLinePacked } from "../../../api/production.js";
 import { useApi } from "../../../shell/composables/useApi.js";
-import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useBranchChoice } from "../../../shell/composables/useBranchChoice.js";
+import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
+import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
+import { matchQueue } from "../../../shell/realtime/opsListMatch.js";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
@@ -145,6 +147,14 @@ watch(branchId, () => {
     load();
 });
 watch(page, load);
+
+useOpsListSync({
+    match: matchQueue,
+    onSync: () => {
+        load();
+    },
+});
+
 onMounted(async () => {
     await loadBranches();
     await load();

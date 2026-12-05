@@ -1,14 +1,15 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useRouter } from "vue-router";
 import { listOrders } from "../../../api/orders.js";
 import { getTicket, markTicketLinePacked } from "../../../api/production.js";
 import OrderPackChecklist from "../components/order/OrderPackChecklist.vue";
 import { useApi } from "../../../shell/composables/useApi.js";
+import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
-import { onOpsNotification } from "../../../shell/realtime/opsRealtimeBus.js";
+import { matchPacking } from "../../../shell/realtime/opsListMatch.js";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiPagination from "../../../shell/components/ui/UiPagination.vue";
@@ -196,24 +197,16 @@ watch([page], () => {
     load();
 });
 
-/** @type {null | (() => void)} */
-let stopOps = null;
+useOpsListSync({
+    match: matchPacking,
+    onSync: () => {
+        load();
+    },
+});
 
 onMounted(() => {
     resetPage();
     load();
-    stopOps = onOpsNotification((payload) => {
-        const ctx = String(payload?.context || "");
-        const type = String(payload?.type || "");
-        if (ctx === "packing" || type.startsWith("kitchen.ticket_completed") || type.startsWith("packing.")) {
-            load();
-        }
-    });
-});
-
-onUnmounted(() => {
-    stopOps?.();
-    stopOps = null;
 });
 </script>
 
