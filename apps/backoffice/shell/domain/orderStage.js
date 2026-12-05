@@ -349,7 +349,7 @@ export function shortStage(order, now = new Date()) {
             return remaining ? `Подтвердить · ${remaining}` : "Подтвердить";
         }
         case "confirmed":
-            return "Кухня берёт позиции";
+            return "Ждать старта кухни";
         case "preparing":
             return "Закрыть позиции тикета";
         case "ready":
@@ -390,7 +390,7 @@ export function stageHint(order) {
         case "preorder":
             return "Предзаказ со слотом выполнения. Тикет не создаётся, пока администратор не подтвердит заказ вручную.";
         case "confirmed":
-            return "Подтверждён. Заказ сразу уходит в «готовится», кухня отмечает позиции.";
+            return "Подтверждён. Тикет в очереди кухни; статус «готовится» появится, когда кухня начнёт работу.";
         case "preparing":
             return "Кухня готовит по позициям. Когда все позиции готовы, заказ станет «готов».";
         case "ready":
@@ -498,9 +498,9 @@ export function paymentLooksStuck(order) {
 export function ticketHint(status) {
     switch (status) {
         case "queued":
-            return "Тикет в пуле. Отмечай позиции «Готово» — заказ уже «Готовится».";
+            return "Тикет в пуле, заказ ещё «Подтверждён». Начни первую позицию — статус заказа станет «Готовится».";
         case "started":
-            return "Позиции в работе. Когда все отмечены готовыми, заказ станет «Готов».";
+            return "Кухня в работе, заказ «Готовится». Когда все позиции готовы, заказ станет «Готов».";
         case "completed":
             return "Все позиции готовы. Дальше сборка у администратора.";
         case "cancelled":
@@ -519,7 +519,10 @@ export function sheetHint(sheet) {
         (stop) => !stop.outcome || stop.outcome === "pending",
     );
     if (status === "released") {
-        return "Лист выпущен. Следующее действие — взять его. Заказы уйдут в путь.";
+        if (sheet?.courier_id) {
+            return "Курьер назначен. Следующее действие — курьер нажмёт «Начать маршрут». Заказы уйдут в путь.";
+        }
+        return "Лист выпущен. Назначь курьера; старт маршрута — у курьера.";
     }
     if (status === "in_delivery" && pending) {
         return "Лист в доставке. Следующее действие — закрыть остановку: доставлен или списан.";

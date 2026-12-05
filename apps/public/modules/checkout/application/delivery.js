@@ -314,6 +314,33 @@ export function useCheckoutDeliveryStep({
     function selectAddress(addressId) {
         userStore.selectAddress(addressId);
         deliveryFieldErrors.clearField("selectedAddress");
+
+        const selected = addressSelection.selectedAddress.value;
+        if (!selected) {
+            scheduleDeliveryPreview();
+            return;
+        }
+
+        if (!addressHasCoords(selected)) {
+            deliveryFieldErrors.setFieldError(
+                "selectedAddress",
+                "У адреса нет координат — добавь новый через подсказки.",
+            );
+            return;
+        }
+
+        // Гарантируем coords в deliveryInfo для preview intent / fee.
+        checkoutIntent.patchDeliveryAddress({
+            street: String(selected.street ?? ""),
+            house: String(selected.house ?? ""),
+            entrance: selected.entrance ?? null,
+            floor: selected.floor ?? null,
+            apartment: selected.apartment ?? null,
+            lat: readCoord(selected.latitude ?? selected.lat),
+            lng: readCoord(selected.longitude ?? selected.lng),
+            latitude: readCoord(selected.latitude ?? selected.lat),
+            longitude: readCoord(selected.longitude ?? selected.lng),
+        });
         scheduleDeliveryPreview();
     }
 

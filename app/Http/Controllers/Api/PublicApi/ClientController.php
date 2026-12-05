@@ -271,7 +271,11 @@ final class ClientController extends Controller
         int $orderId,
         GetRepeatableOrderLinesUseCase $useCase,
     ): JsonResponse {
-        return response()->json($useCase->execute($this->clientId($request), $orderId));
+        try {
+            return response()->json($useCase->execute($this->clientId($request), $orderId));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 404);
+        }
     }
 
     private function clientId(Request $request): int

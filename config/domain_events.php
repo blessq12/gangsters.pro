@@ -7,6 +7,8 @@ use App\Domain\Core\Order\Event\OrderCancelled;
 use App\Domain\Core\Order\Event\OrderConfirmed;
 use App\Domain\Core\Order\Event\OrderLinesChanged;
 use App\Domain\Core\Order\Event\OrderPickedUp;
+use App\Domain\Core\Order\Event\OrderStatusChanged;
+use App\Infrastructure\Client\Listener\BroadcastClientOrderStatusOnChanged;
 use App\Domain\Core\Production\Event\KitchenTicketCompleted;
 use App\Domain\Core\Production\Event\KitchenTicketLinePacked;
 use App\Domain\Core\Production\Event\KitchenTicketStarted;
@@ -75,6 +77,10 @@ return [
         RouteStopSettled::class => [
             SettleOrderOnRouteStopSettled::class,
             UpdatePaymentOnRouteStopSettled::class,
+        ],
+
+        OrderStatusChanged::class => [
+            BroadcastClientOrderStatusOnChanged::class,
         ],
 
         OrderCancelled::class => [

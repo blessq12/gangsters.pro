@@ -16,6 +16,8 @@ import UiPagination from "../../../shell/components/ui/UiPagination.vue";
 import UiTable from "../../../shell/components/ui/UiTable.vue";
 import { formatTicketLinesPreview } from "../../../shell/domain/groupTicketLinesBySet.js";
 import {
+    orderStatusLabel,
+    orderStatusVariant,
     ticketHint,
     ticketStatusLabel,
     ticketStatusVariant,
@@ -54,6 +56,7 @@ const isOrdersTab = computed(() => tab.value === "orders");
 
 const orderColumns = [
     { key: "order_number", label: "Заказ", width: "150px" },
+    { key: "order_status", label: "Заказ · этап", width: "140px" },
     { key: "status", label: "Тикет", width: "140px" },
     { key: "lines_preview", label: "Позиции", truncate: true },
     { key: "next", label: "Дальше", truncate: true },
@@ -115,6 +118,7 @@ async function load(silent = false) {
             applyPayload(pool, (ticket) => ({
                 order_id: ticket.order_id,
                 order_number: ticket.order_number || ticket.order?.number || `#${ticket.order_id}`,
+                order_status: String(ticket.order?.status || "").trim(),
                 status: ticket.status,
                 lines_preview: formatTicketLinesPreview(ticket.lines),
                 next: ticketHint(ticket.status),
@@ -191,7 +195,6 @@ async function onStartLine(line) {
     }
     try {
         await actionApi.run(() => startTicketLine(line.order_id, line.id));
-        toast.success("Взято в работу", { context: "kitchen" });
         await load(true);
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось взять в работу", { context: "kitchen" });
@@ -207,7 +210,6 @@ async function onDoneLine(line) {
     }
     try {
         await actionApi.run(() => markTicketLineDone(line.order_id, line.id));
-        toast.success("Позиция готова", { context: "kitchen" });
         await load(true);
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось отметить позицию", { context: "kitchen" });
@@ -302,6 +304,14 @@ onUnmounted(() => {
                     row-key="order_id"
                     @row-click="goTicket"
                 >
+                    <template #cell-order_status="{ value }">
+                        <UiBadge
+                            v-if="value"
+                            :variant="orderStatusVariant(value)"
+                            :text="orderStatusLabel(value)"
+                        />
+                        <span v-else class="text-bo-muted">—</span>
+                    </template>
                     <template #cell-status="{ value }">
                         <UiBadge
                             :variant="ticketStatusVariant(value)"

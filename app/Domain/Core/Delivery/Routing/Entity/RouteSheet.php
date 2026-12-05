@@ -126,6 +126,41 @@ final class RouteSheet
         return $this->stops;
     }
 
+    /**
+     * Назначить курьера на выпущенный лист. Статус остаётся released, без RouteSheetTaken.
+     */
+    public function assignCourier(int $courierId): self
+    {
+        if ($this->status !== RouteSheetStatus::Released) {
+            throw new \InvalidArgumentException('Курьера можно назначить только на выпущенный лист.');
+        }
+
+        if ($courierId < 1) {
+            throw new \InvalidArgumentException('courierId должен быть положительным.');
+        }
+
+        if ($this->courierId !== null && $this->courierId !== $courierId) {
+            throw new \InvalidArgumentException('На этот лист уже назначен другой курьер.');
+        }
+
+        if ($this->courierId === $courierId) {
+            return $this;
+        }
+
+        return new self(
+            $this->id,
+            $this->branchId,
+            RouteSheetStatus::Released,
+            $this->stops,
+            $courierId,
+            $this->domainEvents,
+        );
+    }
+
+    /**
+     * Старт маршрута: released → in_delivery + RouteSheetTaken.
+     * Если курьер уже назначен — взять может только он.
+     */
     public function take(int $courierId, ?int $actorEmployeeId = null): self
     {
         if ($this->status !== RouteSheetStatus::Released) {
@@ -134,6 +169,10 @@ final class RouteSheet
 
         if ($courierId < 1) {
             throw new \InvalidArgumentException('courierId должен быть положительным.');
+        }
+
+        if ($this->courierId !== null && $this->courierId !== $courierId) {
+            throw new \InvalidArgumentException('Лист назначен другому курьеру.');
         }
 
         $orderIds = array_map(

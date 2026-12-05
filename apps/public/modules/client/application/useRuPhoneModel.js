@@ -38,6 +38,14 @@ export function useRuPhoneModel(formRef, fieldKey = "phone") {
         () => phoneMask.unmasked,
         (u) => {
             const n = normalizeRuPhoneDigits(u);
+            const loose = String(u ?? "").replace(/\D/g, "").slice(0, 10);
+            // Paste 7/8 в первый слот: strip и перемазать, не писать 7/8 в form.
+            if (n !== loose) {
+                const remasked = digitsToMaskedDisplay(n);
+                if (phoneMask.masked !== remasked) {
+                    phoneMask.masked = remasked;
+                }
+            }
             const cur = normalizeRuPhoneDigits(String(formRef.value[fieldKey] ?? ""));
             if (cur === n) {
                 return;

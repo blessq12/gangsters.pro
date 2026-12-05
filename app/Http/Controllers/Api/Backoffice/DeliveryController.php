@@ -9,9 +9,11 @@ use App\Application\Branch\DTO\SaveDeliveryConfigurationDto;
 use App\Application\Branch\DTO\SaveDeliveryZoneDto;
 use App\Application\Branch\Query\GetAdminDeliveryUseCase;
 use App\Application\Branch\Query\ListAdminDeliveryZonesUseCase;
+use App\Application\Delivery\Command\AssignRouteSheetCourierUseCase;
 use App\Application\Delivery\Command\CreateRouteSheetUseCase;
 use App\Application\Delivery\Command\SettleStopUseCase;
 use App\Application\Delivery\Command\TakeRouteSheetUseCase;
+use App\Application\Delivery\DTO\AssignRouteSheetCourierDto;
 use App\Application\Delivery\DTO\CreateRouteSheetDto;
 use App\Application\Delivery\DTO\SettleStopDto;
 use App\Application\Delivery\DTO\TakeRouteSheetDto;
@@ -148,6 +150,27 @@ final class DeliveryController extends Controller
         }
 
         return response()->json($result, 201);
+    }
+
+    public function assignRouteSheetCourier(
+        Request $request,
+        int $id,
+        AssignRouteSheetCourierUseCase $useCase,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'courier_id' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            $result = $useCase->execute(new AssignRouteSheetCourierDto(
+                sheetId: $id,
+                courierId: (int) $validated['courier_id'],
+            ));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+
+        return response()->json($result);
     }
 
     public function takeRouteSheet(Request $request, int $id, TakeRouteSheetUseCase $useCase): JsonResponse

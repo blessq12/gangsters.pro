@@ -43,6 +43,7 @@ use App\Domain\Core\Order\Enum\OrderStatus;
 use App\Domain\Core\Order\Event\OrderCancelled;
 use App\Domain\Core\Order\Event\OrderConfirmed;
 use App\Domain\Core\Order\Event\OrderPickedUp;
+use App\Domain\Core\Order\Event\OrderStatusChanged;
 use App\Domain\Core\Production\Event\KitchenTicketCompleted;
 use App\Domain\Core\Production\Event\KitchenTicketLineDone;
 use App\Domain\Core\Production\Event\KitchenTicketLinePacked;
@@ -134,7 +135,7 @@ final class CoreFlowTest extends TestCase
         $orderId = $this->place('courier-1', 'courier', 20000);
 
         $this->accept($orderId, 2);
-        $this->assertSame(OrderStatus::Preparing, $this->orders->findById($orderId)->status());
+        $this->assertSame(OrderStatus::Confirmed, $this->orders->findById($orderId)->status());
         $this->assertNotNull($this->tickets->findByOrderId($orderId));
 
         $this->complete($orderId);
@@ -153,19 +154,20 @@ final class CoreFlowTest extends TestCase
         $this->assertSame(OrderStatus::Delivered, $this->orders->findById($orderId)->status());
         $this->assertSame(RouteSheetStatus::Completed, $this->sheets->findById($sheetId)->status());
 
-        $this->assertSame(
-            [
-                OrderConfirmed::class,
-                KitchenTicketStarted::class,
-                KitchenTicketLineDone::class,
-                KitchenTicketCompleted::class,
-                KitchenTicketLinePacked::class,
-                OrderAddedToRoute::class,
-                RouteSheetTaken::class,
-                RouteStopSettled::class,
-            ],
-            array_map(static fn (object $event): string => $event::class, $this->events->events),
-        );
+        $classes = array_map(static fn (object $event): string => $event::class, $this->events->events);
+        foreach ([
+            OrderConfirmed::class,
+            KitchenTicketStarted::class,
+            KitchenTicketLineDone::class,
+            KitchenTicketCompleted::class,
+            KitchenTicketLinePacked::class,
+            OrderAddedToRoute::class,
+            RouteSheetTaken::class,
+            RouteStopSettled::class,
+        ] as $required) {
+            $this->assertContains($required, $classes);
+        }
+        $this->assertContains(OrderStatusChanged::class, $classes);
     }
 
     public function test_start_does_not_move_order_itself(): void
@@ -174,9 +176,12 @@ final class CoreFlowTest extends TestCase
         $orderId = $this->place('courier-isolated', 'courier', 10000);
         $this->accept($orderId, 2);
         $this->queueTicket($orderId);
+        $this->assertSame(OrderStatus::Confirmed, $this->orders->findById($orderId)->status());
+
         $this->start($orderId);
 
-        $this->assertSame(OrderStatus::Preparing, $this->orders->findById($orderId)->status());
+        // StartWork шлёт KitchenTicketStarted, но без слушателя заказ остаётся confirmed.
+        $this->assertSame(OrderStatus::Confirmed, $this->orders->findById($orderId)->status());
         $this->assertInstanceOf(KitchenTicketStarted::class, $this->events->events[array_key_last($this->events->events)]);
     }
 

@@ -109,7 +109,6 @@ function metaLine(note) {
 async function onSubmit() {
     try {
         await store.submit();
-        toast.success("Комментарий добавлен");
     } catch {
         // ошибка уже в store.error → toast через watch
     }

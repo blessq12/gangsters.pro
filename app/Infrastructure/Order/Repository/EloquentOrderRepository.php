@@ -3,6 +3,7 @@
 namespace App\Infrastructure\Order\Repository;
 
 use App\Domain\Core\Order\Entity\Order;
+use App\Application\Shared\DomainEventPublisher;
 use App\Domain\Core\Order\Repository\OrderRepository;
 use App\Domain\Core\Order\ValueObject\OrderNumber;
 use App\Infrastructure\Order\Mapper\OrderMapper;
@@ -17,6 +18,7 @@ final class EloquentOrderRepository implements OrderRepository
 {
     public function __construct(
         private readonly OrderMapper $mapper,
+        private readonly DomainEventPublisher $events,
     ) {}
 
     public function findById(int $id): ?Order
@@ -173,6 +175,9 @@ final class EloquentOrderRepository implements OrderRepository
                 ]);
             }
         });
+
+        // Чтобы OrderStatusChanged с проекций (kitchen/delivery listeners) доходил до bus.
+        $this->events->publish($order);
     }
 
     /**

@@ -1,18 +1,25 @@
 import { formatMoneyRublesRu } from "../../../platform/moneyFormat";
 
+/** Канон клиентских подписей OrderStatus (ЛК + тосты). */
 const STATUS_LABELS = {
     new: "Новый",
     preorder: "Предзаказ",
+    confirmed: "Подтверждён",
     preparing: "В производстве",
-    ready: "Произведен",
+    ready: "Готов",
+    packed: "Собран",
+    assigned_to_route: "Назначен на доставку",
     in_transit: "В пути",
-    cancelled: "Списан",
-    delivered: "Выполнен",
+    delivered: "Доставлен",
+    written_off: "Списан",
+    cancelled: "Отменён",
 };
 
 const PAYMENT_LABELS = {
     cash: "Наличные",
     card: "Карта",
+    card_courier: "Карта курьеру",
+    card_online: "Карта онлайн",
     transfer: "Перевод",
 };
 
@@ -20,6 +27,16 @@ const DELIVERY_LABELS = {
     courier: "Курьер",
     pickup: "Самовывоз",
 };
+
+/**
+ * @param {string} kind
+ * @param {string} raw
+ */
+function warnUnknownClientLabel(kind, raw) {
+    if (import.meta.env.DEV) {
+        console.warn(`[orderDisplay] неизвестный ${kind}:`, raw);
+    }
+}
 
 /**
  * Публичный номер заказа: ORD-XXXX-YY.
@@ -52,18 +69,39 @@ export function formatOrderNumber(order) {
 }
 
 export function formatOrderStatusRu(status) {
-    if (!status) return "—";
-    return STATUS_LABELS[status] || status;
+    if (!status) {
+        return "—";
+    }
+    const key = String(status);
+    if (Object.prototype.hasOwnProperty.call(STATUS_LABELS, key)) {
+        return STATUS_LABELS[key];
+    }
+    warnUnknownClientLabel("status", key);
+    return "Статус обновлён";
 }
 
 export function formatPaymentMethodRu(method) {
-    if (!method) return "—";
-    return PAYMENT_LABELS[method] || method;
+    if (!method) {
+        return "—";
+    }
+    const key = String(method);
+    if (Object.prototype.hasOwnProperty.call(PAYMENT_LABELS, key)) {
+        return PAYMENT_LABELS[key];
+    }
+    warnUnknownClientLabel("payment", key);
+    return "Оплата";
 }
 
 export function formatDeliveryMethodRu(method) {
-    if (!method) return "—";
-    return DELIVERY_LABELS[method] || method;
+    if (!method) {
+        return "—";
+    }
+    const key = String(method);
+    if (Object.prototype.hasOwnProperty.call(DELIVERY_LABELS, key)) {
+        return DELIVERY_LABELS[key];
+    }
+    warnUnknownClientLabel("delivery", key);
+    return "Доставка";
 }
 
 /** Суммы в API заказа — рубли (number), два знака после запятой */
@@ -82,7 +120,7 @@ export function formatOrderDate(iso) {
             minute: "2-digit",
         });
     } catch {
-        return String(iso);
+        return "—";
     }
 }
 

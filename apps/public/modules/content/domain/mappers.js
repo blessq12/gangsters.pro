@@ -93,6 +93,7 @@ export function normalizeBranch(apiBranch) {
         name: safeTrim(apiBranch.name) || null,
         is_active: apiBranch.is_active !== false,
         schedule: normalizeScheduleObject(apiBranch.schedule),
+        city: safeTrim(apiBranch.city) || null,
         phone: safeTrim(apiBranch.phone) || null,
     };
 }

@@ -64,6 +64,7 @@ final class OrderProductionLinesExcludeComplementTest extends TestCase
         );
 
         $order->confirm();
+        $this->assertSame(OrderStatus::Confirmed, $order->status());
         $events = $order->pullDomainEvents();
         $confirmed = null;
         foreach ($events as $event) {

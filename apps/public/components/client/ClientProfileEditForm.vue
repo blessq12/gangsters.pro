@@ -125,7 +125,7 @@ async function submit() {
                         v-model="form.email"
                         type="email"
                         :class="[s.input, invalid && invalidClass]"
-                        placeholder="you@example.com"
+                        placeholder="email@mail.ru"
                         :aria-invalid="ariaInvalid"
                         :aria-describedby="describedBy"
                     />

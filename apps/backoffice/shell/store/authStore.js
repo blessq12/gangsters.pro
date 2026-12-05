@@ -43,6 +43,8 @@ export const useAuthStore = defineStore("backoffice-auth", {
         bootstrapped: false,
         loading: false,
         pinReadyNotice: false,
+        /** Глушит error-тосты и ops на время logout. */
+        loggingOut: false,
     }),
     getters: {
         isAuthenticated: (state) => state.employee !== null,
@@ -229,6 +231,14 @@ export const useAuthStore = defineStore("backoffice-auth", {
             return payload;
         },
         async logout() {
+            this.loggingOut = true;
+            // dynamic: без цикла authStore ↔ useToast
+            try {
+                const { useToast } = await import("../composables/useToast.js");
+                useToast().clear();
+            } catch {
+                /* toast plugin ещё не готов */
+            }
             const hadToken = Boolean(getBackofficeAuthToken());
             try {
                 if (hadToken) {
@@ -250,6 +260,13 @@ export const useAuthStore = defineStore("backoffice-auth", {
                 this.employee = null;
                 this.activeRole = null;
                 this.pinReadyNotice = false;
+                try {
+                    const { useToast } = await import("../composables/useToast.js");
+                    useToast().clear();
+                } catch {
+                    /* noop */
+                }
+                this.loggingOut = false;
             }
         },
         async requestPasswordReset(email) {

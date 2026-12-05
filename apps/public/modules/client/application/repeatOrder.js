@@ -1,6 +1,7 @@
 import { ref } from "vue";
 import { useToast } from "vue-toastification";
 import { fetchRepeatableOrderLinesRequest } from "../../../api/client";
+import { isClientSafeRuMessage, mapApiError } from "../../../platform/mapApiError";
 import { useCatalogStore } from "../../catalog/store";
 import { useCheckoutStore } from "../../checkout/store";
 import { useUiStore } from "../../shell/store/uiStore";
@@ -33,11 +34,10 @@ export function useRepeatOrder() {
             toast.success("Товары добавлены в корзину");
             uiStore.setDockActive("cart");
         } catch (e) {
-            toast.error(
-                e?.response?.data?.message ||
-                    checkoutStore.cartError ||
-                    "Не удалось повторить заказ.",
-            );
+            const cartFallback = isClientSafeRuMessage(checkoutStore.cartError)
+                ? String(checkoutStore.cartError).trim()
+                : "Не удалось повторить заказ.";
+            toast.error(mapApiError(e, cartFallback));
             throw e;
         } finally {
             applyingRepeat.value = false;
@@ -73,7 +73,7 @@ export function useRepeatOrder() {
 
             await finalizeRepeat(data, "merge");
         } catch (e) {
-            toast.error(e?.response?.data?.message || "Не удалось подготовить повтор заказа.");
+            toast.error(mapApiError(e, "Не удалось подготовить повтор заказа."));
         } finally {
             repeatingOrderId.value = null;
         }

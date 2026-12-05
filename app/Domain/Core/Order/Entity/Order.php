@@ -9,11 +9,13 @@ use App\Domain\Core\Order\Event\OrderConfirmed;
 use App\Domain\Core\Order\Event\OrderLinesChanged;
 use App\Domain\Core\Order\Event\OrderPickedUp;
 use App\Domain\Core\Order\Event\OrderPlaced;
+use App\Domain\Core\Order\Event\OrderStatusChanged;
 use App\Domain\Core\Order\Policy\OrderFormation;
 use App\Domain\Core\Order\ValueObject\OrderClientSnapshot;
 use App\Domain\Core\Order\ValueObject\OrderDeliveryInfo;
 use App\Domain\Core\Order\ValueObject\OrderFormationFacts;
 use App\Domain\Core\Order\ValueObject\OrderLine;
+use App\Domain\Core\Order\ValueObject\OrderNumber;
 use App\Shared\Enum\DeliveryMethod;
 use DateTimeImmutable;
 use DateTimeInterface;
@@ -361,13 +363,13 @@ final class Order
         }
 
         if ($allPacked && $allDone) {
-            $this->status = OrderStatus::Packed;
+            $this->applyStatus(OrderStatus::Packed);
 
             return;
         }
 
         if ($allDone) {
-            $this->status = OrderStatus::Ready;
+            $this->applyStatus(OrderStatus::Ready);
 
             return;
         }
@@ -380,7 +382,7 @@ final class Order
             return;
         }
 
-        $this->status = OrderStatus::Preparing;
+        $this->applyStatus(OrderStatus::Preparing);
     }
 
     public function branchId(): ?int
@@ -419,13 +421,13 @@ final class Order
 
         if ($scheduledAt !== null && $scheduledAt > $this->createdAt) {
             $this->scheduledAt = $scheduledAt;
-            $this->status = OrderStatus::Preorder;
+            $this->applyStatus(OrderStatus::Preorder);
 
             return;
         }
 
         $this->scheduledAt = null;
-        $this->status = OrderStatus::New;
+        $this->applyStatus(OrderStatus::New);
     }
 
     public function clientId(): ?int
@@ -544,8 +546,7 @@ final class Order
             actorEmployeeId: $actorEmployeeId,
         ));
 
-        // После подтверждения сразу «готовится»: тикет в пуле, кухня отмечает позиции.
-        $this->startPreparing();
+        // preparing только через KitchenTicketStarted → startPreparing().
     }
 
     /**
@@ -597,11 +598,7 @@ final class Order
 
     public function markReady(): void
     {
-        $this->transitionFrom(
-            [OrderStatus::Confirmed, OrderStatus::Preparing],
-            OrderStatus::Ready,
-            'markReady',
-        );
+        $this->transition(OrderStatus::Preparing, OrderStatus::Ready, 'markReady');
     }
 
     public function markPacked(): void
@@ -651,11 +648,7 @@ final class Order
 
     public function markDelivered(): void
     {
-        $this->transitionFrom(
-            [OrderStatus::AssignedToRoute, OrderStatus::InTransit],
-            OrderStatus::Delivered,
-            'markDelivered',
-        );
+        $this->transition(OrderStatus::InTransit, OrderStatus::Delivered, 'markDelivered');
     }
 
     public function writeOff(): void
@@ -688,7 +681,7 @@ final class Order
         $fromStatus = $this->status->value;
         $amountKopecks = $this->grandTotalKopecks();
         $paymentMethod = $this->paymentMethod;
-        $this->status = OrderStatus::Cancelled;
+        $this->applyStatus(OrderStatus::Cancelled);
 
         if ($this->id !== null) {
             $this->record(new OrderCancelled(
@@ -737,7 +730,29 @@ final class Order
             );
         }
 
+        $this->applyStatus($to);
+    }
+
+    private function applyStatus(OrderStatus $to): void
+    {
+        if ($this->status === $to) {
+            return;
+        }
+
+        $from = $this->status;
         $this->status = $to;
+
+        if ($this->id === null) {
+            return;
+        }
+
+        $this->record(new OrderStatusChanged(
+            orderId: $this->id,
+            clientId: $this->clientId(),
+            status: $to->value,
+            fromStatus: $from->value,
+            number: OrderNumber::format($this->id, $this->createdAt),
+        ));
     }
 
     public function canAddNotes(): bool

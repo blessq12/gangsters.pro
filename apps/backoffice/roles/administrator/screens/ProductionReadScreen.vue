@@ -132,7 +132,6 @@ async function onPackLine(line) {
         detail.value = await actionApi.run(() =>
             markTicketLinePacked(detail.value.order_id, line.id),
         );
-        toast.success("Позиция собрана", { context: "kitchen" });
         await load();
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось отметить сборку", { context: "kitchen" });

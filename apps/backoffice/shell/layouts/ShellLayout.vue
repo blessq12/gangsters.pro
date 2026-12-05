@@ -6,7 +6,6 @@ import { useOpsRealtime } from "../composables/useOpsRealtime.js";
 import { useWebPush } from "../composables/useWebPush.js";
 import ShellSidebar from "../components/ShellSidebar.vue";
 import ShellTopbar from "../components/ShellTopbar.vue";
-import ToastHost from "../components/ToastHost.vue";
 import { OrderNotesHost, closeNotes } from "../modules/orderNotes/index.js";
 import { useOrderNotesStore } from "../modules/orderNotes/orderNotesStore.js";
 import { onOpsNotification } from "../realtime/opsRealtimeBus.js";
@@ -133,7 +132,6 @@ onUnmounted(() => {
             </div>
         </div>
 
-        <ToastHost />
         <OrderNotesHost v-if="showChrome" />
     </div>
 </template>

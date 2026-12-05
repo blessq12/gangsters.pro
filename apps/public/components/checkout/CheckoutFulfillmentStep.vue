@@ -49,7 +49,9 @@ const { totals } = useOrderPreview();
 
 const contentStore = useContentStore();
 const { deliveryFacts } = storeToRefs(contentStore);
-const branchCity = computed(() => String(contentStore.branch?.city ?? "").trim());
+const branchCity = computed(() =>
+    String(contentStore.branch?.city ?? deliveryFacts.value?.city ?? "").trim(),
+);
 
 onMounted(() => {
     scheduleDeliveryPreview();

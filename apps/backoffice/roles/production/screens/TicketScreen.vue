@@ -14,6 +14,8 @@ import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
 import {
+    orderStatusLabel,
+    orderStatusVariant,
     ticketHint,
     ticketStatusLabel,
     ticketStatusVariant,
@@ -39,6 +41,7 @@ const canWorkLines = computed(() => {
 const orderNumber = computed(
     () => ticket.value?.order_number || ticket.value?.order?.number || `#${ticket.value?.order_id}`,
 );
+const orderStatus = computed(() => String(ticket.value?.order?.status || "").trim());
 const employeeId = computed(() => {
     const id = Number(employee.value?.id);
     return Number.isFinite(id) && id > 0 ? id : null;
@@ -100,7 +103,6 @@ async function onLineStart(line) {
     }
     try {
         ticket.value = await actionApi.run(() => startTicketLine(orderId.value, line.id));
-        toast.success("Взято в работу", { context: "kitchen" });
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось взять в работу", { context: "kitchen" });
     }
@@ -115,7 +117,6 @@ async function onLineDone(line) {
     }
     try {
         ticket.value = await actionApi.run(() => markTicketLineDone(orderId.value, line.id));
-        toast.success("Позиция готова", { context: "kitchen" });
         if (ticket.value?.status === "completed") {
             goQueue();
         }
@@ -158,6 +159,11 @@ onMounted(async () => {
 
         <UiCard v-else-if="ticket" :title="String(orderNumber)">
             <template #actions>
+                <UiBadge
+                    v-if="orderStatus"
+                    :variant="orderStatusVariant(orderStatus)"
+                    :text="orderStatusLabel(orderStatus)"
+                />
                 <UiBadge
                     :variant="ticketStatusVariant(ticket.status)"
                     :text="ticketStatusLabel(ticket.status)"

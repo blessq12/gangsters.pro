@@ -1,33 +1,14 @@
-import { reactive } from "vue";
+import { useToast as useVueToast } from "vue-toastification";
+import ToastMessage from "../components/ToastMessage.vue";
+import { useAuthStore } from "../store/authStore.js";
 
 /** Успех: автоскрытие. */
 const SUCCESS_TIMEOUT_MS = 4000;
-/**
- * Ошибка: только ручное закрытие (крестик / клик по плашке).
- * Автотаймер не ставим — длинные тексты ошибок нельзя «прощёлкивать» за 4s.
- */
-const ERROR_TIMEOUT_MS = 0;
-
-const MAX_VISIBLE = 3;
 
 /** @typedef {'orders'|'packing'|'kitchen'|'delivery'|'system'} ToastContext */
 
 /** @type {ReadonlySet<ToastContext>} */
 const CONTEXTS = new Set(["orders", "packing", "kitchen", "delivery", "system"]);
-
-const state = reactive({
-    /** @type {{id: number, variant: 'success'|'error', message: string, context: ToastContext}[]} */
-    items: [],
-});
-
-let seq = 0;
-
-/**
- * @typedef {{ remaining: number, startedAt: number, timerId: ReturnType<typeof setTimeout>|null, paused: boolean }} ToastTimer
- */
-
-/** @type {Map<number, ToastTimer>} */
-const timers = new Map();
 
 /**
  * @param {unknown} value
@@ -41,116 +22,67 @@ function normalizeContext(value) {
 }
 
 /**
- * @param {number} id
+ * @param {unknown} message
  */
-function clearTimer(id) {
-    const entry = timers.get(id);
-    if (!entry) {
-        return;
-    }
-    if (entry.timerId != null) {
-        clearTimeout(entry.timerId);
-    }
-    timers.delete(id);
+function isAuthRequiredToast(message) {
+    const text = String(message ?? "").trim().toLowerCase();
+    return text.includes("требуется вход");
 }
 
 /**
- * @param {number} id
- * @param {number} ms
+ * Adapter: прежний API success/error → vue-toastification.
+ * Call sites не трогаем.
  */
-function scheduleDismiss(id, ms) {
-    clearTimer(id);
-    if (ms <= 0) {
-        return;
-    }
-    const startedAt = Date.now();
-    const timerId = setTimeout(() => {
-        dismiss(id);
-    }, ms);
-    timers.set(id, {
-        remaining: ms,
-        startedAt,
-        timerId,
-        paused: false,
-    });
-}
-
-/**
- * @param {number} id
- */
-function dismiss(id) {
-    clearTimer(id);
-    const idx = state.items.findIndex((item) => item.id === id);
-    if (idx >= 0) {
-        state.items.splice(idx, 1);
-    }
-}
-
-/**
- * @param {'success'|'error'} variant
- * @param {string} message
- * @param {{ context?: ToastContext, durationMs?: number }} [options]
- */
-function push(variant, message, options = {}) {
-    while (state.items.length >= MAX_VISIBLE) {
-        dismiss(state.items[0].id);
-    }
-    const id = ++seq;
-    const context = normalizeContext(options?.context);
-    state.items.push({
-        id,
-        variant,
-        message: String(message),
-        context,
-    });
-    const defaultMs = variant === "error" ? ERROR_TIMEOUT_MS : SUCCESS_TIMEOUT_MS;
-    const timeoutMs =
-        typeof options?.durationMs === "number" && Number.isFinite(options.durationMs)
-            ? Math.max(0, options.durationMs)
-            : defaultMs;
-    scheduleDismiss(id, timeoutMs);
-}
-
-/**
- * Пауза автоскрытия (hover). Для error с timeout 0 — no-op.
- * @param {number} id
- */
-function pause(id) {
-    const entry = timers.get(id);
-    if (!entry || entry.paused || entry.remaining <= 0) {
-        return;
-    }
-    if (entry.timerId != null) {
-        clearTimeout(entry.timerId);
-        entry.timerId = null;
-    }
-    entry.remaining = Math.max(0, entry.remaining - (Date.now() - entry.startedAt));
-    entry.paused = true;
-}
-
-/**
- * Возобновление автоскрытия после pause.
- * @param {number} id
- */
-function resume(id) {
-    const entry = timers.get(id);
-    if (!entry || !entry.paused) {
-        return;
-    }
-    entry.paused = false;
-    if (entry.remaining <= 0) {
-        dismiss(id);
-        return;
-    }
-    entry.startedAt = Date.now();
-    entry.timerId = setTimeout(() => {
-        dismiss(id);
-    }, entry.remaining);
-}
-
 export function useToast() {
+    const toast = useVueToast();
+
+    /**
+     * @param {'success'|'error'} variant
+     * @param {string} message
+     * @param {{ context?: ToastContext, durationMs?: number }} [options]
+     */
+    function push(variant, message, options = {}) {
+        if (variant === "error" && isAuthRequiredToast(message)) {
+            return undefined;
+        }
+        try {
+            const auth = useAuthStore();
+            if (auth.loggingOut && variant === "error") {
+                return undefined;
+            }
+        } catch {
+            /* store ещё не готов */
+        }
+
+        const context = normalizeContext(options?.context);
+        const defaultMs = variant === "error" ? 0 : SUCCESS_TIMEOUT_MS;
+        const rawMs =
+            typeof options?.durationMs === "number" && Number.isFinite(options.durationMs)
+                ? Math.max(0, options.durationMs)
+                : defaultMs;
+        /** @type {number|false} */
+        const timeout = rawMs <= 0 ? false : rawMs;
+
+        return toast(
+            {
+                component: ToastMessage,
+                props: {
+                    message: String(message),
+                    context,
+                    variant,
+                },
+            },
+            {
+                type: variant,
+                timeout,
+                icon: false,
+                closeOnClick: true,
+                pauseOnHover: true,
+            },
+        );
+    }
+
     return {
-        items: state.items,
         /**
          * @param {'success'|'error'} variant
          * @param {string} message
@@ -162,17 +94,24 @@ export function useToast() {
          * @param {{ context?: ToastContext, durationMs?: number }} [options]
          */
         success(message, options) {
-            push("success", message, options);
+            return push("success", message, options);
         },
         /**
          * @param {string} message
          * @param {{ context?: ToastContext, durationMs?: number }} [options]
          */
         error(message, options) {
-            push("error", message, options);
+            return push("error", message, options);
         },
-        dismiss,
-        pause,
-        resume,
+        /**
+         * @param {string|number} id
+         */
+        dismiss(id) {
+            toast.dismiss(id);
+        },
+        /** Снести всю очередь (logout / 401). */
+        clear() {
+            toast.clear();
+        },
     };
 }

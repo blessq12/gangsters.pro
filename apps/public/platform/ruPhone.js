@@ -3,11 +3,16 @@
  * Канон: +7 (XXX) XXX-XX-XX (согласовано с App\Domain\Client\ValueObject\PhoneNumber).
  */
 
-/** Те же токены для `new Mask({ tokens })` в JS. */
-export const RU_PHONE_MASKA_TOKENS = Object.freeze({});
+/**
+ * H — первая цифра национальных 10: не 7 и не 8 (иначе +7 (7xx…) / +7 (8xx…)).
+ * Остальные слоты — стандартный #.
+ */
+export const RU_PHONE_MASKA_TOKENS = Object.freeze({
+    H: { pattern: /[0-69]/ },
+});
 
 /** Маска Maska для шаблона `data-maska` / опций Mask. */
-export const RU_PHONE_MASKA_PATTERN = "+7 (###) ###-##-##";
+export const RU_PHONE_MASKA_PATTERN = "+7 (H##) ###-##-##";
 
 /** @type {Readonly<{ required: string; incomplete: string }>} */
 const RU_PHONE_MESSAGES = Object.freeze({
@@ -22,10 +27,12 @@ const RU_PHONE_MESSAGES = Object.freeze({
  */
 export function normalizeRuPhoneDigits(raw) {
     let digits = String(raw ?? "").replace(/\D/g, "");
+    // 11 цифр с кодом страны 7/8 → 10 национальных.
     if (digits.length === 11 && (digits[0] === "7" || digits[0] === "8")) {
         digits = digits.slice(1);
     }
-    while (digits.length > 0 && digits.length < 11 && (digits[0] === "7" || digits[0] === "8")) {
+    // Первая цифра национальных 10 не может быть 7/8 (маска / paste).
+    while (digits.length > 0 && (digits[0] === "7" || digits[0] === "8")) {
         digits = digits.slice(1);
     }
     return digits.slice(0, 10);

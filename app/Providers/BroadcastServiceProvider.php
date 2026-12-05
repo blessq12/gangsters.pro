@@ -12,9 +12,10 @@ class BroadcastServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Sanctum Bearer + backoffice.auth — как у API SPA.
+        // Sanctum Bearer: employee (branch.*) и client (client.*).
+        // Роли филиала проверяются в channels.php, не здесь.
         Broadcast::routes([
-            'middleware' => ['auth:sanctum', 'backoffice.auth'],
+            'middleware' => ['auth:sanctum'],
         ]);
 
         require base_path('routes/channels.php');

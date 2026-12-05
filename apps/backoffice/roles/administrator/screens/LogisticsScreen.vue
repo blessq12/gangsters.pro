@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
-import { getRouteSheet, listRouteSheets, takeRouteSheet } from "../../../api/delivery.js";
+import { assignRouteSheetCourier, getRouteSheet, listRouteSheets } from "../../../api/delivery.js";
 import { listEmployees } from "../../../api/staff.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
@@ -29,7 +29,7 @@ import {
 const router = useRouter();
 const toast = useToast();
 const auth = useAuthStore();
-const { employee } = storeToRefs(auth);
+const { employee, isAuthenticated } = storeToRefs(auth);
 const listApi = useApi();
 const detailApi = useApi();
 
@@ -88,9 +88,11 @@ async function loadCouriers() {
 }
 
 async function loadSheets() {
+    if (!isAuthenticated.value || auth.loggingOut) {
+        return;
+    }
     if (!branchId.value) {
         applyPayload({ items: [], total: 0 });
-        toast.error("У сотрудника не указан филиал смены", { context: "delivery" });
         return;
     }
     try {
@@ -103,6 +105,9 @@ async function loadSheets() {
         );
         applyPayload(payload);
     } catch (err) {
+        if (!isAuthenticated.value || auth.loggingOut) {
+            return;
+        }
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить маршрутные листы", { context: "delivery" });
     }
 }
@@ -129,11 +134,10 @@ async function onAssignCourier() {
     }
     try {
         sheet.value = await actionApi.run(() =>
-            takeRouteSheet(sheet.value.id, {
+            assignRouteSheetCourier(sheet.value.id, {
                 courier_id: id,
             }),
         );
-        toast.success("Курьер назначен", { context: "delivery" });
         await loadSheets();
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось назначить курьера", { context: "delivery" });
@@ -145,6 +149,9 @@ watch(page, loadSheets);
 useOpsListSync({
     match: matchLogistics,
     onSync: () => {
+        if (!isAuthenticated.value || auth.loggingOut) {
+            return;
+        }
         loadSheets();
     },
 });

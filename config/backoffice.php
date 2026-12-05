@@ -108,6 +108,7 @@ return [
         // delivery route-sheets
         ['method' => null, 'path' => 'delivery/route-sheets/*/stops/*/settle', 'roles' => ['administrator', 'courier']],
         ['method' => null, 'path' => 'delivery/route-sheets/*/take', 'roles' => ['administrator', 'courier']],
+        ['method' => 'POST', 'path' => 'delivery/route-sheets/*/assign-courier', 'roles' => ['administrator']],
         ['method' => 'GET', 'path' => 'delivery/route-sheets/*', 'roles' => ['owner', 'administrator', 'courier']],
         ['method' => 'GET', 'path' => 'delivery/route-sheets', 'roles' => ['owner', 'administrator']],
         ['method' => 'POST', 'path' => 'delivery/route-sheets', 'roles' => ['administrator']],

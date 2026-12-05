@@ -81,7 +81,6 @@ async function submitCancel() {
     }
     try {
         order.value = await actionApi.run(() => cancelOrder(order.value.id));
-        toast.success("Заказ отменён");
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось отменить");
     }

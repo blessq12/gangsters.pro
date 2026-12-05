@@ -89,6 +89,7 @@ import {
     bootstrapClientFavorites,
     useClientFavoritesProcess,
 } from "../../client/application/useClientFavoritesProcess";
+import { useClientOrderRealtime } from "../../client/application/useClientOrderRealtime";
 
 let bootstrapInitialized = false;
 let cleanupProcesses = [];
@@ -105,12 +106,15 @@ export function useAppBootstrap() {
         uiStore.initFromStorage();
         catalogStore.initFromStorage();
 
+        const clientOrderRealtime = useClientOrderRealtime();
+
         cleanupProcesses = [
             useSessionLifecycleProcess(),
             useGiftAutoPromptProcess(),
             useCompanyClosedNoticeProcess(),
             useClientFavoritesProcess(),
             useDockCartAffordance(),
+            { dispose: () => clientOrderRealtime.teardown() },
         ];
 
         void bootstrapCheckoutSession();

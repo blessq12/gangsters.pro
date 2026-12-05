@@ -66,6 +66,11 @@ export function createRouteSheet(data) {
 }
 
 /** @param {number|string} id @param {{ courier_id: number }} data */
+export function assignRouteSheetCourier(id, data) {
+    return request("POST", `/delivery/route-sheets/${id}/assign-courier`, data);
+}
+
+/** @param {number|string} id @param {{ courier_id: number }} data */
 export function takeRouteSheet(id, data) {
     return request("POST", `/delivery/route-sheets/${id}/take`, data);
 }

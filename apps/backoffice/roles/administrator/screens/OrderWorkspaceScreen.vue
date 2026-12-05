@@ -432,7 +432,6 @@ function onApplyClientOrder(order) {
     }
     workspace.applyOrderSnapshot(order, { keepClient: true });
     scheduleQuote();
-    toast.success("Данные заказа подставлены", { context: "orders" });
 }
 
 /**
@@ -646,7 +645,6 @@ async function commitOrderAfterGift() {
             client_request_id: workspace.clientRequestId,
         };
         const created = await saveApi.run(() => storeOrder(body));
-        toast.success("Заказ создан", { context: "orders" });
         workspace.reset();
         awaitingGiftSubmit.value = false;
         const id = created?.id ?? created?.order?.id;
@@ -707,7 +705,6 @@ async function commitOrderAfterGift() {
     const nextMode = updated?.status === "delivered" ? "view" : "edit";
     suppressWatchers = true;
     workspace.hydrateFromOrder(updated, nextMode);
-    toast.success("Заказ обновлён", { context: "orders" });
     awaitingGiftSubmit.value = false;
     await loadTicket();
     queueMicrotask(() => {
@@ -754,7 +751,6 @@ async function submitConfirm() {
     try {
         const updated = await actionApi.run(() => acceptOrder(orderId.value));
         workspace.hydrateFromOrder(updated, updated?.status === "delivered" ? "view" : "edit");
-        toast.success("Заказ подтверждён", { context: "orders" });
         await loadTicket();
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось подтвердить", { context: "orders" });
@@ -766,7 +762,6 @@ async function submitCancel() {
     try {
         const updated = await actionApi.run(() => cancelOrder(orderId.value));
         workspace.hydrateFromOrder(updated, "view");
-        toast.success("Заказ отменён", { context: "orders" });
         ticket.value = null;
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось отменить", { context: "orders" });
@@ -778,7 +773,6 @@ async function submitPickup() {
     try {
         const updated = await actionApi.run(() => completePickup(orderId.value));
         workspace.hydrateFromOrder(updated, "view");
-        toast.success("Заказ выдан", { context: "orders" });
         ticket.value = null;
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось выдать", { context: "orders" });
@@ -793,7 +787,6 @@ async function onPackLine(line) {
         ticket.value = await actionApi.run(() => markTicketLinePacked(orderId.value, line.id));
         const updated = await detailApi.run(() => getOrder(orderId.value));
         workspace.hydrateFromOrder(updated, updated?.status === "delivered" ? "view" : "edit");
-        toast.success("Позиция собрана", { context: "orders" });
         if (updated?.status !== "ready") {
             ticket.value = null;
         }

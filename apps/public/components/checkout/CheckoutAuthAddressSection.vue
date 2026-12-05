@@ -17,7 +17,10 @@ const o = chk.optionCard;
 const userStore = useUserStore();
 const contentStore = useContentStore();
 const { addresses } = storeToRefs(userStore);
-const branchCity = computed(() => String(contentStore.branch?.city ?? "").trim());
+const { deliveryFacts } = storeToRefs(contentStore);
+const branchCity = computed(() =>
+    String(contentStore.branch?.city ?? deliveryFacts.value?.city ?? "").trim(),
+);
 
 const {
     checkoutState,

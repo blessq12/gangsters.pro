@@ -28,7 +28,7 @@ final class GetPublicCompanyUseCase
      *     legal: array<string, mixed>|null,
      *     documents: list<array<string, mixed>>,
      *     branch: array<string, mixed>|null,
-     *     branches: list<array{id: int, name: string, is_active: bool, phone: string|null}>
+     *     branches: list<array{id: int, name: string, is_active: bool, city: string|null, phone: string|null}>
      * }
      */
     public function execute(): array

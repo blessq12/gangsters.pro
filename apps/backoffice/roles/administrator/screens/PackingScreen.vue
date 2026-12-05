@@ -151,7 +151,6 @@ async function onPack(line) {
         };
         const progress = progressOf(ticket.value);
         if (progress.total > 0 && progress.packed >= progress.total) {
-            toast.success("Заказ собран", { context: "packing" });
             closeDetail();
             await load();
         }

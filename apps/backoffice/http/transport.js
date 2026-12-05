@@ -55,6 +55,7 @@ function buildHeaders(extra = {}) {
 function handleHttpError(status, payload) {
     if (status === 401) {
         persistBackofficeAuthToken(null);
+        unauthorizedHandler?.();
     }
     const message = status === 403 ? payload?.message || "Forbidden." : messageFrom(payload);
     throw Object.assign(new Error(message), {

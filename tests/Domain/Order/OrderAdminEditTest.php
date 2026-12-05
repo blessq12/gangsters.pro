@@ -99,10 +99,17 @@ final class OrderAdminEditTest extends TestCase
         $order->cancel();
 
         $events = $order->pullDomainEvents();
-        $this->assertInstanceOf(OrderCancelled::class, $events[0]);
-        $this->assertSame('preparing', $events[0]->fromStatus);
-        $this->assertSame(50000, $events[0]->amountKopecks);
-        $this->assertSame('cash', $events[0]->paymentMethod);
+        $cancelled = null;
+        foreach ($events as $event) {
+            if ($event instanceof OrderCancelled) {
+                $cancelled = $event;
+                break;
+            }
+        }
+        $this->assertInstanceOf(OrderCancelled::class, $cancelled);
+        $this->assertSame('preparing', $cancelled->fromStatus);
+        $this->assertSame(50000, $cancelled->amountKopecks);
+        $this->assertSame('cash', $cancelled->paymentMethod);
     }
 
     public function test_синк_статуса_по_кухне(): void

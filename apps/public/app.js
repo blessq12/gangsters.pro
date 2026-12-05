@@ -3,8 +3,10 @@ import { vMaska } from "maska";
 import { createPinia } from "pinia";
 import { createApp, defineAsyncComponent } from "vue";
 import VueLazyload from "vue-lazyload";
+import Toast, { POSITION } from "vue-toastification";
 import "./css/style.css";
 import "./css/vue-toastification.css";
+import "./css/toast.theme.css";
 import "./bootstrap";
 import { registerPwa } from "./pwa/register";
 import { applyPageHead } from "./modules/shell/application/usePageHead";
@@ -28,6 +30,19 @@ app.use(VueLazyload, {
 
 app.use(createPinia());
 app.use(router);
+app.use(Toast, {
+    position: POSITION.TOP_CENTER,
+    timeout: 4000,
+    maxToasts: 3,
+    newestOnTop: true,
+    closeOnClick: true,
+    pauseOnHover: true,
+    draggable: true,
+    accessibility: {
+        toastRole: "status",
+        closeButtonLabel: "Закрыть",
+    },
+});
 app.directive("maska", vMaska);
 
 /**

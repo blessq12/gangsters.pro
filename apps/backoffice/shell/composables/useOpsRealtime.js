@@ -46,6 +46,9 @@ export function useOpsRealtime() {
      * @param {Record<string, unknown>} payload
      */
     function onPayload(payload) {
+        if (!isAuthenticated.value || auth.loggingOut) {
+            return;
+        }
         if (!payload || typeof payload !== "object") {
             return;
         }
@@ -92,7 +95,8 @@ export function useOpsRealtime() {
     function subscribe() {
         leaveAll();
 
-        if (!bootstrapped.value || !isAuthenticated.value) {
+        if (!bootstrapped.value || !isAuthenticated.value || auth.loggingOut) {
+            disconnectEcho();
             return;
         }
 

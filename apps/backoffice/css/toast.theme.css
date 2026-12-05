@@ -1,0 +1,140 @@
+/**
+ * BO toast → --bo-* (elevated / border / accent / fg).
+ * z-40: выше topbar, ниже UiModal (z-50). TOP_CENTER. Без Material fills.
+ */
+
+.Vue-Toastification__container {
+    z-index: 40;
+    color: var(--bo-fg, #ececec);
+    font-family: "Onest", ui-sans-serif, system-ui, sans-serif;
+}
+
+.Vue-Toastification__container.top-center,
+.Vue-Toastification__container.top-left,
+.Vue-Toastification__container.top-right {
+    top: max(4.75rem, calc(4rem + 0.75rem + env(safe-area-inset-top, 0px)));
+}
+
+@media only screen and (max-width: 600px) {
+    .Vue-Toastification__container {
+        width: 100%;
+        max-width: 100vw;
+        padding-left: 1rem;
+        padding-right: 1rem;
+        left: 0;
+        margin: 0;
+        box-sizing: border-box;
+    }
+
+    .Vue-Toastification__container .Vue-Toastification__toast {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        margin-bottom: 0.5rem;
+        border-radius: 0;
+    }
+}
+
+.Vue-Toastification__toast {
+    min-height: 0;
+    margin-bottom: 0.5rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: 0;
+    border: 1px solid var(--bo-border, rgba(255, 255, 255, 0.08));
+    border-left-width: 2px;
+    background-color: var(--bo-elevated, #252525);
+    background-image: none;
+    color: var(--bo-fg, #ececec);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    font-family: "Onest", ui-sans-serif, system-ui, sans-serif;
+    font-size: 0.875rem;
+    line-height: 1.35;
+    max-width: 22rem;
+    min-width: 16rem;
+}
+
+.Vue-Toastification__toast--default,
+.Vue-Toastification__toast--info,
+.Vue-Toastification__toast--success,
+.Vue-Toastification__toast--error,
+.Vue-Toastification__toast--warning {
+    background-color: var(--bo-elevated, #252525);
+    color: var(--bo-fg, #ececec);
+}
+
+.Vue-Toastification__toast--success {
+    border-left-color: color-mix(in srgb, var(--bo-fg, #ececec) 55%, var(--bo-accent, #c62424));
+}
+
+.Vue-Toastification__toast--error,
+.Vue-Toastification__toast--warning,
+.Vue-Toastification__toast--info,
+.Vue-Toastification__toast--default {
+    border-left-color: var(--bo-accent, #c62424);
+}
+
+.Vue-Toastification__toast-body {
+    font-size: 0.875rem;
+    line-height: 1.35;
+    padding: 0;
+}
+
+.Vue-Toastification__close-button {
+    color: var(--bo-muted, #a3a3a3);
+    opacity: 1;
+    font-size: 1.125rem;
+    line-height: 1;
+    padding-left: 0.5rem;
+    align-self: flex-start;
+}
+
+.Vue-Toastification__close-button:hover,
+.Vue-Toastification__close-button:focus {
+    color: var(--bo-fg, #ececec);
+    opacity: 1;
+}
+
+.Vue-Toastification__progress-bar {
+    height: 2px;
+    background-color: color-mix(in srgb, var(--bo-accent, #c62424) 65%, transparent);
+}
+
+.Vue-Toastification__icon {
+    display: none;
+}
+
+/* Контент Adapter (ToastMessage) */
+.bo-toast-message {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    min-width: 0;
+}
+
+.bo-toast-message__icon {
+    margin-top: 0.125rem;
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    color: var(--bo-muted, #a3a3a3);
+}
+
+.bo-toast-message__body {
+    min-width: 0;
+    flex: 1;
+}
+
+.bo-toast-message__label {
+    margin: 0 0 0.125rem;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--bo-muted, #a3a3a3);
+}
+
+.bo-toast-message__text {
+    margin: 0;
+    line-height: 1.35;
+    color: var(--bo-fg, #ececec);
+}

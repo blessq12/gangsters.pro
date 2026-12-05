@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { administratorCommands, shortStage, ticketHint } from "./orderStage.js";
+import {
+    administratorCommands,
+    shortStage,
+    stageHint,
+    ticketHint,
+} from "./orderStage.js";
 
 describe("administratorCommands", () => {
     it("новый заказ: подтвердить и отменить, без готовки", () => {
@@ -10,12 +15,13 @@ describe("administratorCommands", () => {
         assert.deepEqual(ids, ["confirm", "cancel"]);
     });
 
-    it("подтверждённый: только отмена, без переназначения филиала", () => {
+    it("подтверждённый: только отмена, без preparing/ready в обход кухни", () => {
         const ids = administratorCommands({
             status: "confirmed",
             delivery: { method: "pickup" },
         }).map((command) => command.id);
         assert.deepEqual(ids, ["cancel"]);
+        assert.equal(ids.includes("confirm"), false);
     });
 
     it("готовится: кухня сама закрывает позиции, администратор может только отменить", () => {
@@ -59,17 +65,21 @@ describe("administratorCommands", () => {
         }
     });
 
-    it("в листе ещё можно отменить, но не подтвердить", () => {
+    it("в листе ещё можно отменить, но не закрыть остановку админом", () => {
         const ids = administratorCommands({
             status: "assigned_to_route",
             delivery: { method: "courier" },
         }).map((command) => command.id);
         assert.deepEqual(ids, ["cancel"]);
+        assert.equal(ids.includes("pickup"), false);
+        assert.equal(ids.includes("toRoute"), false);
     });
 });
 
-describe("shortStage", () => {
-    it("говорит следующим действием, а не кодом статуса", () => {
+describe("shortStage / stageHint / ticketHint", () => {
+    it("канон shortStage по шагам", () => {
+        assert.equal(shortStage({ status: "confirmed" }), "Ждать старта кухни");
+        assert.equal(shortStage({ status: "preparing" }), "Закрыть позиции тикета");
         assert.equal(
             shortStage({ status: "ready", delivery: { method: "pickup" } }),
             "Собрать позиции",
@@ -79,9 +89,32 @@ describe("shortStage", () => {
             "Выдать самовывоз",
         );
         assert.equal(
+            shortStage({ status: "packed", delivery: { method: "courier" } }),
+            "Собрать маршрутный лист",
+        );
+        assert.equal(
+            shortStage({ status: "assigned_to_route", delivery: { method: "courier" } }),
+            "Взять маршрутный лист",
+        );
+        assert.equal(
             shortStage({ status: "in_transit", delivery: { method: "courier" } }),
             "Закрыть остановку",
         );
-        assert.equal(ticketHint("queued").includes("старт"), true);
+    });
+
+    it("stageHint: confirmed не врёт про мгновенный preparing", () => {
+        const hint = stageHint({ status: "confirmed" });
+        assert.match(hint, /Тикет в очереди/);
+        assert.equal(hint.includes("сразу уходит"), false);
+        assert.match(stageHint({ status: "assigned_to_route" }), /берёт лист/);
+        assert.match(stageHint({ status: "in_transit" }), /закрыть остановку/i);
+    });
+
+    it("ticketHint queued: старт кухни переводит заказ в preparing", () => {
+        const queued = ticketHint("queued");
+        assert.match(queued, /Начни первую позицию/i);
+        assert.match(queued, /Подтверждён/);
+        assert.equal(queued.includes("уже «Готовится»"), false);
+        assert.match(ticketHint("started"), /Готовится/);
     });
 });

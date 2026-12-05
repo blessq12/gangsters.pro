@@ -33,7 +33,7 @@ final class BranchPresenter
     }
 
     /**
-     * @return array{id: int, name: string, is_active: bool, phone: string|null}
+     * @return array{id: int, name: string, is_active: bool, city: string|null, phone: string|null}
      */
     public function branchSummary(Branch $branch): array
     {
@@ -41,6 +41,7 @@ final class BranchPresenter
             'id' => $branch->id(),
             'name' => $branch->name(),
             'is_active' => $branch->isActive(),
+            'city' => $branch->city(),
             'phone' => $this->formatOptionalPhone($branch->phone()),
         ];
     }

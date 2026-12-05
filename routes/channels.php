@@ -3,6 +3,7 @@
 use App\Domain\Supporting\Staff\Entity\Employee;
 use App\Domain\Supporting\Staff\Enum\StaffRole;
 use App\Domain\Supporting\Staff\Repository\EmployeeRepository;
+use App\Infrastructure\Client\Model\ClientModel;
 use App\Infrastructure\Staff\Model\EmployeeModel;
 use Illuminate\Support\Facades\Broadcast;
 
@@ -81,4 +82,10 @@ Broadcast::channel('branch.{branchId}.notes', function (EmployeeModel $user, int
         StaffRole::Kitchen->value,
         StaffRole::Courier->value,
     ]);
+});
+
+Broadcast::channel('client.{clientId}', function ($user, int $clientId) {
+    return $user instanceof ClientModel
+        && (int) $user->id === $clientId
+        && $clientId > 0;
 });

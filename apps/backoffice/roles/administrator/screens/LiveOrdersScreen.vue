@@ -241,10 +241,8 @@ async function submitPending() {
     try {
         if (action === "confirm") {
             await actionApi.run(() => acceptOrder(orderId));
-            toast.success("Заказ подтверждён. Тикет и платёж созданы.", { context: "orders" });
         } else if (action === "pickup") {
             await actionApi.run(() => completePickup(orderId));
-            toast.success("Заказ выдан. Платёж оплачен.", { context: "orders" });
         } else {
             const _exhaustive = action;
             void _exhaustive;

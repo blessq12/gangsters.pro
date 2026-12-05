@@ -80,10 +80,20 @@ function onHouseInput(value) {
 
 async function runSuggest(query) {
     const text = String(query ?? "").trim();
+    const city = String(props.branchCity ?? "").trim();
     if (text.length < 2) {
         hits.value = [];
         open.value = false;
         searching.value = false;
+        suggestError.value = "";
+        return;
+    }
+
+    if (!city) {
+        hits.value = [];
+        open.value = false;
+        searching.value = false;
+        suggestError.value = "Нет города филиала — подсказки недоступны";
         return;
     }
 
@@ -93,7 +103,7 @@ async function runSuggest(query) {
     try {
         const rows = await suggestAddressFromDaData({
             query: text,
-            city: props.branchCity,
+            city,
             limit: 8,
         });
         if (token !== requestToken) {
@@ -147,7 +157,11 @@ function pickSuggestion(hit) {
     hits.value = [];
     suppressSuggest = true;
     searchQuery.value = String(hit.value ?? "");
-    emit("apply-suggestion", hit);
+    const city = String(props.branchCity ?? "").trim();
+    emit("apply-suggestion", {
+        ...hit,
+        city: city || String(hit.city ?? ""),
+    });
 }
 
 onBeforeUnmount(() => {
@@ -199,7 +213,10 @@ onBeforeUnmount(() => {
                     </li>
                 </ul>
             </div>
-            <p v-if="searching" class="mt-1 text-xs opacity-60">Ищем…</p>
+            <p v-if="!String(branchCity || '').trim()" class="mt-1 text-xs text-red-300">
+                Нет города филиала — подсказки недоступны
+            </p>
+            <p v-else-if="searching" class="mt-1 text-xs opacity-60">Ищем…</p>
             <p v-else-if="suggestError" class="mt-1 text-xs text-red-300">
                 {{ suggestError }}
             </p>

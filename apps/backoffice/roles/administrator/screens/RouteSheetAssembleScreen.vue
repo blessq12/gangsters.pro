@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { getBranch } from "../../../api/company.js";
-import { createRouteSheet, takeRouteSheet } from "../../../api/delivery.js";
+import { assignRouteSheetCourier, createRouteSheet } from "../../../api/delivery.js";
 import { listOrders } from "../../../api/orders.js";
 import { listEmployees } from "../../../api/staff.js";
 import { useApi } from "../../../shell/composables/useApi.js";
@@ -123,8 +123,7 @@ async function onSubmit() {
         if (!sheetId) {
             throw new Error("Лист создан без id");
         }
-        await actionApi.run(() => takeRouteSheet(sheetId, { courier_id: courier }));
-        toast.success("Лист выпущен и назначен курьеру", { context: "delivery" });
+        await actionApi.run(() => assignRouteSheetCourier(sheetId, { courier_id: courier }));
         goBack();
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось выпустить лист", { context: "delivery" });

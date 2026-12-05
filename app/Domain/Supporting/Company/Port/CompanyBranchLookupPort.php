@@ -17,7 +17,7 @@ interface CompanyBranchLookupPort
     /**
      * Краткие снимки для выбора филиала на витрине.
      *
-     * @return list<array{id: int, name: string, is_active: bool, phone: string|null}>
+     * @return list<array{id: int, name: string, is_active: bool, city: string|null, phone: string|null}>
      */
     public function listSummariesByCompany(int $companyId): array;
 }

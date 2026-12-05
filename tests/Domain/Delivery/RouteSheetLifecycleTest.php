@@ -24,6 +24,29 @@ final class RouteSheetLifecycleTest extends TestCase
         );
     }
 
+    public function test_assign_courier_оставляет_released_без_route_sheet_taken(): void
+    {
+        $sheet = RouteSheet::release(2, [10]);
+        $sheet->assignId(1);
+        $sheet->pullDomainEvents();
+
+        $assigned = $sheet->assignCourier(7);
+
+        $this->assertSame(RouteSheetStatus::Released, $assigned->status());
+        $this->assertSame(7, $assigned->courierId());
+        $this->assertSame([], $assigned->pullDomainEvents());
+    }
+
+    public function test_assign_courier_нельзя_переназначить_другому(): void
+    {
+        $sheet = RouteSheet::release(2, [10]);
+        $sheet->assignId(1);
+        $sheet = $sheet->assignCourier(7);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $sheet->assignCourier(8);
+    }
+
     public function test_take_из_released_в_in_delivery(): void
     {
         $sheet = RouteSheet::release(2, [10]);
@@ -32,6 +55,28 @@ final class RouteSheetLifecycleTest extends TestCase
         $taken = $sheet->take(7);
 
         $this->assertSame(RouteSheetStatus::InDelivery, $taken->status());
+        $this->assertSame(7, $taken->courierId());
+    }
+
+    public function test_take_после_assign_только_назначенный_курьер(): void
+    {
+        $sheet = RouteSheet::release(2, [10]);
+        $sheet->assignId(1);
+        $sheet->pullDomainEvents();
+        $sheet = $sheet->assignCourier(7);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $sheet->take(8);
+    }
+
+    public function test_settle_до_take_запрещён(): void
+    {
+        $sheet = RouteSheet::release(2, [10]);
+        $sheet->assignId(1);
+        $sheet = $sheet->assignCourier(7);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $sheet->settle(10, RouteStopOutcome::Delivered, '', 'cash');
     }
 
     public function test_settle_delivered_требует_payment_method(): void

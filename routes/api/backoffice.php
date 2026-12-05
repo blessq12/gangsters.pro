@@ -229,6 +229,8 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
             Route::post('delivery/route-sheets', [DeliveryController::class, 'createRouteSheet']);
             Route::get('delivery/route-sheets/{id}', [DeliveryController::class, 'showRouteSheet'])
                 ->whereNumber('id');
+            Route::post('delivery/route-sheets/{id}/assign-courier', [DeliveryController::class, 'assignRouteSheetCourier'])
+                ->whereNumber('id');
             Route::post('delivery/route-sheets/{id}/take', [DeliveryController::class, 'takeRouteSheet'])
                 ->whereNumber('id');
             Route::post(

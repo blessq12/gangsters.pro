@@ -11,7 +11,9 @@ import CheckoutAddressFormFields from "../checkout/CheckoutAddressFormFields.vue
 const userStore = useUserStore();
 const contentStore = useContentStore();
 const fieldErrors = useFormFieldErrors();
-const branchCity = computed(() => String(contentStore.branch?.city ?? "").trim());
+const branchCity = computed(() =>
+    String(contentStore.branch?.city ?? contentStore.deliveryFacts?.city ?? "").trim(),
+);
 
 const cli = useAppDesign().components.client;
 const s = cli.shared;

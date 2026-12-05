@@ -500,8 +500,14 @@ export const useCheckoutStore = defineStore("checkout", {
 
             const streetChanged = partial?.street != null && partial.street !== previous.street;
             const houseChanged = partial?.house != null && partial.house !== previous.house;
+            const partialHasCoords =
+                partial?.lat != null ||
+                partial?.lng != null ||
+                partial?.latitude != null ||
+                partial?.longitude != null;
 
-            if (streetChanged || houseChanged) {
+            // Снос coords только при правке улицы/дома без явных новых координат.
+            if ((streetChanged || houseChanged) && !partialHasCoords) {
                 delete next.latitude;
                 delete next.longitude;
                 delete next.lat;

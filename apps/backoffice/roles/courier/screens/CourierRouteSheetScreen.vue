@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { getBranch } from "../../../api/company.js";
-import { getRouteSheet, settleStop } from "../../../api/delivery.js";
+import { getRouteSheet, settleStop, takeRouteSheet } from "../../../api/delivery.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { useToast } from "../../../shell/composables/useToast.js";
@@ -19,6 +19,7 @@ import UiModal from "../../../shell/components/ui/UiModal.vue";
 import {
     formatAddress,
     paymentMethodLabel,
+    sheetHint,
     sheetStatusLabel,
     sheetStatusVariant,
     stopIsOpen,
@@ -89,6 +90,14 @@ const mapOrders = computed(() => {
     });
 });
 
+const canStartRoute = computed(() => sheet.value?.status === "released");
+
+const startRouteHint = computed(() =>
+    canStartRoute.value
+        ? "После старта лист уйдёт в доставку, заказы — «В пути». Тогда появятся «Доставлен» / «Списать»."
+        : "",
+);
+
 function clientPhoneHref(phone) {
     let digits = String(phone ?? "").replace(/\D/g, "");
     if (digits.length === 11 && (digits[0] === "8" || digits[0] === "7")) {
@@ -115,6 +124,26 @@ async function load() {
 
 function goBack() {
     router.push({ name: "courier-deliveries" });
+}
+
+async function startRoute() {
+    if (!sheetId.value || !canStartRoute.value) {
+        return;
+    }
+    const courierId = Number(employee.value?.id);
+    if (!Number.isFinite(courierId) || courierId < 1) {
+        toast.error("Не удалось определить курьера смены", { context: "delivery" });
+        return;
+    }
+    try {
+        sheet.value = await actionApi.run(() =>
+            takeRouteSheet(sheetId.value, { courier_id: courierId }),
+        );
+    } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Не удалось начать маршрут", {
+            context: "delivery",
+        });
+    }
 }
 
 /**
@@ -149,7 +178,6 @@ async function confirmDelivered() {
                 payment_method: deliverPaymentMethod.value,
             }),
         );
-        toast.success("Доставлен", { context: "delivery" });
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось закрыть остановку", { context: "delivery" });
     }
@@ -178,7 +206,6 @@ async function confirmWriteOff() {
                 reason: writeOffReason.value.trim(),
             }),
         );
-        toast.success("Списан", { context: "delivery" });
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось списать заказ", { context: "delivery" });
     }
@@ -292,7 +319,22 @@ onBeforeUnmount(() => {
                     :text="sheetStatusLabel(sheet.status)"
                 />
             </div>
+            <UiButton
+                v-if="canStartRoute"
+                class="!bg-bo-accent"
+                :disabled="actionApi.loading || detailApi.loading"
+                @click="startRoute"
+            >
+                Начать маршрут
+            </UiButton>
         </div>
+
+        <p v-if="canStartRoute && startRouteHint" class="text-sm text-bo-muted">
+            {{ startRouteHint }}
+        </p>
+        <p v-else-if="sheet" class="text-sm text-bo-muted">
+            {{ sheetHint(sheet) }}
+        </p>
 
         <p v-if="detailApi.loading && !sheet" class="text-sm text-bo-muted">Загрузка…</p>
 

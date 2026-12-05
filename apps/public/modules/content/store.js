@@ -49,6 +49,7 @@ function toBranchSummary(apiBranch) {
         id,
         name: String(apiBranch.name ?? "").trim() || null,
         is_active: apiBranch.is_active !== false,
+        city: String(apiBranch.city ?? "").trim() || null,
         phone: String(apiBranch.phone ?? "").trim() || null,
     };
 }
@@ -86,7 +87,7 @@ export const useContentStore = defineStore("content", {
         companyInflight: null,
 
         profile: null,
-        /** @type {Array<{ id: number, name: string|null, is_active: boolean, phone: string|null }>} */
+        /** @type {Array<{ id: number, name: string|null, is_active: boolean, city: string|null, phone: string|null }>} */
         branches: [],
         /** @type {number|null} */
         selectedBranchId: null,
@@ -108,9 +109,14 @@ export const useContentStore = defineStore("content", {
                 return null;
             }
 
-            const detail = state.branchDetail?.id === summary.id ? state.branchDetail : {};
+            const detail =
+                state.branchDetail?.id === summary.id ? state.branchDetail : {};
 
-            return normalizeBranch({ ...detail, ...summary });
+            return normalizeBranch({
+                ...detail,
+                ...summary,
+                city: summary.city || detail.city || null,
+            });
         },
 
         deliveryFacts: (state) => toDeliveryFactsView(state.delivery),
