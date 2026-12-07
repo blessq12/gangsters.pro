@@ -12,7 +12,7 @@ let lastAt = 0;
 
 /**
  * Единая точка статуса заказа для Echo и Web Push.
- * Strip — primary UX для authed; toast.info-строка не спамится.
+ * Authed: hint → strip sync + короткий toast.info (как раньше). Dedupe 2s.
  *
  * @param {{ info: (msg: string, opts?: object) => void }} toast
  * @param {{ orderId?: number|string|null, order_id?: number|string|null, status?: string|null, number?: string|null }} payload
@@ -45,12 +45,6 @@ export function publishClientOrderStatus(toast, payload) {
 
     void orderStore.fetchOrders().catch(() => {});
 
-    // Strip (или terminal flash) закрывает UX — без toast.info спама.
-    if (orderStore.orderStatusStripVisible) {
-        return true;
-    }
-
-    // Fallback: strip ещё нельзя показать (редкий race) — короткий actionable toast.
     if (typeof toast?.info === "function") {
         const label = status ? formatOrderStatusRu(status) : "Статус обновлён";
         const title = number ? `Заказ ${number}` : "Заказ";

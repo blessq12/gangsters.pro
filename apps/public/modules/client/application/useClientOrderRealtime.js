@@ -13,8 +13,8 @@ import { useUserStore } from "../store/userStore.js";
 const EVENT_NAME = ".client.order_status_changed";
 
 /**
- * Подписка на private client.{id} при логине: ActiveOrder strip + refresh.
- * Web Push — useClientWebPush (антидубль через publishClientOrderStatus).
+ * Подписка на private client.{id} при логине: toast + ActiveOrder strip + refresh.
+ * Не рвём Echo, пока ждём profile.id; re-join только при смене канала.
  */
 export function useClientOrderRealtime() {
     const userStore = useUserStore();
@@ -41,16 +41,15 @@ export function useClientOrderRealtime() {
     }
 
     function subscribe() {
-        leave();
-
         if (!token.value) {
-            console.warn("[client-realtime] skip: no token");
+            leave();
             disconnectEcho();
             return;
         }
 
         const clientId = Number(profile.value?.id);
         if (!Number.isFinite(clientId) || clientId < 1) {
+            // Ждём профиль — не disconnectEcho (сокет живёт).
             console.warn("[client-realtime] skip: no clientId, fetch profile");
             void userStore.fetchClientProfile().catch(() => {});
             return;
@@ -61,16 +60,21 @@ export function useClientOrderRealtime() {
             return;
         }
 
+        const name = `client.${clientId}`;
+        if (joined === name) {
+            return;
+        }
+
+        leave();
+
         const echo = getEcho();
         if (!echo) {
             console.warn("[client-realtime] skip: echo null");
             return;
         }
 
-        const name = `client.${clientId}`;
         console.log("[client-realtime] subscribe", name, EVENT_NAME);
         const channel = echo.private(name);
-        // антидубль: повторный subscribe без stopListening копит handlers
         try {
             channel.stopListening(EVENT_NAME);
         } catch {
@@ -78,11 +82,15 @@ export function useClientOrderRealtime() {
         }
         channel.listen(EVENT_NAME, (payload) => {
             console.log("[client-realtime] event", EVENT_NAME, payload);
-            publishClientOrderStatus(toast, {
-                orderId: payload?.order_id,
-                status: payload?.status,
-                number: payload?.number,
-            });
+            try {
+                publishClientOrderStatus(toast, {
+                    orderId: payload?.order_id,
+                    status: payload?.status,
+                    number: payload?.number,
+                });
+            } catch (err) {
+                console.error("[client-realtime] publish failed", err);
+            }
         });
         joined = name;
     }
@@ -92,7 +100,6 @@ export function useClientOrderRealtime() {
         ([tok, id]) => {
             subscribe();
             if (tok && Number(id) > 0) {
-                // Strip ActiveOrder: подтянуть список без открытия ЛК.
                 void orderStore.fetchOrders().catch(() => {});
             } else if (!tok) {
                 orderStore.resetClientOrders();

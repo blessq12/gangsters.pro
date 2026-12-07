@@ -1,14 +1,8 @@
 import { defineStore } from "pinia";
 import { fetchOrdersRequest } from "../../../api/client";
-import { formatOrderNumber } from "../application/orderDisplay.js";
-import {
-    formatOrderJourneyStepRu,
-    isActiveOrderStatus,
-    pickActiveOrder,
-} from "../application/orderJourney.js";
+import { formatOrderNumber, formatOrderStatusRu } from "../application/orderDisplay.js";
+import { isActiveOrderStatus, pickActiveOrder } from "../application/orderJourney.js";
 import { useUserStore } from "./userStore.js";
-
-const TERMINAL_FLASH_MS = 4200;
 
 /**
  * @param {Record<string, unknown>|null|undefined} order
@@ -18,17 +12,12 @@ function toActiveOrderUi(order) {
         return null;
     }
     const status = String(order.status || "");
-    const deliveryMethod =
-        order.delivery && typeof order.delivery === "object"
-            ? String(order.delivery.method || "") || null
-            : null;
 
     return {
         id: Number(order.id) || null,
         number: formatOrderNumber(order),
         status,
-        deliveryMethod,
-        stepLabel: formatOrderJourneyStepRu(status, deliveryMethod),
+        statusLabel: formatOrderStatusRu(status),
         createdAt: order.created_at ?? null,
     };
 }
@@ -42,17 +31,8 @@ export const useOrderStore = defineStore("order", {
         error: {
             list: null,
         },
-        /** Развёрнутая полоска статуса над island. */
-        stripExpanded: false,
-        /** Timestamp последнего pulse (strip). */
+        /** Timestamp последнего pulse (лёгкая подсветка strip). */
         statusPulseAt: 0,
-        /**
-         * Короткий баннер terminal («Доставлен») после ухода active.
-         * @type {{ number: string, label: string, until: number }|null}
-         */
-        terminalFlash: null,
-        /** @type {ReturnType<typeof setTimeout>|null} */
-        _terminalFlashTimer: null,
     }),
     getters: {
         /**
@@ -101,33 +81,19 @@ export const useOrderStore = defineStore("order", {
             return toActiveOrderUi(pickActiveOrder(this.orders));
         },
 
-        /** Полоска видна: active или короткий terminal flash. */
         orderStatusStripVisible() {
-            return Boolean(this.activeOrderUi || this.terminalFlash);
+            return Boolean(this.activeOrderUi);
         },
     },
     actions: {
         setOrders(orders) {
             this.orders = Array.isArray(orders) ? orders : [];
-            if (!pickActiveOrder(this.orders)) {
-                this.stripExpanded = false;
-            }
         },
 
         resetClientOrders() {
-            if (this._terminalFlashTimer != null) {
-                clearTimeout(this._terminalFlashTimer);
-                this._terminalFlashTimer = null;
-            }
             this.orders = [];
             this.error.list = null;
-            this.stripExpanded = false;
             this.statusPulseAt = 0;
-            this.terminalFlash = null;
-        },
-
-        setStripExpanded(value) {
-            this.stripExpanded = Boolean(value);
         },
 
         bumpStatusPulse() {
@@ -154,7 +120,10 @@ export const useOrderStore = defineStore("order", {
                     status,
                     number: number || prev.number,
                 });
-            } else if (isActiveOrderStatus(status)) {
+                return;
+            }
+
+            if (isActiveOrderStatus(status)) {
                 this.orders = [
                     {
                         id: orderId,
@@ -166,44 +135,6 @@ export const useOrderStore = defineStore("order", {
                     ...this.orders,
                 ];
             }
-
-            if (!isActiveOrderStatus(status)) {
-                this.showTerminalFlash({
-                    number: number || formatOrderNumber({ id: orderId, number }),
-                    status,
-                });
-                this.stripExpanded = false;
-            }
-        },
-
-        /**
-         * @param {{ number: string, status: string }} opts
-         */
-        showTerminalFlash({ number, status }) {
-            if (this._terminalFlashTimer != null) {
-                clearTimeout(this._terminalFlashTimer);
-                this._terminalFlashTimer = null;
-            }
-
-            const label =
-                status === "delivered"
-                    ? "Доставлен"
-                    : status === "cancelled"
-                      ? "Отменён"
-                      : status === "written_off"
-                        ? "Закрыт"
-                        : "Завершён";
-
-            this.terminalFlash = {
-                number: number || "Заказ",
-                label,
-                until: Date.now() + TERMINAL_FLASH_MS,
-            };
-
-            this._terminalFlashTimer = setTimeout(() => {
-                this._terminalFlashTimer = null;
-                this.terminalFlash = null;
-            }, TERMINAL_FLASH_MS);
         },
 
         async fetchOrders() {
@@ -228,7 +159,7 @@ export const useOrderStore = defineStore("order", {
         },
 
         /**
-         * Success «Следить»: refetch + показать strip.
+         * Success «Следить»: refetch + pulse strip (без expand).
          */
         async focusActiveOrderStrip() {
             const userStore = useUserStore();
@@ -241,7 +172,6 @@ export const useOrderStore = defineStore("order", {
                 /* strip покажет то, что уже в store */
             }
             if (this.activeOrderUi) {
-                this.stripExpanded = true;
                 this.bumpStatusPulse();
             }
             return this.activeOrderUi;

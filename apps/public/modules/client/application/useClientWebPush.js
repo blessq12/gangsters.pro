@@ -102,11 +102,15 @@ export function useClientWebPush() {
             }
 
             const payload = data.payload && typeof data.payload === "object" ? data.payload : {};
-            publishClientOrderStatus(toast, {
-                orderId: payload.order_id,
-                status: payload.status,
-                number: payload.number,
-            });
+            try {
+                publishClientOrderStatus(toast, {
+                    orderId: payload.order_id,
+                    status: payload.status,
+                    number: payload.number,
+                });
+            } catch (err) {
+                console.error("[client-web-push] publish failed", err);
+            }
         });
     }
 
