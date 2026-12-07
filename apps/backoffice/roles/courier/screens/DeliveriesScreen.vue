@@ -141,7 +141,7 @@ onUnmounted(() => {
         <UiCard title="Мои листы">
             <div class="mb-4 lg:mb-6">
                 <p class="mb-1 text-sm text-bo-muted">Статус</p>
-                <div class="flex flex-wrap gap-2">
+                <div class="bo-chip-scroll">
                     <button
                         v-for="filter in STATUS_FILTERS"
                         :key="filter.value || 'all'"

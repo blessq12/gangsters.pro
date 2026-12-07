@@ -61,7 +61,7 @@ onMounted(async () => {
             <OwnerBranchSelector />
         </div>
 
-        <div class="flex flex-wrap gap-2">
+        <div class="bo-chip-scroll">
             <UiButton
                 v-for="preset in presets"
                 :key="preset.key"
@@ -75,11 +75,11 @@ onMounted(async () => {
             </UiButton>
         </div>
 
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <UiFormField label="С">
+        <div class="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <UiFormField label="С" class="min-w-0">
                 <UiInput v-model="filters.from" type="date" @change="onFilterCommit" />
             </UiFormField>
-            <UiFormField label="По">
+            <UiFormField label="По" class="min-w-0">
                 <UiInput v-model="filters.to" type="date" @change="onFilterCommit" />
             </UiFormField>
         </div>

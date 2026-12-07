@@ -351,7 +351,7 @@ onUnmounted(() => {
 <template>
     <div class="bo-page space-y-4 lg:space-y-8">
         <UiCard title="Кухня">
-            <div class="mb-4 flex flex-wrap gap-2 lg:mb-6">
+            <div class="bo-chip-scroll mb-4 lg:mb-6">
                 <button
                     v-for="item in tabs"
                     :key="item.id"

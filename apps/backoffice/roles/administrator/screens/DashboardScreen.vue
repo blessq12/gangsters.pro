@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { getDashboardSummary } from "../../../api/dashboard.js";
 import { useApi } from "../../../shell/composables/useApi.js";
@@ -7,10 +7,9 @@ import { useDashboardPeriod } from "../../../shell/composables/useDashboardPerio
 import { useToast } from "../../../shell/composables/useToast.js";
 import { useAuthStore } from "../../../shell/store/authStore.js";
 import DashboardMetricCard from "../../../shell/components/dashboard/DashboardMetricCard.vue";
+import PeriodRangePicker from "../../../shell/components/PeriodRangePicker.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
-import UiFormField from "../../../shell/components/ui/UiFormField.vue";
-import UiInput from "../../../shell/components/ui/UiInput.vue";
 import { formatKopecks } from "../../../shell/domain/orderStage.js";
 
 const toast = useToast();
@@ -48,16 +47,20 @@ async function load() {
     }
 }
 
-function onFilterCommit() {
-    load();
-}
+watch(
+    () => [filters.from, filters.to],
+    () => {
+        if (filters.from && filters.to) {
+            load();
+        }
+    },
+);
 
 onMounted(async () => {
     if (!auth.bootstrapped) {
         await auth.bootstrap();
     }
     applyPreset("today");
-    await load();
 });
 </script>
 
@@ -103,27 +106,19 @@ onMounted(async () => {
                 </div>
             </UiCard>
 
-            <div class="flex flex-wrap gap-2">
+            <div class="bo-chip-scroll">
                 <UiButton
                     v-for="preset in presets"
                     :key="preset.key"
                     class="!h-9 !px-3"
-                    @click="
-                        applyPreset(preset.key);
-                        load();
-                    "
+                    @click="applyPreset(preset.key)"
                 >
                     {{ preset.label }}
                 </UiButton>
             </div>
 
-            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <UiFormField label="С">
-                    <UiInput v-model="filters.from" type="date" @change="onFilterCommit" />
-                </UiFormField>
-                <UiFormField label="По">
-                    <UiInput v-model="filters.to" type="date" @change="onFilterCommit" />
-                </UiFormField>
+            <div class="min-w-0 max-w-full sm:max-w-xs">
+                <PeriodRangePicker v-model:from="filters.from" v-model:to="filters.to" />
             </div>
 
             <UiCard title="Деньги за период">

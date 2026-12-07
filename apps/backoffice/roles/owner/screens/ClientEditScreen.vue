@@ -319,17 +319,17 @@ onMounted(load);
 
         <template v-else>
             <UiCard title="Контакты">
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <UiFormField label="Имя">
+                <div class="grid min-w-0 gap-4 sm:grid-cols-2">
+                    <UiFormField label="Имя" class="min-w-0">
                         <UiInput v-model="profile.name" />
                     </UiFormField>
-                    <UiFormField label="Телефон">
+                    <UiFormField label="Телефон" class="min-w-0">
                         <UiInput v-model="profile.phone" type="tel" />
                     </UiFormField>
-                    <UiFormField label="Email">
+                    <UiFormField label="Email" class="min-w-0">
                         <UiInput v-model="profile.email" type="email" />
                     </UiFormField>
-                    <UiFormField label="Дата рождения">
+                    <UiFormField label="Дата рождения" class="min-w-0">
                         <UiInput v-model="profile.birth_date" type="date" />
                     </UiFormField>
                 </div>

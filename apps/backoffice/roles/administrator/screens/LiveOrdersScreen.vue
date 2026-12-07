@@ -519,9 +519,11 @@ onUnmounted(() => {
             <template #actions>
                 <UiButton @click="openCreate">+ Заказ</UiButton>
             </template>
-            <div class="mb-3 flex flex-wrap items-center gap-2 lg:mb-4">
-                <PeriodRangePicker v-model:from="period.from" v-model:to="period.to" />
-                <div class="ml-auto flex items-center gap-1">
+            <div class="mb-3 flex min-w-0 flex-wrap items-center gap-2 lg:mb-4">
+                <div class="min-w-0 max-w-full flex-1 sm:max-w-xs sm:flex-none">
+                    <PeriodRangePicker v-model:from="period.from" v-model:to="period.to" />
+                </div>
+                <div class="ml-auto flex shrink-0 items-center gap-1">
                     <div
                         ref="searchWrapRef"
                         class="overflow-hidden transition-[max-width,opacity] duration-200 ease-out"
@@ -547,7 +549,7 @@ onUnmounted(() => {
                 </div>
             </div>
 
-            <div class="mb-4 flex flex-wrap gap-2 lg:mb-6">
+            <div class="bo-chip-scroll mb-4 lg:mb-6">
                 <button
                     v-for="item in STATUS_CHIPS"
                     :key="item.value || 'all'"

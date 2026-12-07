@@ -226,7 +226,7 @@ watch(page, loadList);
                 Сводка и журнал платежей. Период режется по дате создания поручения.
             </p>
 
-            <div class="mb-4 flex flex-wrap gap-2">
+            <div class="bo-chip-scroll mb-4">
                 <UiButton
                     v-for="preset in presets"
                     :key="preset.key"
@@ -237,11 +237,11 @@ watch(page, loadList);
                 </UiButton>
             </div>
 
-            <div class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <UiFormField label="С">
+            <div class="mb-6 grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <UiFormField label="С" class="min-w-0">
                     <UiInput v-model="filters.from" type="date" @change="onFilterCommit" />
                 </UiFormField>
-                <UiFormField label="По">
+                <UiFormField label="По" class="min-w-0">
                     <UiInput v-model="filters.to" type="date" @change="onFilterCommit" />
                 </UiFormField>
                 <UiFormField label="Статус">

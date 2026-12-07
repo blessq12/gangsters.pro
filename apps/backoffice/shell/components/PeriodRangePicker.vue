@@ -156,7 +156,7 @@ function onTriggerClick() {
         <template #trigger>
             <button
                 type="button"
-                class="flex h-11 w-full min-w-[12rem] items-center gap-2 border px-3 text-left text-sm font-medium transition-colors"
+                class="flex h-11 w-full min-w-0 max-w-full items-center gap-2 border px-3 text-left text-sm font-medium transition-colors sm:min-w-[12rem]"
                 :class="
                     menuOpen || hasValue
                         ? 'border-bo-accent bg-bo-accent/15 text-bo-fg'

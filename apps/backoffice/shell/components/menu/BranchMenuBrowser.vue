@@ -121,7 +121,7 @@ function clearSelection() {
         </template>
 
         <template v-else>
-            <div class="flex flex-wrap gap-2">
+            <div class="bo-chip-scroll">
                 <button
                     v-for="category in filteredCategories"
                     :key="category.id"

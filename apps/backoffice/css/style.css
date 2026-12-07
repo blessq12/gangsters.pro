@@ -74,6 +74,31 @@
     }
 }
 
+/* Filter/tab/preset chips: горизонтальный свайп, без wrap и page-scroll */
+.bo-chip-scroll {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 0.5rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+}
+
+.bo-chip-scroll > * {
+    flex-shrink: 0;
+}
+
+/* Native date: intrinsic min-width иначе раздувает viewport на iOS */
+input[type="date"] {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+}
+
 @theme {
     --color-bo-canvas: var(--bo-canvas);
     --color-bo-fg: var(--bo-fg);

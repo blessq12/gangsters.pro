@@ -246,7 +246,7 @@ onMounted(() => {
                     делает владелец.
                 </p>
 
-                <div class="mb-4 flex flex-wrap gap-2">
+                <div class="bo-chip-scroll mb-4">
                     <UiButton
                         v-for="preset in presets"
                         :key="preset.key"
