@@ -3,7 +3,7 @@ import { onMounted, ref } from "vue";
 import { useRouter, useRoute } from "vue-router";
 import { useAuthStore } from "../store/authStore";
 import { useSessionStore } from "../store/sessionStore";
-import { isRegisteredRole } from "../roles/registry";
+import { navigateAfterAuth } from "../navigation/navigateAfterAuth.js";
 import UiButton from "../components/ui/UiButton.vue";
 import UiInput from "../components/ui/UiInput.vue";
 
@@ -17,37 +17,6 @@ const pinConfirmation = ref("");
 const error = ref("");
 const submitting = ref(false);
 const ready = ref(false);
-
-async function goNext() {
-    if (!auth.assertCanEnterPanel()) {
-        await router.replace({ name: "backoffice-setup-pin" });
-        return;
-    }
-    const roles = auth.roles;
-    if (roles.length > 1) {
-        await router.replace({
-            name: "backoffice-select-panel",
-            query: route.query.redirect ? { redirect: String(route.query.redirect) } : undefined,
-        });
-        return;
-    }
-    const role = roles[0];
-    if (!isRegisteredRole(role)) {
-        throw new Error("Неизвестная роль сотрудника.");
-    }
-    auth.setActiveRole(role);
-    if (!auth.assertCanEnterPanel()) {
-        await router.replace({ name: "backoffice-setup-pin" });
-        return;
-    }
-    const module = await session.activateRole(role, router);
-    const redirect = typeof route.query.redirect === "string" ? route.query.redirect : null;
-    if (redirect && redirect.startsWith("/") && router.resolve(redirect).name) {
-        await router.replace(redirect);
-        return;
-    }
-    await router.replace({ name: module.home });
-}
 
 async function submit() {
     error.value = "";
@@ -64,7 +33,7 @@ async function submit() {
     submitting.value = true;
     try {
         await auth.setPin(value, confirm);
-        await goNext();
+        await navigateAfterAuth({ auth, session, router, route });
     } catch (reason) {
         error.value = reason instanceof Error ? reason.message : "Не удалось сохранить PIN.";
     } finally {
@@ -83,8 +52,9 @@ onMounted(async () => {
         await router.replace({ name: "backoffice-login" });
         return;
     }
+    // Guard уже уводит при has_pin; здесь страховка от stale-навигации.
     if (auth.employee?.has_pin === true) {
-        await goNext();
+        await navigateAfterAuth({ auth, session, router, route });
         return;
     }
     ready.value = true;

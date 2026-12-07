@@ -108,3 +108,14 @@ option {
 input[type="checkbox"] {
     accent-color: var(--bo-accent);
 }
+
+/*
+ * iOS/PWA auto-zoom при focus, если computed font-size < 16px
+ * (label text-sm наследуется на input). Не трогаем rem всего BO.
+ */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+textarea,
+select {
+    font-size: 16px;
+}
+

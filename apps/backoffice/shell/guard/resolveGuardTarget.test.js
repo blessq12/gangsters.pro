@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { resolveAuthGateRoute } from "./resolveAuthGateRoute.js";
 import { resolveGuardTarget } from "./resolveGuardTarget.js";
 import { resolveRootRedirect } from "./resolveRootRedirect.js";
 
@@ -8,6 +9,13 @@ const roles = [
     { role: "administrator", home: "administrator-live-orders" },
     { role: "kitchen", home: "production-queue" },
     { role: "courier", home: "courier-deliveries" },
+];
+
+const shellAllowed = [
+    "backoffice-login",
+    "backoffice-setup-pin",
+    "backoffice-select-panel",
+    "backoffice-root",
 ];
 
 describe("resolveGuardTarget", () => {
@@ -78,66 +86,191 @@ describe("resolveGuardTarget", () => {
         });
         assert.deepEqual(result, { type: "allow" });
     });
+
+    it("needsPinSetup → setup-pin даже при authRequired=false", () => {
+        const result = resolveGuardTarget({
+            authRequired: false,
+            isAuthenticated: true,
+            isGuestRoute: false,
+            needsPinSetup: true,
+            needsPanelSelect: false,
+            role: null,
+            homeRouteName: null,
+            routeName: "backoffice-root",
+            allowedRouteNames: shellAllowed,
+        });
+        assert.deepEqual(result, { type: "redirect", name: "backoffice-setup-pin" });
+    });
+
+    it("needsPinSetup на setup-pin → allow", () => {
+        const result = resolveGuardTarget({
+            authRequired: true,
+            isAuthenticated: true,
+            isGuestRoute: false,
+            needsPinSetup: true,
+            needsPanelSelect: false,
+            role: null,
+            homeRouteName: null,
+            routeName: "backoffice-setup-pin",
+            allowedRouteNames: shellAllowed,
+        });
+        assert.deepEqual(result, { type: "allow" });
+    });
+
+    it("needsPanelSelect → select-panel даже с guest login (authRequired=true)", () => {
+        const result = resolveGuardTarget({
+            authRequired: true,
+            isAuthenticated: true,
+            isGuestRoute: true,
+            needsPinSetup: false,
+            needsPanelSelect: true,
+            role: null,
+            homeRouteName: null,
+            routeName: "backoffice-login",
+            allowedRouteNames: shellAllowed,
+        });
+        assert.deepEqual(result, { type: "redirect", name: "backoffice-select-panel" });
+    });
+
+    it("needsPanelSelect → select-panel при authRequired=false", () => {
+        const result = resolveGuardTarget({
+            authRequired: false,
+            isAuthenticated: true,
+            isGuestRoute: true,
+            needsPinSetup: false,
+            needsPanelSelect: true,
+            role: null,
+            homeRouteName: null,
+            routeName: "backoffice-login",
+            allowedRouteNames: shellAllowed,
+        });
+        assert.deepEqual(result, { type: "redirect", name: "backoffice-select-panel" });
+    });
+
+    it("needsPanelSelect на select-panel → allow", () => {
+        const result = resolveGuardTarget({
+            authRequired: true,
+            isAuthenticated: true,
+            isGuestRoute: false,
+            needsPinSetup: false,
+            needsPanelSelect: true,
+            role: null,
+            homeRouteName: null,
+            routeName: "backoffice-select-panel",
+            allowedRouteNames: shellAllowed,
+        });
+        assert.deepEqual(result, { type: "allow" });
+    });
+
+    it("authenticated guest без home → root (не залипать на login)", () => {
+        const result = resolveGuardTarget({
+            authRequired: true,
+            isAuthenticated: true,
+            isGuestRoute: true,
+            needsPinSetup: false,
+            needsPanelSelect: false,
+            role: "kitchen",
+            homeRouteName: null,
+            routeName: "backoffice-login",
+            allowedRouteNames: shellAllowed,
+        });
+        assert.deepEqual(result, { type: "redirect", name: "backoffice-root" });
+    });
+
+    it("однороль + has_pin: guest login → home", () => {
+        const result = resolveGuardTarget({
+            authRequired: true,
+            isAuthenticated: true,
+            isGuestRoute: true,
+            needsPinSetup: false,
+            needsPanelSelect: false,
+            role: "courier",
+            homeRouteName: "courier-deliveries",
+            routeName: "backoffice-login",
+            allowedRouteNames: ["courier-deliveries", ...shellAllowed],
+        });
+        assert.deepEqual(result, { type: "redirect", name: "courier-deliveries" });
+    });
 });
 
-describe("resolveRootRedirect", () => {
-    it("неавторизован → login (и при auth optional)", () => {
-        assert.deepEqual(
-            resolveRootRedirect({
+describe("resolveAuthGateRoute / resolveRootRedirect", () => {
+    const cases = [
+        {
+            name: "anonymous → login",
+            input: {
                 isAuthenticated: false,
                 needsPinSetup: false,
                 needsPanelSelect: false,
                 role: null,
-            }),
-            { type: "route", name: "backoffice-login" },
-        );
-    });
-
-    it("нужен PIN → setup-pin", () => {
-        assert.deepEqual(
-            resolveRootRedirect({
+            },
+            expected: { type: "route", name: "backoffice-login" },
+        },
+        {
+            name: "1 роль × has_pin false → setup-pin",
+            input: {
                 isAuthenticated: true,
                 needsPinSetup: true,
                 needsPanelSelect: false,
-                role: "administrator",
-            }),
-            { type: "route", name: "backoffice-setup-pin" },
-        );
-    });
-
-    it("выбор панели → select-panel", () => {
-        assert.deepEqual(
-            resolveRootRedirect({
+                role: "kitchen",
+            },
+            expected: { type: "route", name: "backoffice-setup-pin" },
+        },
+        {
+            name: "много ролей × has_pin false → setup-pin (panel позже)",
+            input: {
+                isAuthenticated: true,
+                needsPinSetup: true,
+                needsPanelSelect: false,
+                role: null,
+            },
+            expected: { type: "route", name: "backoffice-setup-pin" },
+        },
+        {
+            name: "много ролей × has_pin true × без activeRole → select-panel",
+            input: {
                 isAuthenticated: true,
                 needsPinSetup: false,
                 needsPanelSelect: true,
                 role: null,
-            }),
-            { type: "route", name: "backoffice-select-panel" },
-        );
-    });
-
-    it("есть роль → activate-role", () => {
-        assert.deepEqual(
-            resolveRootRedirect({
+            },
+            expected: { type: "route", name: "backoffice-select-panel" },
+        },
+        {
+            name: "1 роль × has_pin true → activate-role",
+            input: {
                 isAuthenticated: true,
                 needsPinSetup: false,
                 needsPanelSelect: false,
-                role: "kitchen",
-            }),
-            { type: "activate-role", role: "kitchen" },
-        );
-    });
-
-    it("без роли → login", () => {
-        assert.deepEqual(
-            resolveRootRedirect({
+                role: "owner",
+            },
+            expected: { type: "activate-role", role: "owner" },
+        },
+        {
+            name: "много ролей × has_pin true × activeRole → activate-role",
+            input: {
+                isAuthenticated: true,
+                needsPinSetup: false,
+                needsPanelSelect: false,
+                role: "administrator",
+            },
+            expected: { type: "activate-role", role: "administrator" },
+        },
+        {
+            name: "authenticated без роли и без panel → login",
+            input: {
                 isAuthenticated: true,
                 needsPinSetup: false,
                 needsPanelSelect: false,
                 role: null,
-            }),
-            { type: "route", name: "backoffice-login" },
-        );
-    });
+            },
+            expected: { type: "route", name: "backoffice-login" },
+        },
+    ];
+
+    for (const { name, input, expected } of cases) {
+        it(`gate: ${name}`, () => {
+            assert.deepEqual(resolveAuthGateRoute(input), expected);
+            assert.deepEqual(resolveRootRedirect(input), expected);
+        });
+    }
 });

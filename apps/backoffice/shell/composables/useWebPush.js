@@ -40,18 +40,32 @@ function subscriptionPayload(subscription) {
 /**
  * Подписка Web Push после login; DELETE на logout.
  * Только backoffice PWA.
+ *
+ * Выбор: не слать push до завершения auth-гейтов (PIN / select-panel).
+ * Иначе 401 от побочного subscribe сносит сессию → login/PIN посреди выбора панели.
  */
 export function useWebPush() {
     const auth = useAuthStore();
-    const { bootstrapped, isAuthenticated } = storeToRefs(auth);
+    const { bootstrapped, isAuthenticated, needsPinSetup, needsPanelSelect, role } =
+        storeToRefs(auth);
 
     let syncing = false;
+
+    function authGatesPassed() {
+        return (
+            bootstrapped.value &&
+            isAuthenticated.value &&
+            !needsPinSetup.value &&
+            !needsPanelSelect.value &&
+            Boolean(role.value)
+        );
+    }
 
     async function ensureSubscription() {
         if (syncing) {
             return;
         }
-        if (!bootstrapped.value || !isAuthenticated.value) {
+        if (!authGatesPassed()) {
             return;
         }
         if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
@@ -99,9 +113,9 @@ export function useWebPush() {
     }
 
     watch(
-        [bootstrapped, isAuthenticated],
-        ([ready, authed]) => {
-            if (ready && authed) {
+        [bootstrapped, isAuthenticated, needsPinSetup, needsPanelSelect, role],
+        () => {
+            if (authGatesPassed()) {
                 ensureSubscription();
             }
         },

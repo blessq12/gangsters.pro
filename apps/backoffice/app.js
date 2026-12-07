@@ -30,6 +30,8 @@ app.use(Toast, {
 app.directive("maska", vMaska);
 
 setUnauthorizedHandler(() => {
+    // Полный logout-UX: реальная потеря сессии (token сброшен transport'ом).
+    // Побочный Web Push до конца auth-гейтов не шлём — см. useWebPush.
     const auth = useAuthStore(pinia);
     const session = useSessionStore(pinia);
     try {
@@ -37,6 +39,7 @@ setUnauthorizedHandler(() => {
     } catch {
         /* toast plugin ещё не готов */
     }
+    auth.clearActiveRole();
     auth.setToken(null);
     auth.employee = null;
     session.clear();

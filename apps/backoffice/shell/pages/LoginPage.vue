@@ -4,7 +4,7 @@ import { RouterLink, useRouter, useRoute } from "vue-router";
 import { list as listRoster, remove as removeRoster } from "../deviceAccountRoster.js";
 import { useAuthStore } from "../store/authStore";
 import { useSessionStore } from "../store/sessionStore";
-import { isRegisteredRole } from "../roles/registry";
+import { navigateAfterAuth } from "../navigation/navigateAfterAuth.js";
 import UiButton from "../components/ui/UiButton.vue";
 import UiInput from "../components/ui/UiInput.vue";
 
@@ -57,60 +57,6 @@ function rolesText(roles) {
     return roles.map((role) => roleLabels[role] ?? role).join(" · ");
 }
 
-async function goPanelOrHome(employee) {
-    if (employee?.has_pin !== true || !auth.assertCanEnterPanel()) {
-        await router.replace({
-            name: "backoffice-setup-pin",
-            query: route.query.redirect ? { redirect: String(route.query.redirect) } : undefined,
-        });
-        return;
-    }
-    const roles = Array.isArray(employee?.roles) ? employee.roles : [];
-    if (roles.length > 1) {
-        await router.replace({
-            name: "backoffice-select-panel",
-            query: route.query.redirect ? { redirect: String(route.query.redirect) } : undefined,
-        });
-        return;
-    }
-    const role = roles[0] ?? employee?.role;
-    if (!isRegisteredRole(role)) {
-        throw new Error("Неизвестная роль сотрудника.");
-    }
-    auth.setActiveRole(role);
-    if (!auth.assertCanEnterPanel()) {
-        await router.replace({ name: "backoffice-setup-pin" });
-        return;
-    }
-    const module = await session.activateRole(role, router);
-    const redirect = typeof route.query.redirect === "string" ? route.query.redirect : null;
-    if (redirect && redirect.startsWith("/") && router.resolve(redirect).name) {
-        await router.replace(redirect);
-        return;
-    }
-    await router.replace({ name: module.home });
-}
-
-/** Полный email-login: SetupPin только если has_pin=false. */
-async function finishFullLogin(employee) {
-    if (employee?.has_pin !== true) {
-        await router.replace({
-            name: "backoffice-setup-pin",
-            query: route.query.redirect ? { redirect: String(route.query.redirect) } : undefined,
-        });
-        return;
-    }
-    await goPanelOrHome(employee);
-}
-
-/** PIN-login: SetupPin запрещён. Без PIN на сервере login-pin уже фейлится. */
-async function finishQuickLogin(employee) {
-    if (employee?.has_pin !== true) {
-        throw new Error("Неверный PIN или аккаунт.");
-    }
-    await goPanelOrHome(employee);
-}
-
 async function submitEmail() {
     error.value = "";
     pinReadyBanner.value = "";
@@ -121,7 +67,7 @@ async function submitEmail() {
         if (employee?.has_pin === true) {
             pinReadyBanner.value = "Быстрый вход по PIN доступен на этом устройстве.";
         }
-        await finishFullLogin(employee);
+        await navigateAfterAuth({ auth, session, router, route });
     } catch (reason) {
         error.value = reason instanceof Error ? reason.message : "Не удалось войти.";
     } finally {
@@ -174,8 +120,8 @@ async function submitPin() {
     error.value = "";
     submitting.value = true;
     try {
-        const employee = await auth.loginPin(selectedAccount.value.employee_id, pinDigits.value);
-        await finishQuickLogin(employee);
+        await auth.loginPin(selectedAccount.value.employee_id, pinDigits.value);
+        await navigateAfterAuth({ auth, session, router, route });
     } catch (reason) {
         error.value = reason instanceof Error ? reason.message : "Неверный PIN или аккаунт.";
         pinDigits.value = "";

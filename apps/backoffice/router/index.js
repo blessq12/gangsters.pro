@@ -13,67 +13,64 @@ const router = createRouter({
     },
 });
 
+/** Сохраняем deep-link; guest/gate пути в redirect не пишем. */
+function gateRedirectQuery(to) {
+    if (typeof to.query.redirect === "string") {
+        return { redirect: to.query.redirect };
+    }
+    if (
+        to.meta.guest ||
+        to.meta.setupPin ||
+        to.meta.selectPanel ||
+        to.name === "backoffice-root"
+    ) {
+        return undefined;
+    }
+    if (typeof to.fullPath === "string" && to.fullPath !== "/") {
+        return { redirect: to.fullPath };
+    }
+    return undefined;
+}
+
 router.beforeEach(async (to) => {
     const auth = useAuthStore();
     const session = useSessionStore();
     await auth.bootstrap();
 
-    // I1: без PIN — только setup-pin (независимо от authRequired).
-    if (auth.isAuthenticated && auth.needsPinSetup) {
-        if (to.name === "backoffice-setup-pin") {
-            return true;
-        }
-        return { name: "backoffice-setup-pin" };
+    const routeName = typeof to.name === "string" ? to.name : null;
+    const isGuest = Boolean(to.meta.guest);
+    const isSetupPin = routeName === "backoffice-setup-pin";
+    const isSelectPanel = routeName === "backoffice-select-panel";
+
+    if (!auth.isAuthenticated && (isSetupPin || isSelectPanel)) {
+        return { name: "backoffice-login" };
     }
 
-    if (to.name === "backoffice-setup-pin") {
-        if (!auth.isAuthenticated) {
-            return { name: "backoffice-login" };
-        }
-        // Не activateRole при stale/отсутствии PIN.
-        if (auth.needsPinSetup || auth.employee?.has_pin !== true) {
+    // Auth-гейты независимо от authRequired (иначе panel/PIN ↔ login петля).
+    if (auth.isAuthenticated && auth.needsPinSetup) {
+        if (isSetupPin) {
             return true;
         }
-        if (!auth.assertCanEnterPanel()) {
-            return { name: "backoffice-login" };
+        return { name: "backoffice-setup-pin", query: gateRedirectQuery(to) };
+    }
+
+    if (auth.isAuthenticated && auth.needsPanelSelect) {
+        if (isSelectPanel) {
+            return true;
         }
-        if (auth.needsPanelSelect) {
-            return { name: "backoffice-select-panel" };
-        }
-        if (auth.role) {
+        return { name: "backoffice-select-panel", query: gateRedirectQuery(to) };
+    }
+
+    // После гейтов: уходим с setup-pin / select-panel / guest login → home роли.
+    if (auth.isAuthenticated && (isSetupPin || isSelectPanel || isGuest)) {
+        if (auth.role && isRegisteredRole(auth.role) && auth.assertCanEnterPanel()) {
             const module = await session.activateRole(auth.role, router);
             return { name: module.home };
         }
         return { name: "backoffice-login" };
     }
 
-    if (auth.isAuthenticated && auth.employee?.has_pin !== true) {
-        return { name: "backoffice-setup-pin" };
-    }
-
-    if (auth.authRequired && auth.isAuthenticated && auth.needsPanelSelect) {
-        if (to.name === "backoffice-select-panel" || to.meta.guest) {
-            return true;
-        }
-        return { name: "backoffice-select-panel" };
-    }
-
-    if (to.name === "backoffice-select-panel") {
-        if (!auth.isAuthenticated) {
-            return { name: "backoffice-login" };
-        }
-        if (auth.needsPinSetup || !auth.assertCanEnterPanel()) {
-            return { name: "backoffice-setup-pin" };
-        }
-        if (!auth.needsPanelSelect && auth.role) {
-            const module = await session.activateRole(auth.role, router);
-            return { name: module.home };
-        }
-        return true;
-    }
-
     if (
-        auth.authRequired &&
         auth.isAuthenticated &&
         auth.role &&
         isRegisteredRole(auth.role) &&
@@ -94,10 +91,12 @@ router.beforeEach(async (to) => {
     const decision = resolveGuardTarget({
         authRequired: auth.authRequired,
         isAuthenticated: auth.isAuthenticated,
-        isGuestRoute: Boolean(to.meta.guest),
+        isGuestRoute: isGuest,
+        needsPinSetup: auth.needsPinSetup,
+        needsPanelSelect: auth.needsPanelSelect,
         role: auth.role,
         homeRouteName: session.homeRouteName,
-        routeName: typeof to.name === "string" ? to.name : null,
+        routeName,
         allowedRouteNames: new Set([
             ...session.allowedRouteNames,
             "backoffice-login",
@@ -117,7 +116,7 @@ router.beforeEach(async (to) => {
                 query: { redirect: to.fullPath },
             };
         }
-        return { name: decision.name };
+        return { name: decision.name, query: decision.query };
     }
 
     return true;
