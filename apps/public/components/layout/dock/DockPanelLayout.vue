@@ -15,12 +15,22 @@ const props = defineProps({
         type: String,
         default: "",
     },
+    /** bare — без border/padding (chrome на контенте footer, напр. checkout nav). */
+    footerVariant: {
+        type: String,
+        default: "default",
+        validator: (value) => ["default", "bare"].includes(value),
+    },
 });
 
 const slots = useSlots();
 const layout = useAppDesign().components.dockPanels.shared.layout;
 
 const bodyClasses = computed(() => [layout.body, props.bodyClass].filter(Boolean));
+
+const footerClasses = computed(() =>
+    props.footerVariant === "bare" ? layout.footerBare : layout.footer,
+);
 
 const hasDescriptionSlot = computed(() => Boolean(slots.description));
 const hasDescriptionProp = computed(() => props.description.trim().length > 0);
@@ -52,7 +62,7 @@ const hasFooter = computed(() => Boolean(slots.footer));
             <slot />
         </div>
 
-        <footer v-if="hasFooter" :class="layout.footer">
+        <footer v-if="hasFooter" :class="footerClasses">
             <slot name="footer" />
         </footer>
     </div>

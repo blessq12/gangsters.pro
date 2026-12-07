@@ -5,6 +5,7 @@ import {
     getOrderJourneySteps,
     isActiveOrderStatus,
     pickActiveOrder,
+    progressPercentForOrderStatus,
     resolveOrderJourneyStepIndex,
 } from "./orderJourney.js";
 
@@ -35,6 +36,19 @@ describe("resolveOrderJourneyStepIndex / formatOrderJourneyStepRu", () => {
         assert.equal(resolveOrderJourneyStepIndex("in_transit", "courier"), 3);
         assert.equal(formatOrderJourneyStepRu("ready", "pickup"), "Можно забирать");
         assert.equal(resolveOrderJourneyStepIndex("cancelled", "courier"), -1);
+    });
+});
+
+describe("progressPercentForOrderStatus", () => {
+    it("растёт L→R по ступеням; pickup короче courier", () => {
+        assert.equal(progressPercentForOrderStatus("cancelled", "courier"), 0);
+        assert.equal(progressPercentForOrderStatus("confirmed", "courier"), 20);
+        assert.equal(progressPercentForOrderStatus("preparing", "courier"), 40);
+        assert.equal(progressPercentForOrderStatus("in_transit", "courier"), 80);
+        assert.equal(progressPercentForOrderStatus("delivered", "courier"), 100);
+        assert.equal(progressPercentForOrderStatus("confirmed", "pickup"), 25);
+        assert.equal(progressPercentForOrderStatus("ready", "pickup"), 75);
+        assert.equal(progressPercentForOrderStatus("delivered", "pickup"), 100);
     });
 });
 

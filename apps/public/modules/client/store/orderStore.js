@@ -12,12 +12,17 @@ function toActiveOrderUi(order) {
         return null;
     }
     const status = String(order.status || "");
+    const deliveryMethod =
+        order.delivery && typeof order.delivery === "object"
+            ? String(order.delivery.method || "") || null
+            : null;
 
     return {
         id: Number(order.id) || null,
         number: formatOrderNumber(order),
         status,
         statusLabel: formatOrderStatusRu(status),
+        deliveryMethod,
         createdAt: order.created_at ?? null,
     };
 }

@@ -11,11 +11,12 @@ export const checkoutDesign = {
     shared: {
         stepKicker: `${shellTypography.body.checkoutKicker} ${shellColorRoles.muted}`,
         stepKickerAccent: `${shellTypography.body.checkoutKickerAccent} ${shellColorRoles.accent}`,
-        flowBody: `${shellTypography.body.checkoutFlowBody} ${shellColorRoles.canvasFg}`,
-        /** Контент шага между story header и sticky nav. */
+        /** Колонка шага: min-h-full для empty/fill; nav уезжает в dock #footer через Teleport. */
+        flowBody: `flex min-h-full flex-1 flex-col gap-3.5 text-sm sm:text-base ${shellColorRoles.canvasFg}`,
+        /** Контент шага (скролл — у DockPanelLayout body). */
         flowContent: "flex min-h-0 flex-1 flex-col gap-3.5",
-        /** Nav прибит к низу scrollport body (без второго overflow). */
-        flowNav: "sticky bottom-0 z-[1] shrink-0 border-t border-app-accent/15 bg-app-canvas pt-2",
+        /** CTA в #footer панели (над island); solid canvas, не sticky внутри scroll. */
+        flowNav: "shrink-0 border-t border-app-accent/25 bg-app-canvas pt-2",
         headingSm: `${shellTypography.body.checkoutHeadingSm} ${shellColorRoles.accent}`,
         /** Заголовки ключевых секций визарда — акцент, не muted. */
         headingCardMuted: "text-xs font-bold uppercase tracking-[0.12em] text-app-accent",

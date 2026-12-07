@@ -1,6 +1,7 @@
 <script setup>
 import { computed, watch } from "vue";
 import { useAppDesign } from "../../../../design/useAppDesign";
+import { provideCheckoutDockNav } from "../../../../modules/checkout/application/checkoutDockNav";
 import { useCheckout } from "../../../../modules/checkout/application/wizard";
 import { provideCheckoutFlow } from "../../../../modules/checkout/application/flowContext";
 import { resolveCheckoutDockTitle } from "../../../../modules/checkout/application/wizard";
@@ -10,6 +11,7 @@ import { useUiStore } from "../../../../modules/shell/store/uiStore";
 
 const uiStore = useUiStore();
 const panels = useAppDesign().components.dockPanels;
+const dockNav = provideCheckoutDockNav();
 
 const flow = useCheckout();
 provideCheckoutFlow(flow);
@@ -45,10 +47,15 @@ watch(
 </script>
 
 <template>
-    <DockPanelLayout :title="dockTitle">
+    <DockPanelLayout :title="dockTitle" footer-variant="bare">
         <div :class="panels.shared.fillColumn">
             <CheckoutWizardHost />
         </div>
+
+        <!-- Якорь Teleport для CheckoutStepNav — вне data-dock-panel-scroll. -->
+        <template #footer>
+            <div :id="dockNav.targetId" class="empty:hidden" />
+        </template>
     </DockPanelLayout>
 </template>
 

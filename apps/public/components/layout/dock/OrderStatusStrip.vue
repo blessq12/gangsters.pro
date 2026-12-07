@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useAppDesign } from "../../../design/useAppDesign";
+import { progressPercentForOrderStatus } from "../../../modules/client/application/orderJourney";
 import { useOrderStore } from "../../../modules/client/store/orderStore";
 
 const os = useAppDesign().components.orderStatus;
@@ -27,6 +28,18 @@ watch(statusPulseAt, (at) => {
 });
 
 const surfaceClasses = computed(() => [os.surface, pulsing.value ? os.surfacePulse : ""]);
+
+const progressPercent = computed(() => {
+    const active = activeOrderUi.value;
+    if (!active) {
+        return 0;
+    }
+    return progressPercentForOrderStatus(active.status, active.deliveryMethod);
+});
+
+const progressStyle = computed(() => ({
+    width: `${progressPercent.value}%`,
+}));
 </script>
 
 <template>
@@ -36,11 +49,15 @@ const surfaceClasses = computed(() => [os.surface, pulsing.value ? os.surfacePul
             role="status"
             :aria-label="`${activeOrderUi.number}: ${activeOrderUi.statusLabel}`"
         >
-            <p :class="os.line">
+            <div
+                :class="os.progress"
+                :style="progressStyle"
+                aria-hidden="true"
+            />
+            <div :class="os.content">
                 <span :class="os.number">{{ activeOrderUi.number }}</span>
-                <span :class="os.sep"> · </span>
                 <span :class="os.status">{{ activeOrderUi.statusLabel }}</span>
-            </p>
+            </div>
         </div>
     </div>
 </template>

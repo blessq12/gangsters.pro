@@ -100,6 +100,26 @@ export function formatOrderJourneyStepRu(status, deliveryMethod) {
 }
 
 /**
+ * Доля заполнения progress-bar strip (0…100).
+ * percent = index < 0 ? 0 : ((index + 1) / steps.length) * 100
+ *
+ * @param {string|null|undefined} status
+ * @param {string|null|undefined} deliveryMethod
+ * @returns {number}
+ */
+export function progressPercentForOrderStatus(status, deliveryMethod) {
+    const steps = getOrderJourneySteps(deliveryMethod);
+    if (!steps.length) {
+        return 0;
+    }
+    const index = resolveOrderJourneyStepIndex(status, deliveryMethod);
+    if (index < 0) {
+        return 0;
+    }
+    return ((index + 1) / steps.length) * 100;
+}
+
+/**
  * @param {unknown} createdAt
  * @returns {number}
  */
