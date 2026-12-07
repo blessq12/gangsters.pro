@@ -1,7 +1,8 @@
 <script setup>
-import { computed, useSlots } from "vue";
+import { computed, onBeforeUnmount, onMounted, onUpdated, useSlots } from "vue";
 import { useAppDesign } from "../../design/useAppDesign";
 import { useCheckoutFlowContext } from "../../modules/checkout/application/flowContext";
+import { useCheckoutSheetNav } from "../../modules/checkout/application/checkoutSheetNav";
 import { CHECKOUT_WAITER_LINES } from "../../modules/checkout/application/session";
 
 const props = defineProps({
@@ -20,6 +21,8 @@ const props = defineProps({
 const slots = useSlots();
 const s = useAppDesign().components.checkout.shared;
 const { checkoutState } = useCheckoutFlowContext();
+const sheetNav = useCheckoutSheetNav();
+const useHostFooterNav = computed(() => Boolean(sheetNav));
 
 const waiterLine = computed(() => {
     if (props.line != null && String(props.line).trim() !== "") {
@@ -40,6 +43,21 @@ const showProgress = computed(() => {
 });
 
 const hasNavSlot = computed(() => Boolean(slots.nav));
+
+function syncSheetNav() {
+    if (!sheetNav) return;
+    if (slots.nav) {
+        sheetNav.setNavSlot(() => slots.nav());
+        return;
+    }
+    sheetNav.clearNavSlot();
+}
+
+onMounted(syncSheetNav);
+onUpdated(syncSheetNav);
+onBeforeUnmount(() => {
+    sheetNav?.clearNavSlot();
+});
 </script>
 
 <template>
@@ -57,7 +75,8 @@ const hasNavSlot = computed(() => Boolean(slots.nav));
             <slot />
         </div>
 
-        <div v-if="hasNavSlot" :class="s.flowNav">
+        <!-- Fallback: без host footer (не cart dock). -->
+        <div v-if="hasNavSlot && !useHostFooterNav" :class="s.flowNav">
             <slot name="nav" />
         </div>
     </div>

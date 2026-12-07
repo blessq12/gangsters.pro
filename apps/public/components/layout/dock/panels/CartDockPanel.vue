@@ -1,8 +1,9 @@
 <script setup>
-import { computed, watch } from "vue";
+import { computed, defineComponent, watch } from "vue";
 import { useAppDesign } from "../../../../design/useAppDesign";
 import { useCheckout } from "../../../../modules/checkout/application/wizard";
 import { provideCheckoutFlow } from "../../../../modules/checkout/application/flowContext";
+import { provideCheckoutSheetNav } from "../../../../modules/checkout/application/checkoutSheetNav";
 import { resolveCheckoutDockTitle } from "../../../../modules/checkout/application/wizard";
 import CheckoutWizardHost from "../../../../modules/checkout/application/CheckoutWizardHost.vue";
 import { getCheckoutWizardStep } from "../../../../modules/checkout/application/wizard";
@@ -10,9 +11,24 @@ import { useUiStore } from "../../../../modules/shell/store/uiStore";
 
 const uiStore = useUiStore();
 const panels = useAppDesign().components.dockPanels;
+const flowNavClass = useAppDesign().components.checkout.shared.flowNav;
 
 const flow = useCheckout();
 provideCheckoutFlow(flow);
+const sheetNav = provideCheckoutSheetNav();
+const { renderFn, revision } = sheetNav;
+
+const hasSheetNav = computed(() => renderFn.value != null);
+
+const SheetNavOutlet = defineComponent({
+    name: "CheckoutSheetNavOutlet",
+    setup() {
+        return () => {
+            void revision.value;
+            return renderFn.value?.() ?? null;
+        };
+    },
+});
 
 const { activeStep, handleStartCheckout } = flow;
 
@@ -45,10 +61,16 @@ watch(
 </script>
 
 <template>
-    <DockPanelLayout :title="dockTitle">
+    <DockPanelLayout :title="dockTitle" footer-variant="bare">
         <div :class="panels.shared.fillColumn">
             <CheckoutWizardHost />
         </div>
+
+        <template #footer>
+            <div v-if="hasSheetNav" :class="flowNavClass">
+                <SheetNavOutlet />
+            </div>
+        </template>
     </DockPanelLayout>
 </template>
 
