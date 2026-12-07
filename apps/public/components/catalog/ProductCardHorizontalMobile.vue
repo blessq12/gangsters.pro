@@ -74,6 +74,7 @@ function handleDecrement() {
                 :class="h.thumbImg"
                 :style="{ objectPosition: imageObjectPosition || '50% 50%' }"
                 loading="lazy"
+                decoding="async"
                 fetchpriority="low"
             />
             <div v-else :class="h.thumbPlaceholder">

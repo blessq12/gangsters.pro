@@ -50,46 +50,128 @@ const gridClass = computed(() => {
 });
 const isDesktopCardCompact = computed(() => props.variant === "desktop" && props.cardsPerRow === 4);
 
+/** Сигнатура секций без deep-watch всего дерева products. */
+const sectionsSignature = computed(() =>
+    (props.sections || [])
+        .map((section) => `${section?.id ?? section?.name ?? ""}:${section?.products?.length ?? 0}`)
+        .join("|"),
+);
+
 defineExpose({
     sectionsRoot: containerRef,
 });
+
+/** @type {IntersectionObserver|null} */
+let enterObserver = null;
 
 function catalogItemsInContainer(container) {
     if (!container?.isConnected) return [];
     return Array.from(container.querySelectorAll(".catalog-item"));
 }
 
-const animateGrid = async () => {
-    if (props.loading) return;
+function teardownEnterObserver() {
+    enterObserver?.disconnect();
+    enterObserver = null;
+}
+
+/**
+ * GSAP enter только для in-view (и чуть ниже fold) — не по всему каталогу.
+ */
+function bindInViewEnter(container) {
+    teardownEnterObserver();
+    if (!container?.isConnected || typeof IntersectionObserver === "undefined") {
+        return;
+    }
+
+    const pending = [];
+    /** @type {ReturnType<typeof setTimeout>|null} */
+    let flushTimer = null;
+
+    function flushPending() {
+        flushTimer = null;
+        if (!pending.length) {
+            return;
+        }
+        const batch = pending.splice(0, pending.length);
+        playCatalogItemsEnter(container, { onlyItems: batch });
+    }
+
+    function queueEnter(el) {
+        if (!(el instanceof HTMLElement) || el.dataset.catalogEnterDone === "1") {
+            return;
+        }
+        el.dataset.catalogEnterDone = "1";
+        pending.push(el);
+        if (flushTimer != null) {
+            return;
+        }
+        flushTimer = window.setTimeout(flushPending, 32);
+    }
+
+    enterObserver = new IntersectionObserver(
+        (entries) => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) {
+                    continue;
+                }
+                const el = entry.target;
+                enterObserver?.unobserve(el);
+                queueEnter(el);
+            }
+        },
+        {
+            root: null,
+            rootMargin: "120px 0px",
+            threshold: 0.01,
+        },
+    );
+
+    for (const el of catalogItemsInContainer(container)) {
+        if (el.dataset.catalogEnterDone === "1") {
+            continue;
+        }
+        enterObserver.observe(el);
+    }
+}
+
+const scheduleInViewEnter = async () => {
+    if (props.loading) {
+        return;
+    }
     await nextTick();
     const container = containerRef.value;
-    if (!container?.isConnected) return;
-    if (!catalogItemsInContainer(container).length) return;
-    playCatalogItemsEnter(container);
+    if (!container?.isConnected) {
+        return;
+    }
+    if (!catalogItemsInContainer(container).length) {
+        return;
+    }
+    bindInViewEnter(container);
 };
 
 onMounted(() => {
-    animateGrid();
+    scheduleInViewEnter();
 });
 
 onBeforeUnmount(() => {
+    teardownEnterObserver();
     const container = containerRef.value;
-    if (!container) return;
+    if (!container) {
+        return;
+    }
     gsap.killTweensOf(catalogItemsInContainer(container));
 });
 
-watch(
-    () => props.sections,
-    () => {
-        animateGrid();
-    },
-    { deep: true, flush: "post" },
-);
+watch(sectionsSignature, () => {
+    scheduleInViewEnter();
+});
 
 watch(
     () => props.loading,
     (loading) => {
-        if (!loading) animateGrid();
+        if (!loading) {
+            scheduleInViewEnter();
+        }
     },
 );
 </script>
@@ -108,6 +190,7 @@ watch(
             <section
                 v-for="section in sections"
                 :key="section.id ?? section.name"
+                class="catalog-section"
                 :data-catalog-category-section="section.id ?? ''"
             >
                 <h3 :class="dp.sectionTitle">
@@ -167,5 +250,11 @@ watch(
 
 .catalog-item {
     height: 100%;
+}
+
+/* Секции вне viewport: меньше paint/layout cost; DOM и scroll-spy атрибуты остаются. */
+.catalog-section {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 28rem;
 }
 </style>

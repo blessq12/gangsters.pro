@@ -72,6 +72,7 @@ function handleDecrement() {
                 :class="d.img"
                 :style="{ objectPosition: imageObjectPosition || '50% 50%' }"
                 loading="lazy"
+                decoding="async"
                 fetchpriority="low"
             />
             <div v-else :class="d.placeholder">

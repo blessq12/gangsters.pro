@@ -51,7 +51,11 @@ const {
     dispose: disposeIntroTimeline,
 } = useShellIntroDockTimeline({
     themeStore,
-    onDockReveal: syncBottomNavForRoute,
+    onDockReveal() {
+        syncBottomNavForRoute();
+        // Prefetch панелей от reveal dock — не от catalog.fetchAll.
+        scheduleIdlePrefetchDockPanels();
+    },
 });
 
 useChromeScrollDim({
@@ -86,27 +90,17 @@ watch(
 );
 
 onMounted(() => {
-    void (async () => {
-        shellStore.markDataLoading();
+    shellStore.markDataLoading();
 
-        try {
-            const tasks = [];
+    // Catalog/content — фон: intro → dock не ждут fetchAll / decode картинок.
+    if (!catalogStore.hasLoaded && !catalogStore.loading) {
+        void catalogStore.fetchAll();
+    }
+    if (!contentStore.loaded) {
+        void contentStore.fetchBootstrap();
+    }
 
-            if (!catalogStore.hasLoaded && !catalogStore.loading) {
-                tasks.push(catalogStore.fetchAll());
-            }
-
-            if (!contentStore.loaded) {
-                tasks.push(contentStore.fetchBootstrap());
-            }
-
-            await Promise.all(tasks);
-        } finally {
-            shellStore.markDataReady();
-            scheduleIdlePrefetchDockPanels();
-        }
-    })();
-
+    shellStore.markDataReady();
     void presentShellContent();
 });
 

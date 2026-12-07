@@ -130,7 +130,7 @@ export const catalogCardsDesign = {
         article:
             "relative z-[1] group flex overflow-hidden bg-app-glass-fill shadow-[0_10px_32px_rgba(0,0,0,0.7)]",
         thumbCol:
-            "relative w-28 min-h-[7.5rem] shrink-0 cursor-pointer overflow-hidden self-stretch sm:w-32 sm:min-h-[8.5rem]",
+            "relative aspect-[4/3] w-28 min-h-[7.5rem] shrink-0 cursor-pointer overflow-hidden self-stretch sm:w-32 sm:min-h-[8.5rem]",
         thumbImg:
             "absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105",
         thumbPlaceholder:

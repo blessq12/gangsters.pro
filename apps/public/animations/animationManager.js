@@ -389,15 +389,21 @@ export function playCatalogItemsEnter(container, options = {}) {
 
     gsap.killTweensOf(items);
 
+    // Без onlyItems — не анимируем весь каталог (long task). Вызывающий обязан
+    // передать in-view batch; fallback — первые N.
+    const MAX_FALLBACK = 12;
+    const batch =
+        options.onlyItems != null ? items : items.slice(0, Math.min(items.length, MAX_FALLBACK));
+
     gsap.fromTo(
-        items,
+        batch,
         { opacity: 0, y: 16 },
         {
             opacity: 1,
             y: 0,
-            duration: 0.4,
+            duration: 0.35,
             ease: "power2.out",
-            stagger: 0.035,
+            stagger: 0.03,
         },
     );
 }
