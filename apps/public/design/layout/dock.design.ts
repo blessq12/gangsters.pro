@@ -39,9 +39,9 @@ export const dockDesign = {
             "mx-auto flex w-full max-w-7xl flex-col items-center px-2 sm:px-6 md:px-6 lg:px-8",
         visibleInnerWithPanel:
             "min-h-0 h-full max-h-full flex-1 justify-end pt-[max(0.5rem,env(safe-area-inset-top,0px))] md:h-auto md:max-h-[calc(100dvh-1.5rem)] md:flex-none md:pt-0",
-        /** Mobile: flex-1 = высота над island. md+: hug + max-h, не fullscreen. */
+        /** Mobile: flex-1 = высота над island. md+: hug + max-h. overflow-hidden — clip GSAP leave. */
         panelOuter:
-            "pointer-events-auto mb-2 flex w-full min-h-0 flex-1 flex-col md:mb-3 md:max-w-2xl md:flex-none md:max-h-[min(72vh,40rem)]",
+            "pointer-events-auto mb-2 flex w-full min-h-0 flex-1 flex-col overflow-hidden md:mb-3 md:max-w-2xl md:flex-none md:max-h-[min(72vh,40rem)]",
         /** Дочерний DockPanelLayout тянется на всю высоту panelOuter. */
         panelOuterExpanded: "min-h-0 [&>*]:h-full [&>*]:min-h-0",
         dockIsland: `pointer-events-auto ${dockChromeIslandSurface} flex w-full shrink-0 items-stretch justify-between gap-2.5 px-2.5 py-2.5 sm:gap-4 sm:px-4 sm:py-4 md:w-fit md:justify-start md:px-4 md:py-3.5`,

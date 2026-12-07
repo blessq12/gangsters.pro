@@ -26,7 +26,6 @@ export const dockPanelsDesign = {
             description: `${shellTypography.body.secondaryDescription} ${shellColorRoles.muted}`,
             body: "relative z-[1] flex min-h-0 flex-1 flex-col touch-pan-y overflow-y-auto overscroll-contain bg-transparent text-xs text-app-canvas-fg sm:text-sm",
             footer: "relative z-[1] mt-0 shrink-0 border-t border-app-accent/15 bg-transparent pt-2 sm:mt-1 sm:pt-3",
-            /** Cart checkout: chrome на flowNav; пустой portal не занимает место. */
             footerBare: "relative z-[1] shrink-0",
         },
         /** Колонка на всю высоту scrollport body (Empty fill / Form sheet / Hub). */
