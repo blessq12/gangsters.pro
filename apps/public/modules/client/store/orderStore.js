@@ -2,6 +2,10 @@ import { defineStore } from "pinia";
 import { fetchOrdersRequest } from "../../../api/client";
 import { formatOrderNumber, formatOrderStatusRu } from "../application/orderDisplay.js";
 import { isActiveOrderStatus, pickActiveOrder } from "../application/orderJourney.js";
+import {
+    applyStatusHintsToOrders,
+    isIncomingStatusPreferred,
+} from "../application/orderStatusRank.js";
 import { useUserStore } from "./userStore.js";
 
 /**
@@ -38,6 +42,11 @@ export const useOrderStore = defineStore("order", {
         },
         /** Timestamp последнего pulse (лёгкая подсветка strip). */
         statusPulseAt: 0,
+        /**
+         * Optimistic status из Echo/Push до подтверждения API.
+         * @type {Record<string, { status: string, at: number, number?: string|null }>}
+         */
+        statusHintByOrderId: {},
     }),
     getters: {
         /**
@@ -91,14 +100,22 @@ export const useOrderStore = defineStore("order", {
         },
     },
     actions: {
+        /**
+         * Merge с statusHintByOrderId — stale API не откатывает optimistic status.
+         * @param {unknown} orders
+         */
         setOrders(orders) {
-            this.orders = Array.isArray(orders) ? orders : [];
+            const serverList = Array.isArray(orders) ? orders : [];
+            const merged = applyStatusHintsToOrders(serverList, this.statusHintByOrderId);
+            this.orders = merged.orders;
+            this.statusHintByOrderId = merged.hints;
         },
 
         resetClientOrders() {
             this.orders = [];
             this.error.list = null;
             this.statusPulseAt = 0;
+            this.statusHintByOrderId = {};
         },
 
         bumpStatusPulse() {
@@ -106,18 +123,37 @@ export const useOrderStore = defineStore("order", {
         },
 
         /**
-         * Патч статуса из realtime/push до refetch.
+         * Патч статуса из realtime/push. Игнор, если incoming старше текущего/hint.
          * @param {{ orderId?: number|string|null, order_id?: number|string|null, status?: string|null, number?: string|null }} payload
+         * @returns {boolean}
          */
         applyOrderStatusHint(payload) {
             const orderId = Number(payload?.orderId ?? payload?.order_id);
             const status = String(payload?.status || "").trim();
             const number = String(payload?.number || "").trim();
             if (!status || !Number.isFinite(orderId) || orderId < 1) {
-                return;
+                return false;
             }
 
+            const key = String(orderId);
+            const existingHint = this.statusHintByOrderId[key];
             const idx = this.orders.findIndex((o) => Number(o?.id) === orderId);
+            const currentStatus =
+                existingHint?.status || (idx >= 0 ? String(this.orders[idx]?.status || "") : "");
+
+            if (currentStatus && !isIncomingStatusPreferred(currentStatus, status)) {
+                return false;
+            }
+
+            this.statusHintByOrderId = {
+                ...this.statusHintByOrderId,
+                [key]: {
+                    status,
+                    at: Date.now(),
+                    number: number || existingHint?.number || null,
+                },
+            };
+
             if (idx >= 0) {
                 const prev = this.orders[idx];
                 this.orders.splice(idx, 1, {
@@ -125,7 +161,7 @@ export const useOrderStore = defineStore("order", {
                     status,
                     number: number || prev.number,
                 });
-                return;
+                return true;
             }
 
             if (isActiveOrderStatus(status)) {
@@ -140,6 +176,8 @@ export const useOrderStore = defineStore("order", {
                     ...this.orders,
                 ];
             }
+
+            return true;
         },
 
         async fetchOrders() {
@@ -152,7 +190,7 @@ export const useOrderStore = defineStore("order", {
                 const orders = Array.isArray(data?.data ?? data) ? (data.data ?? data) : [];
                 this.setOrders(orders);
 
-                return orders;
+                return this.orders;
             } catch (e) {
                 console.error("Failed to fetch orders", e);
                 this.error.list =
