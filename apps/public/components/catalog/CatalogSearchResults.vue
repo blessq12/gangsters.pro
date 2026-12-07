@@ -1,8 +1,6 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, ref, watch } from "vue";
-import gsap from "gsap";
+import { computed, ref } from "vue";
 import { useAppDesign } from "../../design/useAppDesign";
-import { playCatalogItemsEnter } from "../../animations/animationManager";
 
 const props = defineProps({
     products: {
@@ -25,11 +23,6 @@ const props = defineProps({
         type: String,
         default: "grid",
     },
-    enterAnimation: {
-        type: String,
-        default: "replace",
-        validator: (value) => ["replace", "append", "none"].includes(value),
-    },
 });
 
 const emit = defineEmits(["productImageClick"]);
@@ -49,103 +42,6 @@ const gridClass = computed(() => {
     return "catalog-grid--mobile-1";
 });
 const isDesktopCardCompact = computed(() => props.variant === "desktop" && props.cardsPerRow === 4);
-
-/** @type {ReturnType<typeof setTimeout> | null} */
-let animateTimer = null;
-let lastResultKey = "";
-let lastAnimatedCount = 0;
-
-function catalogItemsInContainer(container) {
-    if (!container?.isConnected) return [];
-    return Array.from(container.querySelectorAll(".catalog-item"));
-}
-
-function buildResultKey(products) {
-    return products.map((product) => `${product?.kind || "product"}:${product?.id}`).join("|");
-}
-
-const animateGrid = async () => {
-    if (props.loading || props.enterAnimation === "none") {
-        return;
-    }
-
-    await nextTick();
-    const container = containerRef.value;
-    if (!container?.isConnected) {
-        return;
-    }
-
-    const items = catalogItemsInContainer(container);
-    if (!items.length) {
-        return;
-    }
-
-    const targets = props.enterAnimation === "append" ? items.slice(lastAnimatedCount) : items;
-
-    if (!targets.length) {
-        return;
-    }
-
-    lastAnimatedCount = items.length;
-    playCatalogItemsEnter(container, { onlyItems: targets });
-};
-
-function scheduleAnimateGrid() {
-    if (props.enterAnimation === "none") {
-        return;
-    }
-
-    const nextKey = buildResultKey(props.products);
-
-    if (props.enterAnimation === "append") {
-        if (props.products.length <= lastAnimatedCount) {
-            return;
-        }
-        lastResultKey = nextKey;
-    } else if (nextKey === lastResultKey) {
-        return;
-    } else {
-        lastResultKey = nextKey;
-        lastAnimatedCount = 0;
-    }
-
-    if (animateTimer != null) {
-        clearTimeout(animateTimer);
-    }
-
-    animateTimer = setTimeout(() => {
-        animateTimer = null;
-        void animateGrid();
-    }, 120);
-}
-
-onBeforeUnmount(() => {
-    const container = containerRef.value;
-    if (container) {
-        gsap.killTweensOf(catalogItemsInContainer(container));
-    }
-    if (animateTimer != null) {
-        clearTimeout(animateTimer);
-        animateTimer = null;
-    }
-});
-
-watch(
-    () => props.products,
-    () => {
-        scheduleAnimateGrid();
-    },
-    { deep: true, flush: "post" },
-);
-
-watch(
-    () => props.loading,
-    (loading) => {
-        if (!loading) {
-            scheduleAnimateGrid();
-        }
-    },
-);
 </script>
 
 <template>

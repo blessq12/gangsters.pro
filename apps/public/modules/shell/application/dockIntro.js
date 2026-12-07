@@ -1,5 +1,6 @@
 import { nextTick, ref } from "vue";
 import {
+    INTRO_DOCK_FAILSAFE_MS,
     playIntroScene,
     revealShellMainContent,
     scheduleDockRevealAfterIntro,
@@ -7,7 +8,9 @@ import {
 import { useShellStore } from "../store/shellStore";
 
 /**
- * Intro + reveal dock: локальные refs (как до decoupling), shellStore — фазы и очередь dock.
+ * Порядок shell: intro → dock (bottomBarReady / revealDock) → catalog UI (лента на Home
+ * монтируется после dockReady). bottomBarReady / showBottomNav НЕ зависят от
+ * catalog.hasLoaded, decode img и GSAP карточек меню.
  *
  * @param {{ themeStore?: { syncThemeColorFromCanvas: () => void }, onDockReveal?: () => void }} [options]
  */
@@ -23,6 +26,29 @@ export function useShellIntroDockTimeline({ themeStore, onDockReveal } = {}) {
 
     /** @type {ReturnType<typeof setTimeout> | null} */
     let dockRevealTimer = null;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let dockFailsafeTimer = null;
+    let dockRevealed = false;
+
+    function revealDockNow() {
+        if (dockRevealed) {
+            return;
+        }
+        dockRevealed = true;
+
+        if (dockRevealTimer != null) {
+            clearTimeout(dockRevealTimer);
+            dockRevealTimer = null;
+        }
+        if (dockFailsafeTimer != null) {
+            clearTimeout(dockFailsafeTimer);
+            dockFailsafeTimer = null;
+        }
+
+        bottomBarReady.value = true;
+        shellStore.revealDock();
+        onDockReveal?.();
+    }
 
     function onIntroSceneComplete() {
         showIntro.value = false;
@@ -31,9 +57,7 @@ export function useShellIntroDockTimeline({ themeStore, onDockReveal } = {}) {
 
         dockRevealTimer = scheduleDockRevealAfterIntro(() => {
             dockRevealTimer = null;
-            bottomBarReady.value = true;
-            shellStore.revealDock();
-            onDockReveal?.();
+            revealDockNow();
         });
     }
 
@@ -63,6 +87,22 @@ export function useShellIntroDockTimeline({ themeStore, onDockReveal } = {}) {
 
     async function presentShellContent() {
         shellStore.beginIntro();
+        dockRevealed = false;
+
+        // Fail-safe: dock не ждёт catalog paint / зависший GSAP intro.
+        if (dockFailsafeTimer != null) {
+            clearTimeout(dockFailsafeTimer);
+        }
+        dockFailsafeTimer = setTimeout(() => {
+            dockFailsafeTimer = null;
+            if (showIntro.value) {
+                revealShellMainContent(mainRef.value);
+                showIntro.value = false;
+                themeStore?.syncThemeColorFromCanvas?.();
+                shellStore.completeIntro();
+            }
+            revealDockNow();
+        }, INTRO_DOCK_FAILSAFE_MS);
 
         await nextTick();
 
@@ -79,15 +119,17 @@ export function useShellIntroDockTimeline({ themeStore, onDockReveal } = {}) {
         revealShellMainContent(mainRef.value);
         showIntro.value = false;
         shellStore.completeIntro();
-        bottomBarReady.value = true;
-        shellStore.revealDock();
-        onDockReveal?.();
+        revealDockNow();
     }
 
     function dispose() {
         if (dockRevealTimer != null) {
             clearTimeout(dockRevealTimer);
             dockRevealTimer = null;
+        }
+        if (dockFailsafeTimer != null) {
+            clearTimeout(dockFailsafeTimer);
+            dockFailsafeTimer = null;
         }
     }
 

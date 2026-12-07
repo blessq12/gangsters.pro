@@ -30,6 +30,13 @@ const INTRO_OVERLAY_FADE_OVERLAP = 0.42;
 export const INTRO_DOCK_REVEAL_GAP_MS = 450;
 
 /**
+ * Fail-safe: dock обязан появиться от старта presentShellContent, даже если
+ * GSAP intro/onComplete голодает на main thread из-за тяжёлого paint.
+ * Нормальный путь ~2.3s intro + gap; запас на лаг таймеров.
+ */
+export const INTRO_DOCK_FAILSAFE_MS = 3200;
+
+/**
  * @param {() => void} onReveal
  * @returns {ReturnType<typeof setTimeout>|undefined}
  */
@@ -374,38 +381,6 @@ export function playBottomBarHide(bar, onComplete, variant = "mobile") {
         ease: "power2.in",
         onComplete,
     });
-}
-
-/**
- * @param {HTMLElement|null|undefined} container
- * @param {{ onlyItems?: HTMLElement[] }} [options]
- */
-export function playCatalogItemsEnter(container, options = {}) {
-    const items = (
-        options.onlyItems ?? Array.from(container?.querySelectorAll(".catalog-item") ?? [])
-    ).filter((el) => el?.isConnected);
-
-    if (!items.length) return;
-
-    gsap.killTweensOf(items);
-
-    // Без onlyItems — не анимируем весь каталог (long task). Вызывающий обязан
-    // передать in-view batch; fallback — первые N.
-    const MAX_FALLBACK = 12;
-    const batch =
-        options.onlyItems != null ? items : items.slice(0, Math.min(items.length, MAX_FALLBACK));
-
-    gsap.fromTo(
-        batch,
-        { opacity: 0, y: 16 },
-        {
-            opacity: 1,
-            y: 0,
-            duration: 0.35,
-            ease: "power2.out",
-            stagger: 0.03,
-        },
-    );
 }
 
 /**

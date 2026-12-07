@@ -92,7 +92,8 @@ watch(
 onMounted(() => {
     shellStore.markDataLoading();
 
-    // Catalog/content — фон: intro → dock не ждут fetchAll / decode картинок.
+    // Порядок: intro → dock → catalog UI (лента на Home после dockReady).
+    // fetchAll/content — фон; dock не ждёт hasLoaded / decode img / mount карточек.
     if (!catalogStore.hasLoaded && !catalogStore.loading) {
         void catalogStore.fetchAll();
     }

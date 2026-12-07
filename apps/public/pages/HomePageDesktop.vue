@@ -1,12 +1,15 @@
 <script setup>
 import { computed, nextTick, ref, unref, watch } from "vue";
+import { storeToRefs } from "pinia";
 import { useCatalogPageModel } from "../modules/catalog/application/models";
 import { useCatalogSearch } from "../modules/catalog/application/search";
 import { useCatalogCategoryScrollSpy } from "../modules/catalog/application/useCatalogCategoryScrollSpy";
 import { useAppDesign } from "../design/useAppDesign";
+import { useShellStore } from "../modules/shell/store/shellStore";
 
 const d = useAppDesign().components.pages.home.desktop;
 const { openSearch } = useCatalogSearch();
+const { dockReady } = storeToRefs(useShellStore());
 
 const {
     showProductDetailModal,
@@ -46,7 +49,7 @@ function onCategoryChange(id) {
 }
 
 watch(
-    [menuSections, loading],
+    [menuSections, loading, dockReady],
     async () => {
         await nextTick();
         reconnect();
@@ -85,7 +88,9 @@ watch(
                 <CatalogViewControlsDesktop v-model:cards-per-row="desktopCardsPerRow" />
             </div>
 
+            <!-- Лента после dock: mount карточек не блокирует intro/dock. -->
             <CatalogProductsBase
+                v-if="dockReady"
                 ref="productsCompRef"
                 :sections="menuSections"
                 :loading="loading"

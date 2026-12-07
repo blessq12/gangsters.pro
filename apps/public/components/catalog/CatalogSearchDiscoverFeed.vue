@@ -94,7 +94,6 @@ watch(
             :variant="variant"
             :cards-per-row="cardsPerRow"
             :mobile-card-view-mode="mobileCardViewMode"
-            enter-animation="append"
             @product-image-click="emit('productImageClick', $event)"
         />
 
