@@ -15,8 +15,8 @@ export const checkoutDesign = {
         flowBody: `flex min-h-full flex-1 flex-col gap-3.5 text-sm sm:text-base ${shellColorRoles.canvasFg}`,
         /** Контент шага (скролл — у DockPanelLayout body). */
         flowContent: "flex min-h-0 flex-1 flex-col gap-3.5",
-        /** CTA в #footer панели (вне overflow-y-auto), solid canvas. */
-        flowNav: "shrink-0 border-t border-app-accent/25 bg-app-canvas pt-2",
+        /** CTA в #footer панели (вне overflow-y-auto); chrome у самой кнопки. */
+        flowNav: "shrink-0",
         headingSm: `${shellTypography.body.checkoutHeadingSm} ${shellColorRoles.accent}`,
         /** Заголовки ключевых секций визарда — акцент, не muted. */
         headingCardMuted: "text-xs font-bold uppercase tracking-[0.12em] text-app-accent",
