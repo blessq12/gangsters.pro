@@ -33,7 +33,8 @@ final class PushSubscriptionController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $user = $request->user();
+        // Bearer → sanctum (не default web): иначе при auth_required=false подписка всегда 401.
+        $user = $request->user('sanctum');
         if (! $user instanceof EmployeeModel) {
             return response()->json(['message' => 'Unauthorized.'], 401);
         }
@@ -71,7 +72,7 @@ final class PushSubscriptionController extends Controller
 
     public function destroy(Request $request): JsonResponse
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
         if (! $user instanceof EmployeeModel) {
             return response()->json(['message' => 'Unauthorized.'], 401);
         }

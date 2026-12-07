@@ -233,7 +233,7 @@ export function playOpsSound(type) {
 }
 
 /**
- * SW при visible шлёт ops.push без Notification — играем mp3 на вкладке в фокусе.
+ * SW при visible шлёт ops.push (+ system Notification) — mp3 на вкладке в фокусе.
  */
 export function bindOpsPushSoundListener() {
     if (pushListenerBound || typeof navigator === "undefined" || !("serviceWorker" in navigator)) {

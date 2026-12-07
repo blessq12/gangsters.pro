@@ -37,12 +37,46 @@ function subscriptionPayload(subscription) {
     };
 }
 
+const BO_SW_SCRIPT = "/pwa/backoffice/sw.js";
+const BO_SW_SCOPE = "/backoffice";
+
+/**
+ * Dual-SW на origin (public scope `/` + BO `/backoffice`).
+ * `serviceWorker.ready` может вернуть public registration — push уйдёт не в тот SW.
+ *
+ * @returns {Promise<ServiceWorkerRegistration|null>}
+ */
+async function resolveBackofficeRegistration() {
+    if (!("serviceWorker" in navigator)) {
+        return null;
+    }
+
+    try {
+        const existing = await navigator.serviceWorker.getRegistration(BO_SW_SCOPE);
+        if (existing?.active || existing?.waiting || existing?.installing) {
+            return existing;
+        }
+    } catch {
+        /* fall through to register */
+    }
+
+    try {
+        return await navigator.serviceWorker.register(BO_SW_SCRIPT, { scope: BO_SW_SCOPE });
+    } catch (err) {
+        if (import.meta.env.DEV) {
+            console.warn("[web-push] BO SW register failed", err);
+        }
+        return null;
+    }
+}
+
 /**
  * Подписка Web Push после login; DELETE на logout.
  * Только backoffice PWA.
  *
  * 1) Не слать push до конца auth-гейтов (PIN / select-panel / роль).
  * 2) 401 на /push/* в transport не вызывает unauthorizedHandler (side-effect).
+ * 3) Подписка только на BO SW registration (не public).
  */
 export function useWebPush() {
     const auth = useAuthStore();
@@ -87,7 +121,11 @@ export function useWebPush() {
                 return;
             }
 
-            const registration = await navigator.serviceWorker.ready;
+            const registration = await resolveBackofficeRegistration();
+            if (!registration?.pushManager) {
+                return;
+            }
+
             let subscription = await registration.pushManager.getSubscription();
             if (!subscription) {
                 subscription = await registration.pushManager.subscribe({
