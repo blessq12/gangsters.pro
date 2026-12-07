@@ -148,7 +148,8 @@ watch(
 
 <template>
     <header
-        class="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-4 border-b border-bo-border bg-bo-canvas/80 px-4 backdrop-blur-md sm:px-6 lg:px-10"
+        class="sticky top-0 z-20 flex min-h-16 shrink-0 items-center gap-3 border-b border-bo-border bg-bo-canvas/80 px-3 backdrop-blur-md sm:gap-4 sm:px-6 lg:px-10"
+        style="padding-top: env(safe-area-inset-top, 0px); padding-left: max(0.75rem, env(safe-area-inset-left, 0px)); padding-right: max(0.75rem, env(safe-area-inset-right, 0px))"
     >
         <button
             type="button"

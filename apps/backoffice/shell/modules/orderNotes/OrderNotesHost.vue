@@ -132,7 +132,8 @@ function onBackdropClick(event) {
     <Teleport to="body">
         <div
             v-if="isOpen"
-            class="fixed inset-0 z-[60] flex justify-end bg-black/40 p-3 sm:p-4"
+            class="fixed inset-0 z-[60] flex justify-end bg-black/40 p-0 sm:p-4"
+            style="padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px)"
             role="dialog"
             aria-modal="true"
             aria-label="Комментарии к заказу"
@@ -140,11 +141,11 @@ function onBackdropClick(event) {
         >
             <div
                 ref="panelEl"
-                class="flex h-full w-full max-w-md flex-col border border-bo-border bg-bo-elevated shadow-bo-lg"
+                class="flex h-full w-full max-w-md flex-col border-0 bg-bo-elevated shadow-bo-lg sm:border sm:border-bo-border"
                 @click.stop
             >
                 <div
-                    class="flex items-center justify-between gap-2 border-b border-bo-border px-4 py-3"
+                    class="flex min-h-11 items-center justify-between gap-2 border-b border-bo-border px-4 py-3"
                 >
                     <div class="min-w-0">
                         <p class="text-sm font-medium text-bo-fg">Комментарии</p>
@@ -201,10 +202,10 @@ function onBackdropClick(event) {
                         </div>
                     </div>
 
-                    <div v-if="canCompose" class="flex gap-2">
+                    <div v-if="canCompose" class="flex gap-2 pb-[max(0px,env(safe-area-inset-bottom,0px))] sm:pb-0">
                         <input
                             v-model="draft"
-                            class="min-w-0 flex-1 border border-bo-border bg-bo-field px-3 py-2 text-sm text-bo-fg"
+                            class="min-h-11 min-w-0 flex-1 border border-bo-border bg-bo-field px-3 py-2 text-base text-bo-fg"
                             type="text"
                             maxlength="4000"
                             placeholder="Новый комментарий…"

@@ -124,12 +124,16 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="min-h-screen bg-bo-canvas text-bo-fg">
-        <main v-if="!showChrome" class="flex min-h-screen items-center justify-center p-4">
+    <div class="min-h-dvh bg-bo-canvas text-bo-fg">
+        <main
+            v-if="!showChrome"
+            class="flex min-h-dvh items-center justify-center p-4"
+            style="padding-top: max(1rem, env(safe-area-inset-top, 0px)); padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px))"
+        >
             <RouterView />
         </main>
 
-        <div v-else class="flex h-screen overflow-hidden">
+        <div v-else class="flex h-dvh overflow-hidden">
             <ShellSidebar
                 :collapsed="collapsed && isDesktop"
                 :mobile-open="mobileOpen"
@@ -143,7 +147,7 @@ onUnmounted(() => {
                     :mobile-open="mobileOpen"
                     @toggle-sidebar="toggleSidebar"
                 />
-                <main class="flex flex-1 flex-col">
+                <main class="flex min-h-0 flex-1 flex-col">
                     <RouterView />
                 </main>
             </div>

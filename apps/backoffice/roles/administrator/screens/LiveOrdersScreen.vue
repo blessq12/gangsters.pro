@@ -514,12 +514,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+    <div class="bo-page space-y-4 lg:space-y-8">
         <UiCard title="Заказы">
             <template #actions>
                 <UiButton @click="openCreate">+ Заказ</UiButton>
             </template>
-            <div class="mb-4 flex flex-wrap items-center gap-2">
+            <div class="mb-3 flex flex-wrap items-center gap-2 lg:mb-4">
                 <PeriodRangePicker v-model:from="period.from" v-model:to="period.to" />
                 <div class="ml-auto flex items-center gap-1">
                     <div
@@ -530,7 +530,7 @@ onUnmounted(() => {
                         <input
                             v-model="searchInput"
                             type="text"
-                            class="h-11 min-w-[14rem] border border-bo-border bg-bo-field px-4 text-sm text-bo-fg transition-colors placeholder:text-bo-muted/60 hover:border-bo-border-strong focus:border-bo-accent focus:outline-none"
+                            class="h-11 min-w-[14rem] border border-bo-border bg-bo-field px-4 text-base text-bo-fg transition-colors placeholder:text-bo-muted/60 hover:border-bo-border-strong focus:border-bo-accent focus:outline-none"
                             placeholder="Номер заказа (ORD-…)"
                         />
                     </div>
@@ -547,7 +547,7 @@ onUnmounted(() => {
                 </div>
             </div>
 
-            <div class="mb-6 flex flex-wrap gap-2">
+            <div class="mb-4 flex flex-wrap gap-2 lg:mb-6">
                 <button
                     v-for="item in STATUS_CHIPS"
                     :key="item.value || 'all'"
@@ -635,7 +635,7 @@ onUnmounted(() => {
                 </UiTable>
             </div>
 
-            <div class="mt-6">
+            <div class="mt-4 lg:mt-6">
                 <UiPagination
                     :page="page"
                     :per-page="perPage"

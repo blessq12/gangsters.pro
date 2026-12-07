@@ -595,10 +595,10 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-5 sm:gap-8 sm:px-6 sm:py-8 lg:px-10 lg:py-10">
-        <header class="flex flex-col gap-5 sm:gap-6">
+    <div class="bo-page flex flex-col gap-4 sm:gap-6 lg:gap-8">
+        <header class="flex flex-col gap-3 sm:gap-5">
             <!-- Row 1: назад слева · старт + маршрут листа справа -->
-            <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
                 <UiButton class="!h-11 shrink-0 !bg-white/10 !text-bo-fg" @click="goBack">
                     К листам
                 </UiButton>
@@ -676,14 +676,13 @@ onBeforeUnmount(() => {
         <p v-if="detailApi.loading && !sheet" class="text-sm text-bo-muted">Загрузка…</p>
 
         <template v-else-if="sheet">
-            <!-- Mobile: карта сверху → стопы. Desktop: карта слева, стопы справа. -->
-            <div class="flex flex-col gap-6 lg:grid lg:grid-cols-5 lg:items-start lg:gap-8">
-                <!-- Map always visible under header -->
+            <!-- Mobile: компактная карта сверху → стопы. Desktop: карта слева, стопы справа. -->
+            <div class="flex flex-col gap-4 lg:grid lg:grid-cols-5 lg:items-start lg:gap-6">
                 <div class="order-1 lg:col-span-2">
                     <div
                         ref="mapShell"
                         class="relative overflow-hidden border border-bo-border bg-bo-field"
-                        :class="mapFullscreen ? 'h-full w-full' : 'h-[16rem] sm:h-[20rem] lg:h-[22rem]'"
+                        :class="mapFullscreen ? 'h-full w-full' : 'h-44 sm:h-56 lg:h-[22rem]'"
                     >
                         <RouteOrdersMap
                             ref="mapRef"

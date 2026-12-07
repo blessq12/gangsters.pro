@@ -910,7 +910,7 @@ onMounted(bootstrap);
 </script>
 
 <template>
-    <div class="mx-auto w-full max-w-7xl space-y-4 px-4 py-5 sm:px-6 lg:px-10 lg:py-7">
+    <div class="bo-page space-y-3 lg:space-y-4">
         <OrderWorkspaceHeader
             :title="headerTitle"
             :status-label="sourceOrder ? orderStatusLabel(sourceOrder.status) : ''"

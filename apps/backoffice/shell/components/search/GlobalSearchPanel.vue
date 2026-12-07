@@ -87,14 +87,15 @@ function onSelect(hit) {
 
         <div
             v-if="open"
-            class="absolute right-0 z-40 mt-2 w-[min(24rem,calc(100vw-2rem))] border border-bo-border bg-bo-elevated shadow-bo-lg"
+            class="absolute right-0 z-40 mt-2 w-[min(24rem,calc(100vw-1.5rem-env(safe-area-inset-right,0px)))] max-w-[calc(100vw-1rem)] border border-bo-border bg-bo-elevated shadow-bo-lg"
+            style="max-height: min(24rem, calc(100dvh - 5rem - env(safe-area-inset-bottom, 0px)))"
             @click.stop
         >
             <div class="border-b border-bo-border p-3">
                 <UiInput v-model="inputValue" type="search" placeholder="Заказы, клиенты, склад…" />
             </div>
 
-            <div class="max-h-80 overflow-y-auto">
+            <div class="max-h-[min(20rem,50dvh)] overflow-y-auto">
                 <p v-if="loading" class="px-3 py-4 text-sm text-bo-muted">Ищем…</p>
                 <p v-else-if="error" class="px-3 py-4 text-sm text-red-300">
                     {{ error }}

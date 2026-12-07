@@ -349,9 +349,9 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+    <div class="bo-page space-y-4 lg:space-y-8">
         <UiCard title="Кухня">
-            <div class="mb-6 flex flex-wrap gap-2">
+            <div class="mb-4 flex flex-wrap gap-2 lg:mb-6">
                 <button
                     v-for="item in tabs"
                     :key="item.id"
@@ -474,7 +474,7 @@ onUnmounted(() => {
                 </UiTable>
             </template>
 
-            <div v-if="branchId" class="mt-6">
+            <div v-if="branchId" class="mt-4 lg:mt-6">
                 <UiPagination
                     :page="page"
                     :per-page="perPage"

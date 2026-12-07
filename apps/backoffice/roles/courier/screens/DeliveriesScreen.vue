@@ -137,9 +137,9 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div class="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+    <div class="bo-page space-y-4 lg:space-y-8">
         <UiCard title="Мои листы">
-            <div class="mb-6">
+            <div class="mb-4 lg:mb-6">
                 <p class="mb-1 text-sm text-bo-muted">Статус</p>
                 <div class="flex flex-wrap gap-2">
                     <button
@@ -172,7 +172,7 @@ onUnmounted(() => {
                 </template>
             </UiTable>
 
-            <div class="mt-6">
+            <div class="mt-4 lg:mt-6">
                 <UiPagination
                     :page="page"
                     :per-page="perPage"

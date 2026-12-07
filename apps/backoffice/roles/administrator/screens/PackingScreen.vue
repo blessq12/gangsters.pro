@@ -10,6 +10,7 @@ import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
 import { matchPacking } from "../../../shell/realtime/opsListMatch.js";
+import MobileMasterDetail from "../../../shell/components/layout/MobileMasterDetail.vue";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiPagination from "../../../shell/components/ui/UiPagination.vue";
@@ -210,13 +211,11 @@ onMounted(() => {
 </script>
 
 <template>
-    <div
-        class="mx-auto flex h-[calc(100vh-4rem)] w-full max-w-7xl flex-col gap-4 px-4 py-5 sm:px-6 lg:px-10 lg:py-7"
-    >
-        <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="bo-page bo-page--fill">
+        <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-                <h1 class="text-2xl font-semibold tracking-tight text-bo-fg">Сборка</h1>
-                <p class="mt-1 text-sm text-bo-muted">
+                <h1 class="text-xl font-semibold tracking-tight text-bo-fg lg:text-2xl">Сборка</h1>
+                <p class="mt-0.5 text-sm text-bo-muted">
                     Ready: кухня done→pack, комплектные сразу на сборке.
                 </p>
             </div>
@@ -227,143 +226,151 @@ onMounted(() => {
 
         <p v-if="!branchId" class="text-sm text-amber-300">Нет филиала у сотрудника.</p>
 
-        <div v-else class="grid min-h-0 flex-1 gap-4 lg:grid-cols-3">
-            <!-- Левая 1/3: лента (на mobile скрыта, когда открыта деталь) -->
-            <aside
-                class="flex min-h-0 flex-col border border-bo-border bg-bo-elevated lg:col-span-1"
-                :class="mobileDetailOpen ? 'hidden lg:flex' : 'flex'"
-            >
-                <div class="border-b border-bo-border px-4 py-3">
-                    <p class="text-sm font-medium text-bo-fg">Ready-заказы</p>
-                </div>
+        <MobileMasterDetail
+            v-else
+            :detail-open="mobileDetailOpen"
+            :show-back-bar="false"
+            @back="backToListMobile"
+        >
+            <template #master>
+                <aside class="flex min-h-0 flex-1 flex-col border border-bo-border bg-bo-elevated">
+                    <div class="border-b border-bo-border px-3 py-2.5 sm:px-4 sm:py-3">
+                        <p class="text-sm font-medium text-bo-fg">Ready-заказы</p>
+                    </div>
 
-                <div class="min-h-0 flex-1 overflow-y-auto">
-                    <p v-if="listApi.loading && rows.length === 0" class="px-4 py-6 text-sm text-bo-muted">
-                        Загрузка…
-                    </p>
-                    <p
-                        v-else-if="!listApi.loading && rows.length === 0"
-                        class="px-4 py-8 text-center text-sm text-bo-muted"
-                    >
-                        Нет заказов в статусе «готов». Когда кухня закроет тикет — они появятся здесь.
-                    </p>
-                    <ul v-else class="divide-y divide-bo-border">
-                        <li
-                            v-for="order in rows"
-                            :key="order.id"
-                            class="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-white/[0.04]"
-                            :class="
-                                Number(selectedOrderId) === Number(order.id)
-                                    ? 'border-l-2 border-l-bo-accent bg-bo-accent/10'
-                                    : 'border-l-2 border-l-transparent'
-                            "
-                            @click="openOrder(order)"
+                    <div class="min-h-0 flex-1 overflow-y-auto">
+                        <p
+                            v-if="listApi.loading && rows.length === 0"
+                            class="px-4 py-6 text-sm text-bo-muted"
                         >
-                            <div class="min-w-0">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-medium text-bo-fg">{{
-                                        orderNumberOf(order)
-                                    }}</span>
-                                    <UiBadge
-                                        :variant="orderStatusVariant(order.status)"
-                                        :text="orderStatusLabel(order.status)"
-                                    />
+                            Загрузка…
+                        </p>
+                        <p
+                            v-else-if="!listApi.loading && rows.length === 0"
+                            class="px-4 py-8 text-center text-sm text-bo-muted"
+                        >
+                            Нет заказов в статусе «готов». Когда кухня закроет тикет — они появятся
+                            здесь.
+                        </p>
+                        <ul v-else class="divide-y divide-bo-border">
+                            <li
+                                v-for="order in rows"
+                                :key="order.id"
+                                class="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 py-3 transition-colors hover:bg-white/[0.04] sm:px-4"
+                                :class="
+                                    Number(selectedOrderId) === Number(order.id)
+                                        ? 'border-l-2 border-l-bo-accent bg-bo-accent/10'
+                                        : 'border-l-2 border-l-transparent'
+                                "
+                                @click="openOrder(order)"
+                            >
+                                <div class="min-w-0">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <span class="font-medium text-bo-fg">{{
+                                            orderNumberOf(order)
+                                        }}</span>
+                                        <UiBadge
+                                            :variant="orderStatusVariant(order.status)"
+                                            :text="orderStatusLabel(order.status)"
+                                        />
+                                    </div>
+                                    <p class="mt-1 truncate text-xs text-bo-muted">
+                                        {{
+                                            deliveryMethodLabel(
+                                                order.delivery?.method || order.delivery_method,
+                                            )
+                                        }}
+                                        ·
+                                        {{ order.client?.name || "Клиент" }}
+                                    </p>
                                 </div>
-                                <p class="mt-1 truncate text-xs text-bo-muted">
+                                <div class="shrink-0 text-right text-sm">
+                                    <p class="text-bo-fg">{{ progressLabel(Number(order.id)) }}</p>
+                                    <p class="text-xs text-bo-muted">собрано</p>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div v-if="total > perPage" class="border-t border-bo-border px-3 py-3">
+                        <UiPagination
+                            :page="page"
+                            :per-page="perPage"
+                            :total="total"
+                            @update:page="page = $event"
+                        />
+                    </div>
+                </aside>
+            </template>
+
+            <template #detail>
+                <section class="flex min-h-0 flex-1 flex-col border border-bo-border bg-bo-elevated">
+                    <div class="shrink-0 border-b border-bo-border px-3 py-2.5 sm:px-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-medium text-bo-fg">
+                                    <template v-if="selectedOrder">{{
+                                        orderNumberOf(selectedOrder)
+                                    }}</template>
+                                    <template v-else>Деталь сборки</template>
+                                </p>
+                                <p
+                                    v-if="selectedOrder"
+                                    class="mt-0.5 truncate text-xs text-bo-muted"
+                                >
                                     {{
                                         deliveryMethodLabel(
-                                            order.delivery?.method || order.delivery_method,
+                                            selectedOrder.delivery?.method ||
+                                                selectedOrder.delivery_method,
                                         )
                                     }}
                                     ·
-                                    {{ order.client?.name || "Клиент" }}
+                                    {{ selectedOrder.client?.name || "Клиент" }}
                                 </p>
                             </div>
-                            <div class="shrink-0 text-right text-sm">
-                                <p class="text-bo-fg">{{ progressLabel(Number(order.id)) }}</p>
-                                <p class="text-xs text-bo-muted">собрано</p>
+                            <div class="flex flex-wrap gap-2">
+                                <UiButton
+                                    class="!h-11 !bg-white/10 !px-3 !text-sm !text-bo-fg lg:hidden"
+                                    @click="backToListMobile"
+                                >
+                                    К списку
+                                </UiButton>
+                                <UiButton
+                                    v-if="selectedOrderId"
+                                    class="!h-11 !bg-white/10 !px-3 !text-sm !text-bo-fg lg:!h-8 lg:!px-2.5 lg:!text-xs"
+                                    @click="goWorkspace(selectedOrderId)"
+                                >
+                                    Карточка
+                                </UiButton>
                             </div>
-                        </li>
-                    </ul>
-                </div>
-
-                <div v-if="total > perPage" class="border-t border-bo-border px-3 py-3">
-                    <UiPagination
-                        :page="page"
-                        :per-page="perPage"
-                        :total="total"
-                        @update:page="page = $event"
-                    />
-                </div>
-            </aside>
-
-            <!-- Правая 2/3: шапка заказа + плоский список на всю высоту -->
-            <section
-                class="flex min-h-0 flex-col border border-bo-border bg-bo-elevated lg:col-span-2"
-                :class="mobileDetailOpen ? 'flex' : 'hidden lg:flex'"
-            >
-                <div class="shrink-0 border-b border-bo-border px-3 py-2.5 sm:px-4">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <p class="truncate text-sm font-medium text-bo-fg">
-                                <template v-if="selectedOrder">{{
-                                    orderNumberOf(selectedOrder)
-                                }}</template>
-                                <template v-else>Деталь сборки</template>
-                            </p>
-                            <p v-if="selectedOrder" class="mt-0.5 truncate text-xs text-bo-muted">
-                                {{
-                                    deliveryMethodLabel(
-                                        selectedOrder.delivery?.method ||
-                                            selectedOrder.delivery_method,
-                                    )
-                                }}
-                                ·
-                                {{ selectedOrder.client?.name || "Клиент" }}
-                            </p>
                         </div>
-                        <div class="flex flex-wrap gap-2">
-                            <UiButton
-                                class="!h-8 !bg-white/10 !px-2.5 !text-xs !text-bo-fg lg:hidden"
-                                @click="backToListMobile"
-                            >
-                                К списку
-                            </UiButton>
-                            <UiButton
-                                v-if="selectedOrderId"
-                                class="!h-8 !bg-white/10 !px-2.5 !text-xs !text-bo-fg"
-                                @click="goWorkspace(selectedOrderId)"
-                            >
-                                Карточка
-                            </UiButton>
-                        </div>
-                    </div>
-                    <p
-                        v-if="selectedOrderId && selectedProgressHint"
-                        class="mt-1.5 text-xs text-bo-muted"
-                    >
-                        {{ selectedProgressHint }}
-                    </p>
-                </div>
-
-                <div class="min-h-0 flex-1 overflow-y-auto">
-                    <template v-if="!selectedOrderId">
-                        <p class="px-3 py-10 text-center text-sm text-bo-muted">
-                            Выбери заказ слева — здесь чеклист сборки.
+                        <p
+                            v-if="selectedOrderId && selectedProgressHint"
+                            class="mt-1.5 text-xs text-bo-muted"
+                        >
+                            {{ selectedProgressHint }}
                         </p>
-                    </template>
-                    <OrderPackChecklist
-                        v-else
-                        :lines="ticket?.lines ?? []"
-                        :loading="detailApi.loading"
-                        :action-loading="actionApi.loading"
-                        :active="true"
-                        :dropdown="false"
-                        :hide-progress="true"
-                        @pack="onPack"
-                    />
-                </div>
-            </section>
-        </div>
+                    </div>
+
+                    <div class="min-h-0 flex-1 overflow-y-auto">
+                        <template v-if="!selectedOrderId">
+                            <p class="px-3 py-10 text-center text-sm text-bo-muted">
+                                Выбери заказ слева — здесь чеклист сборки.
+                            </p>
+                        </template>
+                        <OrderPackChecklist
+                            v-else
+                            :lines="ticket?.lines ?? []"
+                            :loading="detailApi.loading"
+                            :action-loading="actionApi.loading"
+                            :active="true"
+                            :dropdown="false"
+                            :hide-progress="true"
+                            @pack="onPack"
+                        />
+                    </div>
+                </section>
+            </template>
+        </MobileMasterDetail>
     </div>
 </template>

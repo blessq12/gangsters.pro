@@ -31,9 +31,9 @@ const sizeClass = computed(() => {
 
 const shellClass = computed(() => {
     if (props.fixed) {
-        return "flex h-[min(52rem,90vh)] w-full flex-col overflow-hidden border border-bo-border-strong bg-bo-elevated text-bo-fg shadow-bo-lg";
+        return "flex h-dvh max-h-dvh w-full flex-col overflow-hidden border-0 bg-bo-elevated text-bo-fg shadow-bo-lg sm:h-[min(52rem,90dvh)] sm:max-h-[90dvh] sm:border sm:border-bo-border-strong lg:border-bo-border-strong";
     }
-    return "max-h-[90vh] w-full overflow-auto border border-bo-border-strong bg-bo-elevated text-bo-fg shadow-bo-lg";
+    return "max-h-dvh w-full overflow-auto border-0 bg-bo-elevated text-bo-fg shadow-bo-lg sm:max-h-[90dvh] sm:border sm:border-bo-border-strong";
 });
 
 watch(
@@ -48,17 +48,25 @@ watch(
     <Teleport to="body">
         <div
             v-if="open"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-md sm:p-6"
+            class="fixed inset-0 z-50 flex items-stretch justify-center bg-black/60 p-0 backdrop-blur-md sm:items-center sm:p-6"
+            style="padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px)"
             @click.self="emit('close')"
         >
-            <div :class="[shellClass, sizeClass]" role="dialog" aria-modal="true">
-                <header class="flex shrink-0 items-center justify-between px-6 pb-2 pt-6">
+            <div
+                :class="[shellClass, sizeClass, 'sm:mx-auto']"
+                class="min-h-0 flex-1 sm:flex-none"
+                role="dialog"
+                aria-modal="true"
+            >
+                <header
+                    class="flex shrink-0 items-center justify-between px-4 pb-2 pt-4 sm:px-6 sm:pt-6"
+                >
                     <h3 class="text-lg font-semibold tracking-tight text-bo-fg">
                         {{ title }}
                     </h3>
                     <button
                         type="button"
-                        class="flex h-9 w-9 items-center justify-center text-xl text-bo-muted transition-colors hover:bg-white/[0.06] hover:text-bo-fg"
+                        class="flex h-11 w-11 items-center justify-center text-xl text-bo-muted transition-colors hover:bg-white/[0.06] hover:text-bo-fg sm:h-9 sm:w-9"
                         aria-label="Закрыть"
                         @click="emit('close')"
                     >
@@ -66,14 +74,15 @@ watch(
                     </button>
                 </header>
                 <div
-                    class="min-h-0 px-6 py-5"
+                    class="min-h-0 px-4 py-4 sm:px-6 sm:py-5"
                     :class="fixed ? 'flex flex-1 flex-col overflow-hidden' : ''"
                 >
                     <slot />
                 </div>
                 <footer
                     v-if="$slots.footer"
-                    class="flex shrink-0 justify-end gap-3 border-t border-bo-border px-6 py-4"
+                    class="flex shrink-0 justify-end gap-3 border-t border-bo-border px-4 py-3 sm:px-6 sm:py-4"
+                    style="padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px))"
                 >
                     <slot name="footer" />
                 </footer>

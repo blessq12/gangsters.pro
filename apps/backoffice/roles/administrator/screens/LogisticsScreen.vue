@@ -10,6 +10,7 @@ import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
 import { matchLogistics } from "../../../shell/realtime/opsListMatch.js";
 import { useAuthStore } from "../../../shell/store/authStore.js";
+import { useMobileMasterDetail } from "../../../shell/composables/useMobileMasterDetail.js";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
@@ -44,6 +45,7 @@ const couriers = ref([]);
 const sheet = ref(null);
 const courierId = ref("");
 const actionApi = useApi();
+const { detailOpen: mobileDetailOpen, openDetail, closeDetail } = useMobileMasterDetail();
 
 const canAssignCourier = computed(
     () => sheet.value?.status === "released" && !sheet.value?.courier_id,
@@ -120,10 +122,16 @@ async function openSheet(row) {
     courierId.value = "";
     try {
         sheet.value = await detailApi.run(() => getRouteSheet(row.id));
+        openDetail();
     } catch (err) {
         sheet.value = null;
+        closeDetail();
         toast.error(err instanceof Error ? err.message : "Не удалось открыть маршрутный лист", { context: "delivery" });
     }
+}
+
+function backToListMobile() {
+    closeDetail();
 }
 
 async function onAssignCourier() {
@@ -163,8 +171,11 @@ onMounted(async () => {
 </script>
 
 <template>
-    <div class="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
-        <UiCard title="Маршрутные листы">
+    <div class="bo-page space-y-4 lg:space-y-8">
+        <UiCard
+            title="Маршрутные листы"
+            :class="mobileDetailOpen ? 'hidden lg:block' : ''"
+        >
             <template #actions>
                 <UiButton @click="openAssemble">Собрать лист</UiButton>
             </template>
@@ -181,7 +192,7 @@ onMounted(async () => {
                     <UiBadge :variant="sheetStatusVariant(value)" :text="sheetStatusLabel(value)" />
                 </template>
             </UiTable>
-            <div class="mt-6">
+            <div class="mt-4 lg:mt-6">
                 <UiPagination
                     :page="page"
                     :per-page="perPage"
@@ -191,10 +202,22 @@ onMounted(async () => {
             </div>
         </UiCard>
 
-        <UiCard v-if="sheet" :title="`Маршрутный лист #${sheet.id}`">
+        <UiCard
+            v-if="sheet"
+            :title="`Маршрутный лист #${sheet.id}`"
+            :class="mobileDetailOpen ? '' : 'hidden lg:block'"
+        >
+            <template #actions>
+                <UiButton
+                    class="!bg-white/10 !text-bo-fg lg:hidden"
+                    @click="backToListMobile"
+                >
+                    К списку
+                </UiButton>
+            </template>
             <div v-if="detailApi.loading" class="text-sm text-bo-muted">Загрузка…</div>
-            <div v-else class="space-y-5 text-sm">
-                <div class="border border-bo-border bg-white/[0.03] px-4 py-3">
+            <div v-else class="space-y-4 text-sm lg:space-y-5">
+                <div class="border border-bo-border bg-white/[0.03] px-3 py-3 sm:px-4">
                     <p class="text-[11px] font-medium uppercase tracking-[0.12em] text-bo-muted">
                         Где лист
                     </p>
@@ -213,14 +236,14 @@ onMounted(async () => {
 
                 <div
                     v-if="canAssignCourier"
-                    class="space-y-3 border border-bo-border bg-white/[0.03] p-4"
+                    class="space-y-3 border border-bo-border bg-white/[0.03] p-3 sm:p-4"
                 >
                     <p class="font-medium">Назначить курьера</p>
                     <p class="text-bo-muted">Лист выпущен без курьера — добей назначение.</p>
                     <UiFormField label="Курьер" required>
                         <select
                             v-model="courierId"
-                            class="mt-1 w-full border border-bo-border bg-bo-field px-4 py-2.5 text-sm focus:border-bo-accent focus:outline-none"
+                            class="mt-1 w-full border border-bo-border bg-bo-field px-4 py-2.5 text-base focus:border-bo-accent focus:outline-none"
                         >
                             <option value="">Выбери курьера</option>
                             <option
@@ -242,7 +265,7 @@ onMounted(async () => {
                     <article
                         v-for="stop in sheet.stops ?? []"
                         :key="`${stop.order_id}-${stop.position}`"
-                        class="border border-bo-border px-4 py-3"
+                        class="border border-bo-border px-3 py-3 sm:px-4"
                     >
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div class="space-y-1">

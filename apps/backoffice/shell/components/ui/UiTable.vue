@@ -11,13 +11,16 @@ defineEmits(["row-click"]);
 </script>
 
 <template>
-    <div class="w-full max-w-full overflow-x-auto border border-bo-border">
-        <div v-if="loading" class="px-6 py-12 text-center text-sm text-bo-muted">Загрузка…</div>
-        <table v-else class="min-w-full table-fixed text-sm">
+    <!-- Единый mobile-подход ops: horizontal scroll + sticky primary col -->
+    <div class="bo-table-scroll w-full max-w-full overflow-x-auto border border-bo-border">
+        <div v-if="loading" class="px-4 py-8 text-center text-sm text-bo-muted sm:px-6 sm:py-12">
+            Загрузка…
+        </div>
+        <table v-else class="bo-table min-w-full table-fixed text-sm">
             <thead class="border-b border-bo-border bg-white/[0.02]">
                 <tr>
                     <th
-                        v-for="col in columns"
+                        v-for="(col, colIndex) in columns"
                         :key="col.key"
                         class="px-3 py-3 text-[11px] font-medium uppercase tracking-[0.12em] text-bo-muted sm:px-4"
                         :class="[
@@ -27,6 +30,7 @@ defineEmits(["row-click"]);
                                   ? 'text-center'
                                   : 'text-left',
                             col.truncate ? 'truncate' : 'whitespace-nowrap',
+                            colIndex === 0 ? 'bo-table-sticky' : '',
                         ]"
                         :style="col.width ? { width: col.width } : undefined"
                     >
@@ -43,11 +47,11 @@ defineEmits(["row-click"]);
                 <tr
                     v-for="(row, index) in rows"
                     :key="row[rowKey] ?? index"
-                    class="cursor-pointer transition-colors duration-150 hover:bg-white/[0.03]"
+                    class="bo-table-row cursor-pointer transition-colors duration-150 hover:bg-white/[0.03]"
                     @click="$emit('row-click', row)"
                 >
                     <td
-                        v-for="col in columns"
+                        v-for="(col, colIndex) in columns"
                         :key="col.key"
                         class="px-3 py-3.5 align-middle text-bo-fg sm:px-4"
                         :class="[
@@ -57,6 +61,7 @@ defineEmits(["row-click"]);
                                   ? 'text-center'
                                   : 'text-left',
                             col.truncate ? 'max-w-0 truncate' : 'whitespace-nowrap',
+                            colIndex === 0 ? 'bo-table-sticky' : '',
                         ]"
                         :title="col.truncate ? String(row[col.key] ?? '') : undefined"
                     >
@@ -69,3 +74,30 @@ defineEmits(["row-click"]);
         </table>
     </div>
 </template>
+
+<style scoped>
+.bo-table-row {
+    min-height: 2.75rem;
+}
+
+@media (max-width: 1023px) {
+    .bo-table-sticky {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background-color: var(--bo-elevated);
+        box-shadow: 1px 0 0 var(--bo-border);
+    }
+
+    thead .bo-table-sticky {
+        z-index: 2;
+        background-color: var(--bo-surface);
+    }
+
+    .bo-table-row td {
+        min-height: 2.75rem;
+        padding-top: 0.875rem;
+        padding-bottom: 0.875rem;
+    }
+}
+</style>

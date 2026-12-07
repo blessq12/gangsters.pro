@@ -182,8 +182,8 @@ onMounted(async () => {
 </script>
 
 <template>
-    <div class="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
-        <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="bo-page space-y-4 lg:space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
             <UiButton @click="goQueue">К очереди</UiButton>
             <OrderNotesTrigger
                 v-if="ticket?.order_id"

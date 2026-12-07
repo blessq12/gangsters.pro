@@ -16,6 +16,62 @@
     --bo-surface: #1f1f1f;
     --bo-elevated: #252525;
     --bo-field: #1c1c1c;
+
+    --bo-safe-top: env(safe-area-inset-top, 0px);
+    --bo-safe-right: env(safe-area-inset-right, 0px);
+    --bo-safe-bottom: env(safe-area-inset-bottom, 0px);
+    --bo-safe-left: env(safe-area-inset-left, 0px);
+    --bo-topbar-h: 4rem;
+    /* Mobile: плотный page chrome + safe-area */
+    --bo-page-pad-x: 0.75rem;
+    --bo-page-pad-y: 0.75rem;
+}
+
+@media (min-width: 640px) {
+    :root {
+        --bo-page-pad-x: 1.5rem;
+        --bo-page-pad-y: 1.25rem;
+    }
+}
+
+@media (min-width: 1024px) {
+    :root {
+        --bo-page-pad-x: 2.5rem;
+        --bo-page-pad-y: 2.5rem;
+    }
+}
+
+/* Единый page-shell: densify <lg, desktop ≈ прежние отступы */
+.bo-page {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 80rem;
+    margin-inline: auto;
+    padding-top: var(--bo-page-pad-y);
+    padding-right: max(var(--bo-page-pad-x), var(--bo-safe-right));
+    padding-bottom: calc(var(--bo-page-pad-y) + var(--bo-safe-bottom));
+    padding-left: max(var(--bo-page-pad-x), var(--bo-safe-left));
+}
+
+.bo-page--wide {
+    max-width: 100rem;
+}
+
+.bo-page--fill {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: calc(100dvh - var(--bo-topbar-h) - var(--bo-safe-top));
+    gap: 0.75rem;
+    padding-bottom: max(var(--bo-page-pad-y), var(--bo-safe-bottom));
+}
+
+@media (min-width: 1024px) {
+    .bo-page--fill {
+        gap: 1rem;
+        padding-top: 1.75rem;
+        padding-bottom: 1.75rem;
+    }
 }
 
 @theme {
