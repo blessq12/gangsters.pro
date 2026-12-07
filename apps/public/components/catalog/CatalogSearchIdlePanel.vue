@@ -12,17 +12,9 @@ defineProps({
         type: String,
         required: true,
     },
-    examples: {
-        type: Array,
-        default: () => [],
-    },
     history: {
         type: Array,
         default: () => [],
-    },
-    examplesLabel: {
-        type: String,
-        default: "Попробуй, например",
     },
     historyLabel: {
         type: String,
@@ -61,20 +53,5 @@ const emit = defineEmits(["applyQuery"]);
                 </button>
             </div>
         </template>
-
-        <p :class="cs.idleSectionLabel">
-            {{ examplesLabel }}
-        </p>
-        <div :class="cs.idleChips">
-            <button
-                v-for="example in examples"
-                :key="example"
-                type="button"
-                :class="cs.chip"
-                @click="emit('applyQuery', example)"
-            >
-                {{ example }}
-            </button>
-        </div>
     </div>
 </template>

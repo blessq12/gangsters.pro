@@ -20,6 +20,11 @@ const props = defineProps({
         type: Boolean,
         default: true,
     },
+    /** Кнопка поиска слева от чипов (Home). */
+    showSearchButton: {
+        type: Boolean,
+        default: false,
+    },
     variant: {
         type: String,
         default: "desktop", // desktop | mobile
@@ -34,7 +39,7 @@ const props = defineProps({
     },
 });
 
-const emit = defineEmits(["update:modelValue", "change"]);
+const emit = defineEmits(["update:modelValue", "change", "search"]);
 
 const dc = useAppDesign().components.catalog.categories;
 const uiStore = useUiStore();
@@ -94,6 +99,10 @@ const handleSelect = (value) => {
     emit("update:modelValue", value);
     emit("change", value);
 };
+
+function handleSearch() {
+    emit("search");
+}
 
 function updatePinnedGeometry() {
     const el = islandRef.value;
@@ -202,27 +211,39 @@ defineExpose({
 <template>
     <div :class="dc.outer">
         <div ref="islandRef" :class="islandClasses">
-            <div ref="rowRef" :class="rowClasses">
+            <div :class="dc.barInner">
                 <button
-                    v-if="showAll"
+                    v-if="showSearchButton"
                     type="button"
-                    :class="pillClasses(null)"
-                    :data-catalog-category-pill="pillKey(null)"
-                    @click="handleSelect(null)"
+                    :class="dc.searchBtn"
+                    aria-label="Открыть поиск по меню"
+                    @click="handleSearch"
                 >
-                    {{ allLabel }}
+                    <i :class="dc.searchBtnIcon" aria-hidden="true" />
                 </button>
 
-                <button
-                    v-for="category in categories"
-                    :key="category.id ?? category.uri"
-                    type="button"
-                    :class="pillClasses(category.id ?? category.uri)"
-                    :data-catalog-category-pill="pillKey(category.id ?? category.uri)"
-                    @click="handleSelect(category.id ?? category.uri)"
-                >
-                    {{ category.name }}
-                </button>
+                <div ref="rowRef" :class="rowClasses">
+                    <button
+                        v-if="showAll"
+                        type="button"
+                        :class="pillClasses(null)"
+                        :data-catalog-category-pill="pillKey(null)"
+                        @click="handleSelect(null)"
+                    >
+                        {{ allLabel }}
+                    </button>
+
+                    <button
+                        v-for="category in categories"
+                        :key="category.id ?? category.uri"
+                        type="button"
+                        :class="pillClasses(category.id ?? category.uri)"
+                        :data-catalog-category-pill="pillKey(category.id ?? category.uri)"
+                        @click="handleSelect(category.id ?? category.uri)"
+                    >
+                        {{ category.name }}
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -234,27 +255,39 @@ defineExpose({
             :class="[islandClasses, dc.islandFixed]"
             :style="pinnedStyle"
         >
-            <div ref="pinnedRowRef" :class="rowClasses">
+            <div :class="dc.barInner">
                 <button
-                    v-if="showAll"
+                    v-if="showSearchButton"
                     type="button"
-                    :class="pillClasses(null)"
-                    :data-catalog-category-pill="pillKey(null)"
-                    @click="handleSelect(null)"
+                    :class="dc.searchBtn"
+                    aria-label="Открыть поиск по меню"
+                    @click="handleSearch"
                 >
-                    {{ allLabel }}
+                    <i :class="dc.searchBtnIcon" aria-hidden="true" />
                 </button>
 
-                <button
-                    v-for="category in categories"
-                    :key="`pinned-${category.id ?? category.uri}`"
-                    type="button"
-                    :class="pillClasses(category.id ?? category.uri)"
-                    :data-catalog-category-pill="pillKey(category.id ?? category.uri)"
-                    @click="handleSelect(category.id ?? category.uri)"
-                >
-                    {{ category.name }}
-                </button>
+                <div ref="pinnedRowRef" :class="rowClasses">
+                    <button
+                        v-if="showAll"
+                        type="button"
+                        :class="pillClasses(null)"
+                        :data-catalog-category-pill="pillKey(null)"
+                        @click="handleSelect(null)"
+                    >
+                        {{ allLabel }}
+                    </button>
+
+                    <button
+                        v-for="category in categories"
+                        :key="`pinned-${category.id ?? category.uri}`"
+                        type="button"
+                        :class="pillClasses(category.id ?? category.uri)"
+                        :data-catalog-category-pill="pillKey(category.id ?? category.uri)"
+                        @click="handleSelect(category.id ?? category.uri)"
+                    >
+                        {{ category.name }}
+                    </button>
+                </div>
             </div>
         </div>
     </Teleport>

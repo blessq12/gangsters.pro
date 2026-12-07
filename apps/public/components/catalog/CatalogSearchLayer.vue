@@ -10,7 +10,6 @@ import { CatalogSearchActionSourceKey } from "../../modules/catalog/application/
 import { useCatalogSearch } from "../../modules/catalog/application/search";
 import { useUiStore } from "../../modules/shell/store/uiStore";
 import { pushBodyScrollLock, popBodyScrollLock } from "../../platform/document";
-import CatalogSearchDiscoverFeed from "./CatalogSearchDiscoverFeed.vue";
 import CatalogSearchEmptyPanel from "./CatalogSearchEmptyPanel.vue";
 import CatalogSearchIdlePanel from "./CatalogSearchIdlePanel.vue";
 import CatalogSearchResults from "./CatalogSearchResults.vue";
@@ -30,9 +29,6 @@ const {
     idleHint,
     emptyHint,
     searchHistory,
-    discoverItems,
-    hasDiscoverFeed,
-    loadMoreDiscover,
     openSearch: _openSearch,
     requestCloseSearch,
     resetSession,
@@ -241,26 +237,13 @@ defineExpose({ openSearch: _openSearch });
 
             <div ref="bodyScrollRef" :class="cs.body">
                 <div ref="bodyPanelRef" :class="cs.bodyInner">
-                    <template v-if="bodyState === 'idle'">
-                        <CatalogSearchIdlePanel
-                            :title="idleHint.title"
-                            :lead="idleHint.lead"
-                            :examples="idleHint.examples"
-                            :history="searchHistory"
-                            @apply-query="handleApplyQuery"
-                        />
-
-                        <CatalogSearchDiscoverFeed
-                            v-if="hasDiscoverFeed"
-                            :products="discoverItems"
-                            :scroll-root="bodyScrollRef"
-                            :variant="isDesktop ? 'desktop' : 'mobile'"
-                            :cards-per-row="desktopCardsPerRow"
-                            :mobile-card-view-mode="mobileCardViewMode"
-                            @load-more="loadMoreDiscover"
-                            @product-image-click="openProductDetail"
-                        />
-                    </template>
+                    <CatalogSearchIdlePanel
+                        v-if="bodyState === 'idle'"
+                        :title="idleHint.title"
+                        :lead="idleHint.lead"
+                        :history="searchHistory"
+                        @apply-query="handleApplyQuery"
+                    />
 
                     <div v-else-if="bodyState === 'loading'" :class="cs.loadingWrap">
                         Загружаем меню…

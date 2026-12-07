@@ -1,10 +1,12 @@
 <script setup>
 import { computed, nextTick, ref, unref, watch } from "vue";
 import { useCatalogPageModel } from "../modules/catalog/application/models";
+import { useCatalogSearch } from "../modules/catalog/application/search";
 import { useCatalogCategoryScrollSpy } from "../modules/catalog/application/useCatalogCategoryScrollSpy";
 import { useAppDesign } from "../design/useAppDesign";
 
 const m = useAppDesign().components.pages.home.mobile;
+const { openSearch } = useCatalogSearch();
 
 const {
     showProductDetailModal,
@@ -63,16 +65,7 @@ watch(
             <header :class="m.menuHeader">
                 <div>
                     <h2 :class="m.menuTitle">Меню</h2>
-                    <p :class="m.menuSubtitle">Категории или поиск — как удобнее.</p>
-                </div>
-
-                <div :class="m.searchWrapOuter">
-                    <CatalogSearchTrigger
-                        input-id="catalog-search"
-                        :wrap-class="m.searchWrap"
-                        :input-class="m.searchInput"
-                        :icon-class="m.searchIconPos"
-                    />
+                    <p :class="m.menuSubtitle">Категории сверху — поиск по кнопке в баре.</p>
                 </div>
             </header>
 
@@ -82,8 +75,10 @@ watch(
                 :categories="categoryTabs"
                 variant="mobile"
                 :show-all="false"
+                show-search-button
                 pin-on-scroll
                 @change="onCategoryChange"
+                @search="openSearch"
             />
 
             <CatalogViewControlsMobile

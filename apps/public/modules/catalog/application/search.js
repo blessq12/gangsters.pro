@@ -371,7 +371,6 @@ const showProductDetailModal = ref(false);
 const selectedProduct = ref(null);
 const searchHistory = ref(readCatalogSearchHistory());
 const layerReady = ref(false);
-let discoverSeed = Date.now();
 let watchersBound = false;
 
 const discover = useCatalogSearchDiscover();
@@ -382,24 +381,6 @@ function refreshSearchHistory() {
 
 function persistQueryToHistory(value = query.value) {
     searchHistory.value = rememberCatalogSearchQuery(value);
-}
-
-function refreshDiscoverFeed(seed = discoverSeed) {
-    const catalogStore = useCatalogStore();
-
-    if (!catalogStore.hasLoaded || catalogStore.menuCategoryEntries.length === 0) {
-        discover.clearFeed();
-        return;
-    }
-
-    discover.resetFeed(catalogStore.menuCategoryEntries, seed);
-}
-
-function isSearchIdleState() {
-    const catalogStore = useCatalogStore();
-    const loading = !catalogStore.hasLoaded && catalogStore.loading;
-
-    return !loading && query.value.trim().length === 0;
 }
 
 function bindCatalogSearchWatchers() {
@@ -421,23 +402,6 @@ function bindCatalogSearchWatchers() {
         (open) => {
             if (open) {
                 refreshSearchHistory();
-                if (!discover.hasFeed.value) {
-                    refreshDiscoverFeed(discoverSeed);
-                }
-            }
-        },
-    );
-
-    watch(
-        () => useCatalogStore().hasLoaded,
-        (loaded) => {
-            if (
-                loaded &&
-                useUiStore().catalogSearchOpen &&
-                isSearchIdleState() &&
-                !discover.hasFeed.value
-            ) {
-                refreshDiscoverFeed(discoverSeed);
             }
         },
     );
@@ -475,7 +439,6 @@ export function useCatalogSearch() {
     const idleHint = {
         title: "Поиск по меню",
         lead: "Введи название, ингредиент, тег или категорию.",
-        examples: ["филадельфия", "острый", "сет", "ролл"],
     };
 
     const emptyHint = {
@@ -486,13 +449,12 @@ export function useCatalogSearch() {
 
     function openSearch() {
         layerReady.value = false;
-        discoverSeed = Date.now();
         uiStore.openCatalogSearch();
         query.value = "";
         selectedProduct.value = null;
         showProductDetailModal.value = false;
         refreshSearchHistory();
-        refreshDiscoverFeed(discoverSeed);
+        discover.clearFeed();
     }
 
     function requestCloseSearch() {
@@ -542,9 +504,6 @@ export function useCatalogSearch() {
         emptyHint,
         searchHistory,
         layerReady,
-        discoverItems: discover.visibleItems,
-        hasDiscoverFeed: discover.hasFeed,
-        loadMoreDiscover: discover.loadMore,
         openSearch,
         requestCloseSearch,
         resetSession,

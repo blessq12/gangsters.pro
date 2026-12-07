@@ -8,40 +8,21 @@ const gradientIsland = secondarySurfaces.gradientIsland;
 const nestedCard = secondarySurfaces.nestedCard;
 const nestedFg = secondarySurfaces.onNestedFg;
 
-const searchInputClasses =
-    "w-full rounded-none border-0 bg-app-glass-fill py-2.5 pl-10 pr-10 text-sm text-app-canvas-fg placeholder:text-app-muted focus:outline-none focus:ring-1 focus:ring-app-accent/50";
-
 export const pagesDesign = {
     home: {
         desktop: {
             root: "home-page mt-4 space-y-10",
-            menuHeader: "mb-4 flex items-end justify-between gap-4",
+            menuHeader: "mb-4",
             menuTitleBlock: "block",
             menuTitle: "text-2xl font-normal leading-tight text-app-accent sm:text-3xl lg:text-4xl",
             menuSubtitle: "text-sm text-app-muted",
-            searchCol: "w-full max-w-xs shrink-0",
-            srOnlyLabel: "sr-only",
-            searchWrap: "relative",
-            searchIconPos:
-                "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lg text-app-muted",
-            searchInput: searchInputClasses,
-            searchClear:
-                "absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-none text-app-muted transition hover:bg-black/8 hover:text-app-canvas-fg",
             catalogControlsRow: "-mt-6 mb-4 flex justify-end",
         },
         mobile: {
             root: "home-page mt-4 space-y-8",
-            menuHeader: "mb-4 flex flex-col gap-3",
+            menuHeader: "mb-4",
             menuTitle: "text-2xl font-normal text-app-accent sm:text-3xl lg:text-4xl",
             menuSubtitle: "text-sm text-app-muted",
-            srOnlyLabel: "sr-only",
-            searchWrapOuter: "w-full",
-            searchWrap: "relative",
-            searchIconPos:
-                "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lg text-app-muted",
-            searchInput: searchInputClasses,
-            searchClear:
-                "absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-none text-app-muted transition hover:bg-black/8 hover:text-app-canvas-fg",
             viewControls: "mb-4",
         },
     },
