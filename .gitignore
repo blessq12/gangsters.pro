@@ -1,7 +1,9 @@
 /.phpunit.cache
 /node_modules
 /public/build
-/public/pwa/
+# Содержимое sync:pwa — артефакт. Папка в индексе через .gitkeep, без advice addIgnoredFile.
+/public/pwa/**
+!/public/pwa/.gitkeep
 /public/hot
 /public/hot-backoffice
 /public/hot-public
@@ -22,3 +24,5 @@ yarn-error.log
 /.idea
 /.vscode
 /logs
+.DS_Store
+**/.DS_Store
