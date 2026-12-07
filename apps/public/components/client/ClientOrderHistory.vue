@@ -78,7 +78,10 @@ async function handleReplaceChoice() {
         </div>
 
         <div v-else-if="!orders.length" :class="oh.stateEmpty">
-            Заказов пока нет. Собери корзину — и тут появится первая история.
+            <i :class="oh.stateEmptyIcon" aria-hidden="true" />
+            <p :class="oh.stateEmptyText">
+                Заказов пока нет. Собери корзину — и тут появится первая история.
+            </p>
         </div>
 
         <ul v-else :class="oh.list">

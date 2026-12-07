@@ -3,6 +3,9 @@ import { computed } from "vue";
 import { useAppDesign } from "../../design/useAppDesign";
 import { useCheckoutFlowContext } from "../../modules/checkout/application/flowContext";
 import { CHECKOUT_NAV_LABELS } from "../../modules/checkout/application/session";
+import { useOrderStore } from "../../modules/client/store/orderStore";
+import { useUserStore } from "../../modules/client/store/userStore";
+import { useUiStore } from "../../modules/shell/store/uiStore";
 import CheckoutStepFrame from "./CheckoutStepFrame.vue";
 import CheckoutStepNav from "./CheckoutStepNav.vue";
 
@@ -11,6 +14,11 @@ const su = useAppDesign().components.checkout.success;
 
 const { goToCart, lastCreatedOrder, successSummary, checkoutState } = useCheckoutFlowContext();
 const { formatPrice } = checkoutState;
+const userStore = useUserStore();
+const orderStore = useOrderStore();
+const uiStore = useUiStore();
+
+const isAuthed = computed(() => Boolean(userStore.token && userStore.profile?.id));
 
 const orderNumber = computed(() => {
     const fromSummary = successSummary.value?.orderNumber;
@@ -54,6 +62,11 @@ const recapLines = computed(() => {
             : null,
     ].filter(Boolean);
 });
+
+async function trackOrder() {
+    await orderStore.focusActiveOrderStrip();
+    uiStore.setDockActive(null);
+}
 </script>
 
 <template>
@@ -73,9 +86,22 @@ const recapLines = computed(() => {
             </li>
         </ul>
 
-        <p v-if="orderNumber" :class="su.supportHint">
-            Сохрани номер — назови его и телефон, если захочешь уточнить статус.
+        <p v-if="orderNumber && isAuthed" :class="su.supportHint">
+            Статус заказа будет на полоске над меню внизу — можно следить, не открывая ЛК.
         </p>
+        <p v-else-if="orderNumber" :class="su.supportHint">
+            Сохрани номер — назови его и телефон, если захочешь уточнить статус. В ЛК статус
+            виден сразу после входа.
+        </p>
+
+        <button
+            v-if="isAuthed"
+            type="button"
+            :class="s.btnSecondaryOutline"
+            @click="trackOrder"
+        >
+            Следить за заказом
+        </button>
 
         <template #nav>
             <CheckoutStepNav

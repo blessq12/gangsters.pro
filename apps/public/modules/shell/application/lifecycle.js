@@ -12,6 +12,8 @@ import {
 import { useContentStore } from "../../content/store";
 import { useCatalogStore } from "../../catalog/store";
 import { useCheckoutStore } from "../../checkout/store";
+import { useOrderStore } from "../../client/store/orderStore";
+import { useUserStore } from "../../client/store/userStore";
 import { useShellStore } from "../store/shellStore";
 import { useUiStore } from "../store/uiStore";
 
@@ -26,6 +28,8 @@ export function useSessionLifecycleProcess() {
             subscribeDomainEvent(DOMAIN_EVENTS.CLIENT_LOGGED_OUT, () => {
                 useCheckoutStore().clearAfterCompleted();
                 uiStore.setDockActive(null);
+                // ActiveOrder strip / pulse — без хвостов после logout.
+                useOrderStore().resetClientOrders();
             }),
             subscribeDomainEvent(DOMAIN_EVENTS.BRANCH_CHANGED, () => {
                 void useCatalogStore().fetchAll();
@@ -36,6 +40,9 @@ export function useSessionLifecycleProcess() {
                 uiStore.closeGiftSelectionModal({ dismissAuto: false });
                 uiStore.resetGiftAutoPromptDismissed();
                 emitDomainEvent(DOMAIN_EVENTS.CART_CLEARED);
+                if (useUserStore().token) {
+                    void useOrderStore().fetchOrders().catch(() => {});
+                }
             }),
         ];
 

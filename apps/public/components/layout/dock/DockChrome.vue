@@ -1,22 +1,25 @@
 <script setup>
 import { computed } from "vue";
+import { storeToRefs } from "pinia";
 import {
     playBottomBarHide,
     playBottomBarShow,
     playDockContentHide,
     playDockContentShow,
 } from "../../../animations/animationManager";
+import { useAppDesign } from "../../../design/useAppDesign";
+import { useFavoritesStore } from "../../../modules/client/store/favoritesStore";
+import { useOrderStore } from "../../../modules/client/store/orderStore";
+import { useCheckoutStore } from "../../../modules/checkout/store";
 import { useBottomDockState } from "../../../modules/shell/application/dockUi";
 import { useDockDismiss } from "../../../modules/shell/application/dockUi";
-import { useAppDesign } from "../../../design/useAppDesign";
-import { useCheckoutStore } from "../../../modules/checkout/store";
-import { useFavoritesStore } from "../../../modules/client/store/favoritesStore";
 import { useUiStore } from "../../../modules/shell/store/uiStore";
 import { useDockMobileInteractions } from "./composables/useDockMobileInteractions";
 import DockCartSummary from "./DockCartSummary.vue";
 import DockDismissConfirmModal from "./DockDismissConfirmModal.vue";
 import DockFavoritesTab from "./DockFavoritesTab.vue";
 import DockProfileTab from "./DockProfileTab.vue";
+import OrderStatusStrip from "./OrderStatusStrip.vue";
 
 const props = defineProps({
     dockItems: {
@@ -31,6 +34,8 @@ const chrome = dock.chrome;
 const uiStore = useUiStore();
 const cartStore = useCheckoutStore();
 const favoritesStore = useFavoritesStore();
+const orderStore = useOrderStore();
+const { orderStatusStripVisible } = storeToRefs(orderStore);
 
 const { activeDockItem, getBadge, dockItems } = useBottomDockState({
     uiStore,
@@ -144,6 +149,8 @@ function handlePanelLeave(el, done) {
                         <component :is="activeDockItem.content" />
                     </div>
                 </Transition>
+
+                <OrderStatusStrip v-if="orderStatusStripVisible" />
 
                 <div :class="dockIslandClasses">
                     <DockCartSummary @toggle="handleDockClick('cart')" />

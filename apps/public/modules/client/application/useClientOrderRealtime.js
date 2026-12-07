@@ -6,15 +6,15 @@ import {
     getEcho,
     isRealtimeConfigured,
 } from "../../../realtime/echo.js";
-import { showClientOrderStatusToastOnce } from "./clientOrderStatusToast.js";
+import { publishClientOrderStatus } from "./publishClientOrderStatus.js";
 import { useOrderStore } from "../store/orderStore.js";
 import { useUserStore } from "../store/userStore.js";
 
 const EVENT_NAME = ".client.order_status_changed";
 
 /**
- * Подписка на private client.{id} при логине: toast + refresh истории.
- * Web Push — useClientWebPush (антидубль toast через clientOrderStatusToast).
+ * Подписка на private client.{id} при логине: ActiveOrder strip + refresh.
+ * Web Push — useClientWebPush (антидубль через publishClientOrderStatus).
  */
 export function useClientOrderRealtime() {
     const userStore = useUserStore();
@@ -78,19 +78,28 @@ export function useClientOrderRealtime() {
         }
         channel.listen(EVENT_NAME, (payload) => {
             console.log("[client-realtime] event", EVENT_NAME, payload);
-            showClientOrderStatusToastOnce(toast, {
+            publishClientOrderStatus(toast, {
                 orderId: payload?.order_id,
                 status: payload?.status,
                 number: payload?.number,
             });
-            void orderStore.fetchOrders().catch(() => {});
         });
         joined = name;
     }
 
-    watch([token, () => profile.value?.id], () => {
-        subscribe();
-    }, { immediate: true });
+    watch(
+        [token, () => profile.value?.id],
+        ([tok, id]) => {
+            subscribe();
+            if (tok && Number(id) > 0) {
+                // Strip ActiveOrder: подтянуть список без открытия ЛК.
+                void orderStore.fetchOrders().catch(() => {});
+            } else if (!tok) {
+                orderStore.resetClientOrders();
+            }
+        },
+        { immediate: true },
+    );
 
     return {
         subscribe,

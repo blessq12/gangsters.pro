@@ -88,109 +88,110 @@ function logout() {
         <template v-if="isAuthenticated" #headerActions>
             <button type="button" :class="p.headerLogout" @click="logout">Выйти</button>
         </template>
-        <div
-            v-if="!isAuthenticated"
-            :class="[p.segmentSelector.shell, p.segmentSelector.shellGuest]"
-            role="tablist"
-            aria-label="Вход или регистрация"
-        >
-            <button
-                type="button"
-                role="tab"
-                :aria-selected="isSegmentSelected(PROFILE_TAB_LOGIN)"
-                :class="segmentCellClasses(PROFILE_TAB_LOGIN)"
-                @click="activeTab = PROFILE_TAB_LOGIN"
+
+        <div :class="s.fillColumn">
+            <div
+                v-if="!isAuthenticated"
+                :class="[p.segmentSelector.shell, p.segmentSelector.shellGuest]"
+                role="tablist"
+                aria-label="Вход или регистрация"
             >
-                Вход
-            </button>
-            <button
-                type="button"
-                role="tab"
-                :aria-selected="isSegmentSelected(PROFILE_TAB_REGISTER)"
-                :class="segmentCellClasses(PROFILE_TAB_REGISTER)"
-                @click="activeTab = PROFILE_TAB_REGISTER"
-            >
-                Регистрация
-            </button>
-        </div>
-
-        <div
-            v-else-if="isAuthenticated"
-            :class="p.segmentSelector.shell"
-            role="tablist"
-            aria-label="Личный кабинет"
-        >
-            <button
-                type="button"
-                role="tab"
-                :aria-selected="activeTab === PROFILE_TAB_OVERVIEW"
-                :class="segmentCellClasses(PROFILE_TAB_OVERVIEW)"
-                @click="switchToOverview"
-            >
-                Обзор
-            </button>
-            <button
-                type="button"
-                role="tab"
-                :aria-selected="activeTab === PROFILE_TAB_ADDRESSES"
-                :class="segmentCellClasses(PROFILE_TAB_ADDRESSES)"
-                @click="activeTab = PROFILE_TAB_ADDRESSES"
-            >
-                Адреса
-            </button>
-            <button
-                type="button"
-                role="tab"
-                :aria-selected="activeTab === PROFILE_TAB_ORDERS"
-                :class="segmentCellClasses(PROFILE_TAB_ORDERS)"
-                @click="activeTab = PROFILE_TAB_ORDERS"
-            >
-                Заказы
-            </button>
-            <button
-                type="button"
-                role="tab"
-                :aria-selected="activeTab === PROFILE_TAB_EDIT"
-                :class="segmentCellClasses(PROFILE_TAB_EDIT)"
-                @click="switchToEdit"
-            >
-                Данные
-            </button>
-        </div>
-
-        <div :class="s.contentStack">
-            <ClientLoginForm
-                v-if="activeTab === PROFILE_TAB_LOGIN"
-                :password-reset-notice="passwordResetNotice"
-                @logged-in="handleLoggedIn"
-                @go-register="openRegister"
-                @go-forgot="openForgot"
-                @clear-password-reset-notice="passwordResetNotice = false"
-            />
-
-            <ClientRegisterForm
-                v-else-if="activeTab === PROFILE_TAB_REGISTER"
-                @registered="handleRegistered"
-            />
-
-            <ClientForgotPasswordForm
-                v-else-if="activeTab === PROFILE_TAB_FORGOT"
-                @go-login="goLoginFromForgot"
-            />
-
-            <ClientProfileView v-else-if="activeTab === PROFILE_TAB_OVERVIEW" />
-
-            <ClientAddressesManager v-else-if="activeTab === PROFILE_TAB_ADDRESSES" />
-
-            <div v-else-if="activeTab === PROFILE_TAB_ORDERS" :class="p.ordersMinHeight">
-                <ClientOrderHistory />
+                <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="isSegmentSelected(PROFILE_TAB_LOGIN)"
+                    :class="segmentCellClasses(PROFILE_TAB_LOGIN)"
+                    @click="activeTab = PROFILE_TAB_LOGIN"
+                >
+                    Вход
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="isSegmentSelected(PROFILE_TAB_REGISTER)"
+                    :class="segmentCellClasses(PROFILE_TAB_REGISTER)"
+                    @click="activeTab = PROFILE_TAB_REGISTER"
+                >
+                    Регистрация
+                </button>
             </div>
 
-            <ClientProfileEditForm
-                v-else-if="activeTab === PROFILE_TAB_EDIT"
-                @updated="handleUpdated"
-                @logout="handleLoggedOut"
-            />
+            <div
+                v-else
+                :class="p.segmentSelector.shell"
+                role="tablist"
+                aria-label="Личный кабинет"
+            >
+                <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="activeTab === PROFILE_TAB_OVERVIEW"
+                    :class="segmentCellClasses(PROFILE_TAB_OVERVIEW)"
+                    @click="switchToOverview"
+                >
+                    Обзор
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="activeTab === PROFILE_TAB_ADDRESSES"
+                    :class="segmentCellClasses(PROFILE_TAB_ADDRESSES)"
+                    @click="activeTab = PROFILE_TAB_ADDRESSES"
+                >
+                    Адреса
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="activeTab === PROFILE_TAB_ORDERS"
+                    :class="segmentCellClasses(PROFILE_TAB_ORDERS)"
+                    @click="activeTab = PROFILE_TAB_ORDERS"
+                >
+                    Заказы
+                </button>
+                <button
+                    type="button"
+                    role="tab"
+                    :aria-selected="activeTab === PROFILE_TAB_EDIT"
+                    :class="segmentCellClasses(PROFILE_TAB_EDIT)"
+                    @click="switchToEdit"
+                >
+                    Данные
+                </button>
+            </div>
+
+            <div :class="s.fillMain">
+                <ClientLoginForm
+                    v-if="activeTab === PROFILE_TAB_LOGIN"
+                    :password-reset-notice="passwordResetNotice"
+                    @logged-in="handleLoggedIn"
+                    @go-register="openRegister"
+                    @go-forgot="openForgot"
+                    @clear-password-reset-notice="passwordResetNotice = false"
+                />
+
+                <ClientRegisterForm
+                    v-else-if="activeTab === PROFILE_TAB_REGISTER"
+                    @registered="handleRegistered"
+                />
+
+                <ClientForgotPasswordForm
+                    v-else-if="activeTab === PROFILE_TAB_FORGOT"
+                    @go-login="goLoginFromForgot"
+                />
+
+                <ClientProfileView v-else-if="activeTab === PROFILE_TAB_OVERVIEW" />
+
+                <ClientAddressesManager v-else-if="activeTab === PROFILE_TAB_ADDRESSES" />
+
+                <ClientOrderHistory v-else-if="activeTab === PROFILE_TAB_ORDERS" />
+
+                <ClientProfileEditForm
+                    v-else-if="activeTab === PROFILE_TAB_EDIT"
+                    @updated="handleUpdated"
+                    @logout="handleLoggedOut"
+                />
+            </div>
         </div>
     </DockPanelLayout>
 </template>

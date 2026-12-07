@@ -12,6 +12,10 @@ export const checkoutDesign = {
         stepKicker: `${shellTypography.body.checkoutKicker} ${shellColorRoles.muted}`,
         stepKickerAccent: `${shellTypography.body.checkoutKickerAccent} ${shellColorRoles.accent}`,
         flowBody: `${shellTypography.body.checkoutFlowBody} ${shellColorRoles.canvasFg}`,
+        /** Контент шага между story header и sticky nav. */
+        flowContent: "flex min-h-0 flex-1 flex-col gap-3.5",
+        /** Nav прибит к низу scrollport body (без второго overflow). */
+        flowNav: "sticky bottom-0 z-[1] shrink-0 border-t border-app-accent/15 bg-app-canvas pt-2",
         headingSm: `${shellTypography.body.checkoutHeadingSm} ${shellColorRoles.accent}`,
         /** Заголовки ключевых секций визарда — акцент, не muted. */
         headingCardMuted: "text-xs font-bold uppercase tracking-[0.12em] text-app-accent",
@@ -121,8 +125,11 @@ export const checkoutDesign = {
     },
 
     cart: {
-        emptyState: "rounded-none bg-app-accent-soft-bg px-4 py-5 text-base text-app-muted",
-        userList: "space-y-2 text-sm text-app-canvas-fg",
+        emptyFill:
+            "flex min-h-full flex-1 flex-col items-center justify-center gap-3 px-4 py-10 text-center",
+        emptyFillIcon: "mdi mdi-cart-outline text-4xl leading-none text-app-muted/80",
+        emptyFillText: "max-w-xs text-sm leading-relaxed text-app-muted",
+        userList: "w-full space-y-2 text-sm text-app-canvas-fg",
         qtyBar: "inline-flex items-center justify-between rounded-none border border-app-accent/60 bg-neutral-950/88 px-2 py-1.5 text-sm text-app-canvas-fg",
         qtyBtn: "flex h-7 w-7 items-center justify-center rounded-none bg-neutral-950/88 text-base",
         qtyLabel: "px-2 font-bold tabular-nums",
@@ -244,7 +251,7 @@ export const checkoutDesign = {
     },
 
     nav: {
-        row: "mt-4 flex w-full items-stretch gap-2",
+        row: "flex w-full items-stretch gap-2",
         backBtn:
             "flex h-auto w-12 shrink-0 items-center justify-center rounded-none border border-app-accent/50 bg-neutral-950/88 text-app-canvas-fg transition hover:border-app-accent hover:text-app-accent",
         backIcon: "mdi mdi-arrow-left text-2xl leading-none",

@@ -1,5 +1,6 @@
 <script setup>
 import { computed, watch } from "vue";
+import { useAppDesign } from "../../../../design/useAppDesign";
 import { useCheckout } from "../../../../modules/checkout/application/wizard";
 import { provideCheckoutFlow } from "../../../../modules/checkout/application/flowContext";
 import { resolveCheckoutDockTitle } from "../../../../modules/checkout/application/wizard";
@@ -8,6 +9,7 @@ import { getCheckoutWizardStep } from "../../../../modules/checkout/application/
 import { useUiStore } from "../../../../modules/shell/store/uiStore";
 
 const uiStore = useUiStore();
+const panels = useAppDesign().components.dockPanels;
 
 const flow = useCheckout();
 provideCheckoutFlow(flow);
@@ -44,7 +46,9 @@ watch(
 
 <template>
     <DockPanelLayout :title="dockTitle">
-        <CheckoutWizardHost />
+        <div :class="panels.shared.fillColumn">
+            <CheckoutWizardHost />
+        </div>
     </DockPanelLayout>
 </template>
 

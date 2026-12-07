@@ -42,7 +42,7 @@ export function useOrdersReadModel({ autoload = false } = {}) {
             void refresh().catch(() => {});
         });
         unsubscribeClientLogout = subscribeDomainEvent(DOMAIN_EVENTS.CLIENT_LOGGED_OUT, () => {
-            orderStore.setOrders([]);
+            orderStore.resetClientOrders();
         });
     });
 

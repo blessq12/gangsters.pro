@@ -5,7 +5,7 @@ import { fetchVapidPublicKey, savePushSubscription } from "../../../api/push.js"
 import { useUiStore } from "../../shell/store/uiStore.js";
 import { useOrderStore } from "../store/orderStore.js";
 import { useUserStore } from "../store/userStore.js";
-import { showClientOrderStatusToastOnce } from "./clientOrderStatusToast.js";
+import { publishClientOrderStatus } from "./publishClientOrderStatus.js";
 import {
     rememberClientPushEndpoint,
     revokeClientPushSubscriptionOnLogout,
@@ -47,11 +47,15 @@ function subscriptionPayload(subscription) {
 function openProfileDockFromUrl(url) {
     try {
         const parsed = new URL(url, window.location.origin);
-        if (parsed.searchParams.get("dock") === "profile") {
+        const dock = parsed.searchParams.get("dock");
+        if (dock === "profile" || dock === "orders") {
             const uiStore = useUiStore();
             if (uiStore.dockActiveId !== "profile") {
                 uiStore.setDockActive("profile");
             }
+        }
+        if (parsed.searchParams.get("orderStrip") === "1") {
+            void useOrderStore().focusActiveOrderStrip();
         }
     } catch {
         /* noop */
@@ -64,7 +68,6 @@ function openProfileDockFromUrl(url) {
  */
 export function useClientWebPush() {
     const userStore = useUserStore();
-    const orderStore = useOrderStore();
     const { token, profile } = storeToRefs(userStore);
     const toast = useToast();
 
@@ -99,12 +102,11 @@ export function useClientWebPush() {
             }
 
             const payload = data.payload && typeof data.payload === "object" ? data.payload : {};
-            showClientOrderStatusToastOnce(toast, {
+            publishClientOrderStatus(toast, {
                 orderId: payload.order_id,
                 status: payload.status,
                 number: payload.number,
             });
-            void orderStore.fetchOrders().catch(() => {});
         });
     }
 

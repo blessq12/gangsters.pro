@@ -84,59 +84,63 @@ async function submit() {
 
 <template>
     <form :class="s.formRoot" @submit.prevent="submit">
-        <p v-if="passwordResetNotice" :class="s.passwordResetNotice" role="status">
-            Письмо отправлено — проверь почту и войди с новым паролем.
-        </p>
+        <div :class="s.formSheetBody">
+            <p v-if="passwordResetNotice" :class="s.passwordResetNotice" role="status">
+                Письмо отправлено — проверь почту и войди с новым паролем.
+            </p>
 
-        <div :class="s.fieldStack">
-            <FormField label="Email" error-size="xs" :error="fieldErrors.get('email')">
-                <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                    <input
-                        :id="id"
-                        v-model="form.email"
-                        type="email"
-                        autocomplete="username"
-                        placeholder="email@mail.ru"
-                        :class="[s.input, invalid && invalidClass]"
-                        :aria-invalid="ariaInvalid"
-                        :aria-describedby="describedBy"
-                    />
-                </template>
-            </FormField>
+            <div :class="s.fieldStack">
+                <FormField label="Email" error-size="xs" :error="fieldErrors.get('email')">
+                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                        <input
+                            :id="id"
+                            v-model="form.email"
+                            type="email"
+                            autocomplete="username"
+                            placeholder="email@mail.ru"
+                            :class="[s.input, invalid && invalidClass]"
+                            :aria-invalid="ariaInvalid"
+                            :aria-describedby="describedBy"
+                        />
+                    </template>
+                </FormField>
 
-            <FormField label="Пароль" error-size="xs" :error="fieldErrors.get('password')">
-                <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                    <input
-                        :id="id"
-                        v-model="form.password"
-                        type="password"
-                        autocomplete="current-password"
-                        placeholder="••••••••"
-                        :class="[s.input, invalid && invalidClass]"
-                        :aria-invalid="ariaInvalid"
-                        :aria-describedby="describedBy"
-                    />
-                </template>
-            </FormField>
+                <FormField label="Пароль" error-size="xs" :error="fieldErrors.get('password')">
+                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                        <input
+                            :id="id"
+                            v-model="form.password"
+                            type="password"
+                            autocomplete="current-password"
+                            placeholder="••••••••"
+                            :class="[s.input, invalid && invalidClass]"
+                            :aria-invalid="ariaInvalid"
+                            :aria-describedby="describedBy"
+                        />
+                    </template>
+                </FormField>
+            </div>
+
+            <p v-if="fieldErrors.formError" :class="s.errorXs">
+                {{ fieldErrors.formError }}
+            </p>
         </div>
 
-        <p v-if="fieldErrors.formError" :class="s.errorXs">
-            {{ fieldErrors.formError }}
-        </p>
-
-        <button type="submit" :disabled="loading" :class="s.btnPrimaryWide">
-            <span v-if="!loading">Войти</span>
-            <span v-else>Входим…</span>
-        </button>
-
-        <div :class="s.loginFooter">
-            <button type="button" :class="s.loginFooterLink" @click="emit('go-forgot')">
-                Забыли пароль?
+        <div :class="s.formSheetFooter">
+            <button type="submit" :disabled="loading" :class="s.btnPrimaryWide">
+                <span v-if="!loading">Войти</span>
+                <span v-else>Входим…</span>
             </button>
-            <span :class="s.loginFooterSep" aria-hidden="true">·</span>
-            <button type="button" :class="s.loginFooterLink" @click="emit('go-register')">
-                Регистрация
-            </button>
+
+            <div :class="s.loginFooter">
+                <button type="button" :class="s.loginFooterLink" @click="emit('go-forgot')">
+                    Забыли пароль?
+                </button>
+                <span :class="s.loginFooterSep" aria-hidden="true">·</span>
+                <button type="button" :class="s.loginFooterLink" @click="emit('go-register')">
+                    Регистрация
+                </button>
+            </div>
         </div>
     </form>
 </template>

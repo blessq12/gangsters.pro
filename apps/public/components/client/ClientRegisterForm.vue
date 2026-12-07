@@ -126,106 +126,110 @@ async function submit() {
 
 <template>
     <form :class="s.formRoot" @submit.prevent="submit">
-        <div :class="s.fieldStack">
-            <FormField label="Имя" error-size="xs" :error="fieldErrors.get('name')">
-                <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                    <input
-                        :id="id"
-                        v-model="form.name"
-                        type="text"
-                        placeholder="Как к тебе обращаться?"
-                        :class="[s.input, invalid && invalidClass]"
-                        :aria-invalid="ariaInvalid"
-                        :aria-describedby="describedBy"
-                    />
-                </template>
-            </FormField>
-
-            <FormField label="Телефон" error-size="xs" :error="fieldErrors.get('phone')">
-                <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                    <input
-                        :id="id"
-                        v-model="phoneMask.masked"
-                        v-maska:[phoneMaskOptions]="phoneMask"
-                        type="tel"
-                        placeholder="+7 (___) ___-__-__"
-                        :class="[s.input, invalid && invalidClass]"
-                        :aria-invalid="ariaInvalid"
-                        :aria-describedby="describedBy"
-                    />
-                </template>
-            </FormField>
-
-            <FormField label="Email" error-size="xs" :error="fieldErrors.get('email')">
-                <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                    <input
-                        :id="id"
-                        v-model="form.email"
-                        type="email"
-                        autocomplete="email"
-                        placeholder="email@mail.ru"
-                        :class="[s.input, invalid && invalidClass]"
-                        :aria-invalid="ariaInvalid"
-                        :aria-describedby="describedBy"
-                    />
-                </template>
-            </FormField>
-
-            <FormField label="Пароль" error-size="xs" :error="fieldErrors.get('password')">
-                <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                    <input
-                        :id="id"
-                        v-model="form.password"
-                        type="password"
-                        placeholder="минимум 6 символов"
-                        :class="[s.input, invalid && invalidClass]"
-                        :aria-invalid="ariaInvalid"
-                        :aria-describedby="describedBy"
-                    />
-                </template>
-            </FormField>
-
-            <FormField
-                label="Подтверждение пароля"
-                error-size="xs"
-                :error="fieldErrors.get('confirmPassword')"
-            >
-                <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                    <input
-                        :id="id"
-                        v-model="form.confirmPassword"
-                        type="password"
-                        placeholder="введите пароль ещё раз"
-                        :class="[s.input, invalid && invalidClass]"
-                        :aria-invalid="ariaInvalid"
-                        :aria-describedby="describedBy"
-                    />
-                </template>
-            </FormField>
-
-            <div class="space-y-1">
-                <FormField error-size="xs" :error="fieldErrors.get('consent_personal_data')">
-                    <template #default>
-                        <label :class="s.checkboxRow">
-                            <AppCheckbox v-model="form.consent_personal_data" />
-                            <span>{{ CONSENT_PERSONAL_DATA_LABEL }}</span>
-                        </label>
+        <div :class="s.formSheetBody">
+            <div :class="s.fieldStack">
+                <FormField label="Имя" error-size="xs" :error="fieldErrors.get('name')">
+                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                        <input
+                            :id="id"
+                            v-model="form.name"
+                            type="text"
+                            placeholder="Как к тебе обращаться?"
+                            :class="[s.input, invalid && invalidClass]"
+                            :aria-invalid="ariaInvalid"
+                            :aria-describedby="describedBy"
+                        />
                     </template>
                 </FormField>
-                <label :class="s.checkboxRowMuted">
-                    <AppCheckbox v-model="form.consent_marketing" />
-                    <span>Получать новости и акции</span>
-                </label>
+
+                <FormField label="Телефон" error-size="xs" :error="fieldErrors.get('phone')">
+                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                        <input
+                            :id="id"
+                            v-model="phoneMask.masked"
+                            v-maska:[phoneMaskOptions]="phoneMask"
+                            type="tel"
+                            placeholder="+7 (___) ___-__-__"
+                            :class="[s.input, invalid && invalidClass]"
+                            :aria-invalid="ariaInvalid"
+                            :aria-describedby="describedBy"
+                        />
+                    </template>
+                </FormField>
+
+                <FormField label="Email" error-size="xs" :error="fieldErrors.get('email')">
+                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                        <input
+                            :id="id"
+                            v-model="form.email"
+                            type="email"
+                            autocomplete="email"
+                            placeholder="email@mail.ru"
+                            :class="[s.input, invalid && invalidClass]"
+                            :aria-invalid="ariaInvalid"
+                            :aria-describedby="describedBy"
+                        />
+                    </template>
+                </FormField>
+
+                <FormField label="Пароль" error-size="xs" :error="fieldErrors.get('password')">
+                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                        <input
+                            :id="id"
+                            v-model="form.password"
+                            type="password"
+                            placeholder="минимум 6 символов"
+                            :class="[s.input, invalid && invalidClass]"
+                            :aria-invalid="ariaInvalid"
+                            :aria-describedby="describedBy"
+                        />
+                    </template>
+                </FormField>
+
+                <FormField
+                    label="Подтверждение пароля"
+                    error-size="xs"
+                    :error="fieldErrors.get('confirmPassword')"
+                >
+                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                        <input
+                            :id="id"
+                            v-model="form.confirmPassword"
+                            type="password"
+                            placeholder="введите пароль ещё раз"
+                            :class="[s.input, invalid && invalidClass]"
+                            :aria-invalid="ariaInvalid"
+                            :aria-describedby="describedBy"
+                        />
+                    </template>
+                </FormField>
+
+                <div class="space-y-1">
+                    <FormField error-size="xs" :error="fieldErrors.get('consent_personal_data')">
+                        <template #default>
+                            <label :class="s.checkboxRow">
+                                <AppCheckbox v-model="form.consent_personal_data" />
+                                <span>{{ CONSENT_PERSONAL_DATA_LABEL }}</span>
+                            </label>
+                        </template>
+                    </FormField>
+                    <label :class="s.checkboxRowMuted">
+                        <AppCheckbox v-model="form.consent_marketing" />
+                        <span>Получать новости и акции</span>
+                    </label>
+                </div>
             </div>
+
+            <p v-if="fieldErrors.formError" :class="s.errorXs">
+                {{ fieldErrors.formError }}
+            </p>
         </div>
 
-        <p v-if="fieldErrors.formError" :class="s.errorXs">
-            {{ fieldErrors.formError }}
-        </p>
-
-        <button type="submit" :disabled="loading" :class="s.btnPrimaryWide">
-            <span v-if="!loading">Зарегистрироваться</span>
-            <span v-else>Создаём аккаунт…</span>
-        </button>
+        <div :class="s.formSheetFooter">
+            <button type="submit" :disabled="loading" :class="s.btnPrimaryWide">
+                <span v-if="!loading">Зарегистрироваться</span>
+                <span v-else>Создаём аккаунт…</span>
+            </button>
+        </div>
     </form>
 </template>

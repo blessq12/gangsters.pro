@@ -41,7 +41,7 @@ const showProgress = computed(() => {
 
 <template>
     <div :class="s.flowBody">
-        <div v-if="showProgress || waiterLine" :class="s.storyHeader">
+        <div v-if="showProgress || waiterLine" :class="[s.storyHeader, 'shrink-0']">
             <p v-if="showProgress" :class="s.storyProgress">
                 Шаг {{ stepMeta.n }} из {{ stepMeta.total }}
             </p>
@@ -50,9 +50,11 @@ const showProgress = computed(() => {
             </p>
         </div>
 
-        <slot />
+        <div :class="s.flowContent">
+            <slot />
+        </div>
 
-        <div v-if="$slots.nav">
+        <div v-if="$slots.nav" :class="s.flowNav">
             <slot name="nav" />
         </div>
     </div>

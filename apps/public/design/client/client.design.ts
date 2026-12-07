@@ -10,7 +10,11 @@ const profileStateEmpty = `${nestedCard} border-dashed border-neutral-500/60`;
 
 export const clientDesign = {
     shared: {
-        formRoot: "space-y-4 text-app-canvas-fg",
+        /** Form sheet: поля в середине, submit/links sticky внизу scrollport. */
+        formRoot: "flex min-h-full flex-col gap-3 text-app-canvas-fg",
+        formSheetBody: "flex min-h-0 flex-1 flex-col gap-3",
+        formSheetFooter:
+            "sticky bottom-0 z-[1] shrink-0 space-y-2 border-t border-app-accent/15 bg-app-canvas pt-2",
         fieldStack: "space-y-3",
         headingH3: "text-lg font-normal text-app-canvas-fg sm:text-xl",
         leadMuted: "text-xs text-app-muted",
@@ -32,7 +36,7 @@ export const clientDesign = {
         errorXs: "text-xs text-red-400",
         error11: "text-[11px] text-red-400",
         btnPrimaryWide:
-            "inline-flex w-full items-center justify-center rounded-none bg-app-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-app-accent-hover disabled:opacity-60",
+            "inline-flex min-h-12 w-full items-center justify-center rounded-none bg-app-accent px-4 py-3 text-sm font-semibold text-white transition hover:bg-app-accent-hover disabled:opacity-60",
         btnPrimaryCompact:
             "inline-flex w-full items-center justify-center rounded-none bg-app-accent px-3 py-1.5 text-[11px] font-semibold text-white transition hover:bg-app-accent-hover disabled:opacity-60",
         forgotSectionTop: `space-y-2 border-t ${profileDivider} pt-3`,
@@ -42,7 +46,7 @@ export const clientDesign = {
         forgotHint: "text-[11px] text-app-muted",
         forgotSubmitBtn:
             "inline-flex w-full items-center justify-center rounded-none border border-app-accent/50 bg-transparent px-3 py-1.5 text-xs font-medium text-app-accent hover:bg-app-accent/10 disabled:opacity-50",
-        loginFooter: "flex flex-wrap items-center gap-x-2 gap-y-1",
+        loginFooter: "flex flex-wrap items-center justify-center gap-x-2 gap-y-1",
         loginFooterLink:
             "text-[11px] text-app-accent/90 underline-offset-2 hover:text-app-accent hover:underline",
         loginFooterSep: "text-[11px] text-app-muted",
@@ -52,19 +56,19 @@ export const clientDesign = {
     },
 
     profileView: {
-        root: "space-y-4 text-app-canvas-fg",
-        welcome: "text-sm leading-relaxed text-app-canvas-fg",
-        statsSection: "space-y-2",
+        root: "flex min-h-full flex-col gap-4 text-app-canvas-fg",
+        welcome: "shrink-0 text-sm leading-relaxed text-app-canvas-fg",
+        statsSection: "shrink-0 space-y-2",
         statLoading: `${nestedCard} px-3 py-4 text-center text-xs text-app-muted`,
         statError:
             "rounded-none border border-red-500/40 bg-red-950/40 px-3 py-3 text-[11px] text-red-200",
-        statGrid: "grid grid-cols-2 gap-2",
+        statGrid: "grid w-full grid-cols-2 gap-2",
         statCard: `${nestedCard} px-3 py-3`,
         statCardWide: `col-span-2 ${nestedCard} px-3 py-3`,
         statLabel: "text-[10px] font-medium uppercase tracking-wide text-app-muted",
         statValueAccent: "mt-1 text-xl font-semibold tabular-nums text-app-accent",
         statValueMain: "mt-1 text-lg font-semibold tabular-nums text-app-canvas-fg",
-        offersBlock: `${profileStateEmpty} space-y-1.5 px-3 py-4`,
+        offersBlock: `flex min-h-0 flex-1 flex-col justify-center ${profileStateEmpty} space-y-1.5 px-4 py-6`,
         offersTitle: "text-xs font-medium text-app-muted",
         offersHint: "text-[11px] leading-snug text-app-muted/80",
         btnLogout:
@@ -72,12 +76,15 @@ export const clientDesign = {
     },
 
     orderHistory: {
-        root: "space-y-3 text-app-canvas-fg",
+        root: "flex min-h-full flex-col gap-3 text-app-canvas-fg",
         stateLoading: `${nestedCard} px-4 py-6 text-center text-sm text-app-muted`,
         stateError:
             "rounded-none border border-red-500/40 bg-red-950/30 px-4 py-3 text-sm text-red-200",
-        stateEmpty: `${profileStateEmpty} px-4 py-6 text-center text-sm text-app-muted`,
-        list: "max-h-[min(28rem,55vh)] space-y-2 overflow-y-auto pr-1",
+        stateEmpty:
+            "flex min-h-full flex-1 flex-col items-center justify-center gap-3 px-4 py-10 text-center",
+        stateEmptyIcon: "mdi mdi-receipt-text-outline text-4xl leading-none text-app-muted/80",
+        stateEmptyText: "max-w-xs text-sm leading-relaxed text-app-muted",
+        list: "w-full space-y-2",
         card: nestedCard,
         cardHeadBtn:
             "flex w-full items-start justify-between gap-3 px-3 py-3 text-left transition hover:bg-black/8 sm:px-4",
@@ -112,8 +119,8 @@ export const clientDesign = {
     },
 
     addresses: {
-        root: "space-y-3 text-app-canvas-fg",
-        listStack: "space-y-2 text-xs",
+        root: "flex min-h-full flex-col gap-3 text-app-canvas-fg",
+        listStack: "w-full space-y-2 text-xs",
         card: `${nestedCard} px-3 py-2`,
         cardRow: "flex items-center justify-between gap-2",
         titleStrong: "font-medium text-app-canvas-fg",
@@ -123,8 +130,9 @@ export const clientDesign = {
             "rounded-none bg-black/5 px-2 py-0.5 text-[10px] text-app-canvas-fg hover:bg-black/8",
         linkRemove: "text-[10px] text-app-muted hover:text-red-400",
         commentLine: "mt-1 text-[11px] text-app-muted",
-        emptyHint: "text-xs text-app-muted",
-        addSection: `mt-3 border-t ${profileDivider} pt-2 text-xs`,
+        emptyHint:
+            "flex flex-col items-center justify-center gap-2 px-2 py-4 text-center text-sm text-app-muted",
+        addSection: `mt-auto border-t ${profileDivider} pt-2 text-xs`,
         expandBtn:
             "flex w-full items-center justify-between rounded-none bg-black/5 px-3 py-2 text-[11px] font-medium text-app-canvas-fg hover:bg-black/8",
         expandChevron: "text-[11px] text-app-muted",

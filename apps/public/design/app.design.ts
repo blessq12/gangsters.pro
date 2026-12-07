@@ -4,6 +4,7 @@ import { clientDesign } from "./client/client.design";
 import { homeDesign } from "./home/home.design";
 import { dockDesign } from "./layout/dock.design";
 import { dockPanelsDesign } from "./layout/dockPanels.design";
+import { orderStatusDesign } from "./layout/orderStatus.design";
 import { footerDesign } from "./layout/footer.design";
 import { layoutShellDesign } from "./layout/shell.design";
 import { pagesDesign } from "./pages/pages.design";
@@ -25,6 +26,7 @@ export const appDesign = {
         dock: dockDesign,
         dockDismissConfirm: dockDismissConfirmDesign,
         dockPanels: dockPanelsDesign,
+        orderStatus: orderStatusDesign,
         workSchedule: workScheduleDesign,
         closedNotice: closedNoticeDesign,
         siteConsentNotice: siteConsentNoticeDesign,

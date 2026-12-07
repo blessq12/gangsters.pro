@@ -87,71 +87,75 @@ async function submit() {
 
 <template>
     <form :class="s.formRoot" @submit.prevent="submit">
-        <div :class="s.fieldStack">
-            <FormField label="Имя" error-size="xs" :error="fieldErrors.get('name')">
-                <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                    <input
-                        :id="id"
-                        v-model="form.name"
-                        type="text"
-                        :class="[s.input, invalid && invalidClass]"
-                        placeholder="Имя"
-                        :aria-invalid="ariaInvalid"
-                        :aria-describedby="describedBy"
-                    />
-                </template>
-            </FormField>
+        <div :class="s.formSheetBody">
+            <div :class="s.fieldStack">
+                <FormField label="Имя" error-size="xs" :error="fieldErrors.get('name')">
+                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                        <input
+                            :id="id"
+                            v-model="form.name"
+                            type="text"
+                            :class="[s.input, invalid && invalidClass]"
+                            placeholder="Имя"
+                            :aria-invalid="ariaInvalid"
+                            :aria-describedby="describedBy"
+                        />
+                    </template>
+                </FormField>
 
-            <FormField label="Телефон" error-size="xs" :error="fieldErrors.get('phone')">
-                <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                    <input
-                        :id="id"
-                        v-model="phoneMask.masked"
-                        v-maska:[phoneMaskOptions]="phoneMask"
-                        type="tel"
-                        :class="[s.input, invalid && invalidClass]"
-                        placeholder="+7 (___) ___-__-__"
-                        :aria-invalid="ariaInvalid"
-                        :aria-describedby="describedBy"
-                    />
-                </template>
-            </FormField>
+                <FormField label="Телефон" error-size="xs" :error="fieldErrors.get('phone')">
+                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                        <input
+                            :id="id"
+                            v-model="phoneMask.masked"
+                            v-maska:[phoneMaskOptions]="phoneMask"
+                            type="tel"
+                            :class="[s.input, invalid && invalidClass]"
+                            placeholder="+7 (___) ___-__-__"
+                            :aria-invalid="ariaInvalid"
+                            :aria-describedby="describedBy"
+                        />
+                    </template>
+                </FormField>
 
-            <FormField label="Email" error-size="xs" :error="fieldErrors.get('email')">
-                <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                    <input
-                        :id="id"
-                        v-model="form.email"
-                        type="email"
-                        :class="[s.input, invalid && invalidClass]"
-                        placeholder="email@mail.ru"
-                        :aria-invalid="ariaInvalid"
-                        :aria-describedby="describedBy"
-                    />
-                </template>
-            </FormField>
+                <FormField label="Email" error-size="xs" :error="fieldErrors.get('email')">
+                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                        <input
+                            :id="id"
+                            v-model="form.email"
+                            type="email"
+                            :class="[s.input, invalid && invalidClass]"
+                            placeholder="email@mail.ru"
+                            :aria-invalid="ariaInvalid"
+                            :aria-describedby="describedBy"
+                        />
+                    </template>
+                </FormField>
 
-            <FormField label="Дата рождения" error-size="xs" :error="fieldErrors.get('birth_date')">
-                <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                    <input
-                        :id="id"
-                        v-model="form.birth_date"
-                        type="date"
-                        :class="[s.input, invalid && invalidClass]"
-                        :aria-invalid="ariaInvalid"
-                        :aria-describedby="describedBy"
-                    />
-                </template>
-            </FormField>
+                <FormField label="Дата рождения" error-size="xs" :error="fieldErrors.get('birth_date')">
+                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                        <input
+                            :id="id"
+                            v-model="form.birth_date"
+                            type="date"
+                            :class="[s.input, invalid && invalidClass]"
+                            :aria-invalid="ariaInvalid"
+                            :aria-describedby="describedBy"
+                        />
+                    </template>
+                </FormField>
+            </div>
+
+            <p v-if="fieldErrors.formError" :class="s.errorXs">
+                {{ fieldErrors.formError }}
+            </p>
         </div>
 
-        <p v-if="fieldErrors.formError" :class="s.errorXs">
-            {{ fieldErrors.formError }}
-        </p>
-
-        <button type="submit" :disabled="loading" :class="s.btnPrimaryWide">
-            <span v-if="!loading">Сохранить</span>
-            <span v-else>Сохраняем…</span>
-        </button>
+        <div :class="s.formSheetFooter">
+            <button type="submit" :disabled="loading" :class="s.btnPrimaryWide">
+                <span v-if="!loading">Сохранить</span>
+                <span v-else>Сохраняем…</span>
+            </button>
+        </div>
     </form>
 </template>

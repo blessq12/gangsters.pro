@@ -141,7 +141,10 @@ function unitPriceRub(item) {
 
 <template>
     <CheckoutStepFrame group="cart">
-        <div v-if="isCartEmpty" :class="c.emptyState">Корзина пуста</div>
+        <div v-if="isCartEmpty" :class="c.emptyFill">
+            <i :class="c.emptyFillIcon" aria-hidden="true" />
+            <p :class="c.emptyFillText">Корзина пуста. Загляни в меню — и позиции появятся здесь.</p>
+        </div>
 
         <CheckoutSection v-else-if="displayCartItems.length > 0" title="">
             <ul :class="c.userList">

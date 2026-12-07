@@ -55,7 +55,8 @@ export const shellTypography = {
         mobileMenuPhone: "mt-2.5 inline-flex text-xs font-medium",
         dockTabRow: "group flex flex-col items-center gap-1.5 text-xs sm:text-xs transition-colors",
         dockTabLabelDesktop: "hidden lg:block text-[11px]",
-        checkoutFlowBody: "space-y-3.5 text-sm sm:text-base",
+        /** Колонка шага чекаута: высота sheet + sticky nav (gap вместо space-y). */
+        checkoutFlowBody: "flex min-h-full flex-col gap-3.5 text-sm sm:text-base",
         checkoutHeadingSm: "text-sm font-bold tracking-wide",
         checkoutKicker: shellTypographyScale.body.overline,
         checkoutKickerAccent: shellTypographyScale.body.overline,

@@ -53,36 +53,40 @@ async function submit() {
 
 <template>
     <form :class="s.formRoot" @submit.prevent="submit">
-        <div :class="s.fieldStack">
-            <FormField label="Email" error-size="xs" :error="fieldErrors.get('email')">
-                <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                    <input
-                        :id="id"
-                        v-model="email"
-                        type="email"
-                        autocomplete="email"
-                        placeholder="email@mail.ru"
-                        :class="[s.input, invalid && invalidClass]"
-                        :aria-invalid="ariaInvalid"
-                        :aria-describedby="describedBy"
-                    />
-                </template>
-            </FormField>
+        <div :class="s.formSheetBody">
+            <div :class="s.fieldStack">
+                <FormField label="Email" error-size="xs" :error="fieldErrors.get('email')">
+                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                        <input
+                            :id="id"
+                            v-model="email"
+                            type="email"
+                            autocomplete="email"
+                            placeholder="email@mail.ru"
+                            :class="[s.input, invalid && invalidClass]"
+                            :aria-invalid="ariaInvalid"
+                            :aria-describedby="describedBy"
+                        />
+                    </template>
+                </FormField>
+            </div>
+
+            <p v-if="fieldErrors.formError" :class="s.errorXs">
+                {{ fieldErrors.formError }}
+            </p>
         </div>
 
-        <p v-if="fieldErrors.formError" :class="s.errorXs">
-            {{ fieldErrors.formError }}
-        </p>
-
-        <button type="submit" :disabled="loading" :class="s.btnPrimaryWide">
-            <span v-if="!loading">Отправить</span>
-            <span v-else>Отправляем…</span>
-        </button>
-
-        <div :class="s.loginFooter">
-            <button type="button" :class="s.loginFooterLink" @click="emit('go-login')">
-                Назад ко входу
+        <div :class="s.formSheetFooter">
+            <button type="submit" :disabled="loading" :class="s.btnPrimaryWide">
+                <span v-if="!loading">Отправить</span>
+                <span v-else>Отправляем…</span>
             </button>
+
+            <div :class="s.loginFooter">
+                <button type="button" :class="s.loginFooterLink" @click="emit('go-login')">
+                    Назад ко входу
+                </button>
+            </div>
         </div>
     </form>
 </template>
