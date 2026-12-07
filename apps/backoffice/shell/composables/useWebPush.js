@@ -41,8 +41,8 @@ function subscriptionPayload(subscription) {
  * Подписка Web Push после login; DELETE на logout.
  * Только backoffice PWA.
  *
- * Выбор: не слать push до завершения auth-гейтов (PIN / select-panel).
- * Иначе 401 от побочного subscribe сносит сессию → login/PIN посреди выбора панели.
+ * 1) Не слать push до конца auth-гейтов (PIN / select-panel / роль).
+ * 2) 401 на /push/* в transport не вызывает unauthorizedHandler (side-effect).
  */
 export function useWebPush() {
     const auth = useAuthStore();

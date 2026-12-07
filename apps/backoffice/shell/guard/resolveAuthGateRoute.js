@@ -30,5 +30,7 @@ export function resolveAuthGateRoute(input) {
         return { type: "activate-role", role: String(role) };
     }
 
-    return { type: "route", name: "backoffice-login" };
+    // Живая сессия без activeRole — не login/PIN-пад (roster quick).
+    // Root снова прогонит гейты / bootstrap.
+    return { type: "route", name: "backoffice-root" };
 }

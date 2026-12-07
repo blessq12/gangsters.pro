@@ -256,14 +256,14 @@ describe("resolveAuthGateRoute / resolveRootRedirect", () => {
             expected: { type: "activate-role", role: "administrator" },
         },
         {
-            name: "authenticated без роли и без panel → login",
+            name: "authenticated без роли и без panel → root (не login PIN)",
             input: {
                 isAuthenticated: true,
                 needsPinSetup: false,
                 needsPanelSelect: false,
                 role: null,
             },
-            expected: { type: "route", name: "backoffice-login" },
+            expected: { type: "route", name: "backoffice-root" },
         },
     ];
 
@@ -273,4 +273,24 @@ describe("resolveAuthGateRoute / resolveRootRedirect", () => {
             assert.deepEqual(resolveRootRedirect(input), expected);
         });
     }
+
+    it("authenticated + select-panel контекст + !role ≠ login", () => {
+        const gate = resolveAuthGateRoute({
+            isAuthenticated: true,
+            needsPinSetup: false,
+            needsPanelSelect: true,
+            role: null,
+        });
+        assert.deepEqual(gate, { type: "route", name: "backoffice-select-panel" });
+        assert.notEqual(gate.name, "backoffice-login");
+
+        const degraded = resolveAuthGateRoute({
+            isAuthenticated: true,
+            needsPinSetup: false,
+            needsPanelSelect: false,
+            role: null,
+        });
+        assert.notEqual(degraded.name, "backoffice-login");
+        assert.equal(degraded.name, "backoffice-root");
+    });
 });

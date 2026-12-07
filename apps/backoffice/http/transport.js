@@ -52,8 +52,18 @@ function buildHeaders(extra = {}) {
     return headers;
 }
 
-function handleHttpError(status, payload) {
-    if (status === 401) {
+/**
+ * Side-effect API (Web Push): 401 не сносит сессию в login/PIN.
+ * Реальный logout — только /auth/me и ролевые контуры.
+ *
+ * @param {string} path
+ */
+function isPushSideEffectPath(path) {
+    return typeof path === "string" && (path === "/push" || path.startsWith("/push/"));
+}
+
+function handleHttpError(status, payload, path) {
+    if (status === 401 && !isPushSideEffectPath(path)) {
         persistBackofficeAuthToken(null);
         unauthorizedHandler?.();
     }
@@ -77,7 +87,7 @@ export async function request(method, path, body) {
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-        handleHttpError(response.status, payload);
+        handleHttpError(response.status, payload, path);
     }
     return payload;
 }
@@ -96,7 +106,7 @@ export async function requestMultipart(method, path, formData) {
     });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-        handleHttpError(response.status, payload);
+        handleHttpError(response.status, payload, path);
     }
     return payload;
 }

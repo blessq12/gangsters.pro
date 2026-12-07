@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import { shellRoutes } from "./shellRoutes.js";
 import { useAuthStore } from "../shell/store/authStore";
 import { useSessionStore } from "../shell/store/sessionStore";
+import { resolveAuthGateRoute } from "../shell/guard/resolveAuthGateRoute";
 import { resolveGuardTarget } from "../shell/guard/resolveGuardTarget";
 import { isForeignRolePath, isRegisteredRole } from "../shell/roles/registry";
 
@@ -61,13 +62,30 @@ router.beforeEach(async (to) => {
         return { name: "backoffice-select-panel", query: gateRedirectQuery(to) };
     }
 
-    // После гейтов: уходим с setup-pin / select-panel / guest login → home роли.
+    // После гейтов: уходим с setup-pin / select-panel / guest → home роли.
+    // Authenticated без role: select-panel / setup-pin / root — НИКОГДА login PIN-пад.
     if (auth.isAuthenticated && (isSetupPin || isSelectPanel || isGuest)) {
         if (auth.role && isRegisteredRole(auth.role) && auth.assertCanEnterPanel()) {
             const module = await session.activateRole(auth.role, router);
             return { name: module.home };
         }
-        return { name: "backoffice-login" };
+        const gate = resolveAuthGateRoute({
+            isAuthenticated: true,
+            needsPinSetup: auth.needsPinSetup,
+            needsPanelSelect: auth.needsPanelSelect,
+            role: auth.role,
+        });
+        if (gate.type === "route") {
+            if (gate.name === routeName) {
+                return true;
+            }
+            // Уже на select-panel/setup-pin при деграде гейтов — держим экран.
+            if (isSelectPanel || isSetupPin) {
+                return true;
+            }
+            return { name: gate.name, query: gateRedirectQuery(to) };
+        }
+        return { name: "backoffice-root" };
     }
 
     if (
