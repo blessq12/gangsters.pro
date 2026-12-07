@@ -14,6 +14,12 @@ export function registerPwa() {
     window.addEventListener("load", () => {
         navigator.serviceWorker
             .register("/pwa/backoffice/sw.js", { scope: "/backoffice" })
-            .catch(() => {});
+            .catch((err) => {
+                if (import.meta.env.DEV) {
+                    console.warn("[pwa] backoffice service worker register failed", err);
+                } else {
+                    console.warn("[pwa] backoffice service worker register failed");
+                }
+            });
     });
 }

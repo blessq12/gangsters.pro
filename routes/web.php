@@ -1,6 +1,14 @@
 <?php
 
+use App\Http\Controllers\PwaServiceWorkerController;
 use Illuminate\Support\Facades\Route;
+
+/*
+| PWA SW: явные маршруты + Service-Worker-Allowed (см. public/.htaccess rewrite
+| и ops/nginx/pwa-service-worker-allowed.conf для nginx).
+*/
+Route::get('/pwa/public/sw.js', [PwaServiceWorkerController::class, 'publicApp']);
+Route::get('/pwa/backoffice/sw.js', [PwaServiceWorkerController::class, 'backoffice']);
 
 Route::get('/images/og/{asset}', function (string $asset) {
     $safeName = basename($asset);

@@ -12,8 +12,12 @@ export function registerPwa() {
     document.head.appendChild(link);
 
     window.addEventListener("load", () => {
-        navigator.serviceWorker.register("/pwa/public/sw.js", { scope: "/" }).catch(() => {
-            // scaffold: ignore registration errors during architecture rebuild
+        navigator.serviceWorker.register("/pwa/public/sw.js", { scope: "/" }).catch((err) => {
+            if (import.meta.env.DEV) {
+                console.warn("[pwa] public service worker register failed", err);
+            } else {
+                console.warn("[pwa] public service worker register failed");
+            }
         });
     });
 }

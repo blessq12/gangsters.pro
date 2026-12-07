@@ -9,6 +9,10 @@
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
+    # PWA SW → Laravel (Service-Worker-Allowed), даже если файл есть на диске
+    RewriteRule ^pwa/public/sw\.js$ index.php [L]
+    RewriteRule ^pwa/backoffice/sw\.js$ index.php [L]
+
     # Redirect Trailing Slashes If Not A Folder...
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_URI} (.+)/$
