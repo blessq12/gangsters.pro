@@ -10,18 +10,19 @@ import { shellColorRoles, shellTypography } from "./shell.design";
 const dockPanelCardSurface =
     "dock-panel-shell rounded-none border border-app-accent/30 bg-app-canvas ";
 
-const dockPanelShell = `relative flex w-full min-w-0 max-w-full flex-col gap-3 min-h-0 h-full max-h-full overflow-hidden ${dockPanelCardSurface} px-4 py-4 sm:px-6 lg:px-8`;
+/** Phone: плотнее; sm+: прежние отступы. min-h-0 + h-full — цепочка для flex scroll body. */
+const dockPanelShell = `relative flex h-full max-h-full min-h-0 w-full min-w-0 max-w-full flex-col gap-2 overflow-hidden ${dockPanelCardSurface} px-3 py-3 sm:gap-3 sm:px-6 sm:py-4 lg:px-8`;
 
 export const dockPanelsDesign = {
     shared: {
         layout: {
             root: dockPanelShell,
-            header: "relative z-[1] shrink-0 space-y-2",
-            headerRow: "flex min-w-0 items-start justify-between gap-3",
+            header: "relative z-[1] shrink-0 space-y-1 sm:space-y-2",
+            headerRow: "flex min-w-0 items-start justify-between gap-2 sm:gap-3",
             title: `font-heading ${shellTypography.scale.heading.section} ${shellColorRoles.accent}`,
             description: `${shellTypography.body.secondaryDescription} ${shellColorRoles.muted}`,
-            body: "relative z-[1] min-h-0 flex-1 touch-pan-y space-y-4 overflow-y-auto overscroll-contain bg-transparent text-xs text-app-canvas-fg sm:text-sm",
-            footer: "relative z-[1] shrink-0 border-t border-app-accent/15 bg-transparent pt-3 mt-1",
+            body: "relative z-[1] min-h-0 flex-1 touch-pan-y space-y-3 overflow-y-auto overscroll-contain bg-transparent text-xs text-app-canvas-fg sm:space-y-4 sm:text-sm",
+            footer: "relative z-[1] mt-0 shrink-0 border-t border-app-accent/15 bg-transparent pt-2 sm:mt-1 sm:pt-3",
         },
         typography: {
             metaLine: "text-[11px] text-app-muted",
@@ -29,7 +30,7 @@ export const dockPanelsDesign = {
                 "mb-2 text-xs font-medium uppercase tracking-wide text-app-muted",
         },
         minWidth0: "min-w-0",
-        contentStack: "space-y-3",
+        contentStack: "space-y-2 sm:space-y-3",
     },
 
     cart: {

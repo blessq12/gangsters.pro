@@ -123,8 +123,8 @@ function handlePanelLeave(el, done) {
         @cancel="cancelDismiss"
     />
 
-    <!-- Bottom dock: panel above horizontal island -->
-    <div :class="chrome.fixedRoot">
+    <!-- Bottom dock: panel above horizontal island. Phone + panel → full-height sheet. -->
+    <div :class="[chrome.fixedRoot, isPanelOpen ? chrome.fixedRootWithPanel : '']">
         <Transition name="bottom-bar" @enter="handleChromeEnter" @leave="handleChromeLeave">
             <div
                 v-if="isDockChromeVisible"

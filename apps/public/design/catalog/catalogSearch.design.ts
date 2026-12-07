@@ -17,7 +17,7 @@ export const catalogSearchDesign = {
         "w-full rounded-none border border-app-border-on-surface bg-app-glass-fill py-2.5 pl-10 pr-10 text-sm text-app-canvas-fg placeholder:text-app-muted transition focus:border-app-accent focus:outline-none focus:ring-1 focus:ring-app-accent/60",
     clearBtn:
         "absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-none text-app-muted transition hover:bg-black/8 hover:text-app-canvas-fg active:rotate-90",
-    body: "min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6",
+    body: "min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain px-4 py-5 sm:px-6",
     bodyInner: "mx-auto w-full max-w-7xl",
     panelHero: "relative mx-auto max-w-lg overflow-hidden py-10 text-center sm:py-16",
     panelGlow: "hidden",
