@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { isStandaloneDisplayMode } from "../application/motionPolicy";
 import { useShellStore } from "./shellStore";
 
 const UI_STORAGE_KEY = "gangsters_ui";
@@ -10,7 +11,12 @@ const DEFAULT_DOCK_BADGES = {
 };
 
 const DESKTOP_MEDIA_QUERY = "(min-width: 768px)"; // Tailwind `md`
+/** Debounce mq change — iOS PWA/Safari flicker не должен remount'ить MainLayout mid-Transition. */
+const DEVICE_MODE_DEBOUNCE_MS = 200;
 let deviceListenerAttached = false;
+/** @type {ReturnType<typeof setTimeout> | null} */
+let deviceModeDebounceTimer = null;
+let deviceModeLockedForStandalone = false;
 
 export const useUiStore = defineStore("ui", {
     state: () => ({
@@ -210,28 +216,54 @@ export const useUiStore = defineStore("ui", {
         /**
          * Определяем вертикаль (mobile/desktop) на старте и при ресайзе.
          * Важно: boundary синхронизируем с Tailwind `md` (768px).
+         * Standalone PWA: первый apply фиксируем — mq flicker не уничтожает layout + Transition.
          */
         initDeviceMode() {
             if (typeof window === "undefined") return;
             const mq = window.matchMedia(DESKTOP_MEDIA_QUERY);
+            const standalone = isStandaloneDisplayMode();
 
-            const apply = () => {
+            const applyNow = () => {
+                if (deviceModeLockedForStandalone) {
+                    return;
+                }
                 this.deviceMode = mq.matches ? "desktop" : "mobile";
+                if (standalone) {
+                    deviceModeLockedForStandalone = true;
+                }
             };
 
-            apply();
+            const applyDebounced = () => {
+                if (deviceModeLockedForStandalone) {
+                    return;
+                }
+                if (deviceModeDebounceTimer != null) {
+                    clearTimeout(deviceModeDebounceTimer);
+                }
+                deviceModeDebounceTimer = setTimeout(() => {
+                    deviceModeDebounceTimer = null;
+                    applyNow();
+                }, DEVICE_MODE_DEBOUNCE_MS);
+            };
+
+            applyNow();
 
             if (deviceListenerAttached) return;
             deviceListenerAttached = true;
 
+            // Standalone: не слушаем mq — layout не переключаем после первого paint.
+            if (standalone) {
+                return;
+            }
+
             // Safari/старые браузеры: используем addListener как fallback.
             if (typeof mq.addEventListener === "function") {
-                mq.addEventListener("change", apply);
+                mq.addEventListener("change", applyDebounced);
                 return;
             }
 
             if (typeof mq.addListener === "function") {
-                mq.addListener(apply);
+                mq.addListener(applyDebounced);
             }
         },
         setDockBadges(partial) {

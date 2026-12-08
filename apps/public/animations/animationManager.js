@@ -247,37 +247,84 @@ export function playTooltipClose(el, onComplete) {
     });
 }
 
+/**
+ * Vue Transition hooks: el может уже быть detached (PWA layout remount / mode out-in).
+ * @param {HTMLElement | null | undefined} el
+ * @returns {boolean}
+ */
+function isPageMotionTargetLive(el) {
+    return Boolean(el && el.isConnected && el.parentNode);
+}
+
+/**
+ * @param {(() => void) | undefined} done
+ * @returns {() => void}
+ */
+function createPageMotionDone(done) {
+    let finished = false;
+    return () => {
+        if (finished) {
+            return;
+        }
+        finished = true;
+        try {
+            done?.();
+        } catch {
+            /* Vue leave уже снят — не роняем PWA */
+        }
+    };
+}
+
 export function playPageEnter(el, done) {
-    if (!el || shouldSkipPageMotion()) {
-        if (el) {
+    const finish = createPageMotionDone(done);
+
+    if (!isPageMotionTargetLive(el) || shouldSkipPageMotion()) {
+        if (isPageMotionTargetLive(el)) {
             el.style.opacity = "1";
         }
-        done?.();
+        finish();
         return;
     }
-    gsap.fromTo(
-        el,
-        { opacity: 0 },
-        {
-            opacity: 1,
-            duration: 0.25,
-            ease: "power2.out",
-            onComplete: done,
-        },
-    );
+
+    try {
+        gsap.killTweensOf(el);
+        gsap.fromTo(
+            el,
+            { opacity: 0 },
+            {
+                opacity: 1,
+                duration: 0.25,
+                ease: "power2.out",
+                onComplete: finish,
+            },
+        );
+    } catch {
+        if (isPageMotionTargetLive(el)) {
+            el.style.opacity = "1";
+        }
+        finish();
+    }
 }
 
 export function playPageLeave(el, done) {
-    if (!el || shouldSkipPageMotion()) {
-        done?.();
+    const finish = createPageMotionDone(done);
+
+    if (!isPageMotionTargetLive(el) || shouldSkipPageMotion()) {
+        finish();
         return;
     }
-    gsap.to(el, {
-        opacity: 0,
-        duration: 0.2,
-        ease: "power2.in",
-        onComplete: done,
-    });
+
+    try {
+        gsap.killTweensOf(el);
+        gsap.to(el, {
+            opacity: 0,
+            duration: 0.2,
+            ease: "power2.in",
+            onComplete: finish,
+        });
+    } catch {
+        finish();
+    }
 }
 
 function playFloatLoop({ elements, options = {} }) {

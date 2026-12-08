@@ -1,5 +1,5 @@
 /**
- * Политика motion: prefers-reduced-motion + weak device.
+ * Политика motion: prefers-reduced-motion + weak device + PWA standalone.
  * Page GSAP урезаем; intro failsafe не трогаем.
  */
 
@@ -11,6 +11,30 @@ export function prefersReducedMotion() {
         return false;
     }
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * Add to Home Screen / display-mode standalone (iOS navigator.standalone).
+ * @returns {boolean}
+ */
+export function isStandaloneDisplayMode() {
+    if (typeof window === "undefined") {
+        return false;
+    }
+    if (typeof window.matchMedia === "function") {
+        try {
+            if (window.matchMedia("(display-mode: standalone)").matches) {
+                return true;
+            }
+            if (window.matchMedia("(display-mode: fullscreen)").matches) {
+                return true;
+            }
+        } catch {
+            /* ignore */
+        }
+    }
+    const nav = typeof navigator !== "undefined" ? navigator : null;
+    return Boolean(nav && "standalone" in nav && nav.standalone);
 }
 
 /**
@@ -33,8 +57,9 @@ export function isWeakMotionDevice() {
 }
 
 /**
+ * JS page Transition hooks: skip GSAP (done сразу) — PWA standalone / reduced / weak.
  * @returns {boolean}
  */
 export function shouldSkipPageMotion() {
-    return prefersReducedMotion() || isWeakMotionDevice();
+    return prefersReducedMotion() || isWeakMotionDevice() || isStandaloneDisplayMode();
 }
