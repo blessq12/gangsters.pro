@@ -23,6 +23,10 @@ const { primaryThumb, imageSrcset, imageObjectPosition } = useCatalogCardView(
 
 const imageSizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw";
 
+const imageStyle = computed(() => ({
+    objectPosition: imageObjectPosition.value || "50% 50%",
+}));
+
 const uiStore = useUiStore();
 const { qtyInCart, isFav, addToCart, incrementCart, decrementCart, toggleFavorite } =
     useProductActions(computed(() => props.product));
@@ -99,7 +103,7 @@ function handleDecrement() {
                 :sizes="imageSrcset ? imageSizes : undefined"
                 alt=""
                 :class="m.img"
-                :style="{ objectPosition: imageObjectPosition || '50% 50%' }"
+                :style="imageStyle"
                 loading="lazy"
                 decoding="async"
                 fetchpriority="low"

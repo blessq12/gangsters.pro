@@ -147,7 +147,7 @@ async function submit() {
                         <input
                             :id="id"
                             v-model="phoneMask.masked"
-                            v-maska:[phoneMaskOptions]="phoneMask"
+                            v-maska="phoneMask"
                             type="tel"
                             placeholder="+7 (___) ___-__-__"
                             :class="[s.input, invalid && invalidClass]"

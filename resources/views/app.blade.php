@@ -5,6 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
     {{-- Shell defaults; SPA перезапишет через usePageHead + apps/public/config/site.js --}}
     <title>Доставка суши и роллов в Томске | Gangster's Sushi</title>
     @include('inc.head-meta')

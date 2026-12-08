@@ -48,6 +48,18 @@ const slides = computed(() => {
         })
         .filter(Boolean);
 });
+
+const autoplayOptions = {
+    delay: 3500,
+    disableOnInteraction: false,
+};
+
+/**
+ * @param {string} objectPosition
+ */
+function objectPositionStyle(objectPosition) {
+    return { objectPosition };
+}
 </script>
 
 <template>
@@ -63,7 +75,7 @@ const slides = computed(() => {
                 :space-between="0"
                 :loop="slides.length > 1"
                 :navigation="slides.length > 1"
-                :autoplay="{ delay: 3500, disableOnInteraction: false }"
+                :autoplay="autoplayOptions"
                 :class="dg.swiper"
             >
                 <SwiperSlide
@@ -75,7 +87,7 @@ const slides = computed(() => {
                         :src="slide.url"
                         :alt="alt ? `${alt} — фото ${index + 1}` : ''"
                         :class="dg.img"
-                        :style="{ objectPosition: slide.objectPosition }"
+                        :style="objectPositionStyle(slide.objectPosition)"
                     />
                 </SwiperSlide>
             </Swiper>
@@ -85,7 +97,7 @@ const slides = computed(() => {
                 :src="slides[0].url"
                 :alt="alt || 'Фото товара'"
                 :class="dg.img"
-                :style="{ objectPosition: slides[0].objectPosition }"
+                :style="objectPositionStyle(slides[0].objectPosition)"
             />
         </div>
     </div>

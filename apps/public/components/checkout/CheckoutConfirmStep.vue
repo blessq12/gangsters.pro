@@ -70,7 +70,7 @@ const commentOpen = ref(Boolean(String(checkoutStore.deliveryInfo?.comment || ""
 const phoneForm = ref({
     phone: formatRuPhoneCanonical(checkoutStore.guestContact.phone),
 });
-const { phoneMask, phoneMaskOptions } = useRuPhoneModel(phoneForm, "phone");
+const { phoneMask } = useRuPhoneModel(phoneForm, "phone");
 
 watch(
     () => phoneForm.value.phone,
@@ -212,7 +212,7 @@ onMounted(() => {
                             <input
                                 :id="id"
                                 v-model="phoneMask.masked"
-                                v-maska:[phoneMaskOptions]="phoneMask"
+                                v-maska="phoneMask"
                                 type="tel"
                                 placeholder="+7 (___) ___-__-__"
                                 :class="[s.primaryField, invalid && invalidClass]"

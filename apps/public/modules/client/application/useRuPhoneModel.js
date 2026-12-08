@@ -6,7 +6,7 @@ import {
     RU_PHONE_MASKA_OPTIONS,
 } from "../../../platform/ruPhone";
 
-/** Стабильные опции для `v-maska:[phoneMaskOptions]` (без masked/unmasked — иначе maska пересоздаёт маску на каждый ввод). */
+/** Стабильные опции maska (mask+tokens). Value директивы — `phoneMask` (options + detail). */
 export const phoneMaskOptions = RU_PHONE_MASKA_OPTIONS;
 
 const ruMask = new Mask({ ...RU_PHONE_MASKA_OPTIONS });
@@ -21,7 +21,7 @@ function digitsToMaskedDisplay(digitsNormalized) {
 /**
  * Поле телефона с Maska v2:
  * - `v-model` на `phoneMask.masked`
- * - директива `v-maska:[phoneMaskOptions]="phoneMask"` (mask+tokens в arg, detail в value)
+ * - директива `v-maska="phoneMask"` (mask+tokens+masked/unmasked в одном value)
  * В форме (`formRef`) в поле `fieldKey` хранится канон +7 (XXX) XXX-XX-XX.
  * @param {import('vue').Ref<Record<string, unknown>>} formRef
  * @param {string} fieldKey

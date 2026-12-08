@@ -17,7 +17,7 @@ import {
     CHECKOUT_WIZARD_STEPS,
     clearCheckoutSessionPayload,
 } from "./application/session";
-import { mapServerWizardStep } from "./application/wizard";
+import { mapServerWizardStep } from "./application/wizardStepMap";
 import { normalizeBenefitsProgress } from "./domain/normalizeCheckoutCart";
 import { normalizeOrderPreview } from "./domain/normalizeOrderPreview";
 import { normalizeCheckoutCartBlock, selectedGiftCartLine } from "./domain/normalizeCheckoutCart";

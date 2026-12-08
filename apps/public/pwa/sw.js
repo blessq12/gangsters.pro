@@ -6,11 +6,29 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-    event.waitUntil(self.clients.claim());
+    event.waitUntil(
+        (async () => {
+            await self.clients.claim();
+        })(),
+    );
 });
 
-self.addEventListener("fetch", () => {
-    // pass-through
+/**
+ * Навигация и документы — всегда network (не кэшируем HTML со старыми @vite hash).
+ * Остальное — pass-through (браузерный HTTP cache / CDN).
+ */
+self.addEventListener("fetch", (event) => {
+    const request = event.request;
+    if (request.method !== "GET") {
+        return;
+    }
+    const accept = request.headers.get("accept") || "";
+    const isDocument =
+        request.mode === "navigate" || accept.includes("text/html");
+    if (!isDocument) {
+        return;
+    }
+    event.respondWith(fetch(request, { cache: "no-store" }));
 });
 
 /**

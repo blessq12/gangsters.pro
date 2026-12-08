@@ -23,6 +23,8 @@ import { formatServerDeliveryLine } from "../domain/checkoutServerMappers";
 import { CHECKOUT_PAYMENT_METHOD_LABELS } from "../domain/checkoutServerMappers";
 import { CHECKOUT_DELIVERY_METHOD_META } from "../domain/checkoutServerMappers";
 
+export { mapServerWizardStep } from "./wizardStepMap";
+
 /**
  * id → dynamic import() only (no static step SFC).
  * Chunks реальны, пока app.js glob не dual-import'ит те же файлы.
@@ -59,14 +61,6 @@ function resolveCheckoutStepComponent(id) {
 
 /** Единый flow: guest и auth отличаются данными, не набором шагов. */
 const CHECKOUT_WIZARD_FLOW = Object.freeze(["upsell", "fulfillment", "confirm"]);
-export function mapServerWizardStep(serverStep) {
-    if (serverStep == null || serverStep === "") return null;
-    if (serverStep === "guest") return "fulfillment";
-    if (["upsell", "fulfillment", "confirm"].includes(serverStep)) return serverStep;
-    return (
-        { delivery: "fulfillment", payment: "fulfillment", drinks: "upsell" }[serverStep] ?? null
-    );
-}
 function resolveWizardFlowSteps(options = {}) {
     return options.includeUpsell === false
         ? Object.freeze(CHECKOUT_WIZARD_FLOW.filter((step) => step !== "upsell"))
