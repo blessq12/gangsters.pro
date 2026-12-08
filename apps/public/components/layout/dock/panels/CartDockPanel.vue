@@ -8,6 +8,7 @@ import { resolveCheckoutDockTitle } from "../../../../modules/checkout/applicati
 import CheckoutWizardHost from "../../../../modules/checkout/application/CheckoutWizardHost.vue";
 import { getCheckoutWizardStep } from "../../../../modules/checkout/application/wizard";
 import { useUiStore } from "../../../../modules/shell/store/uiStore";
+import DockPanelLayout from "../DockPanelLayout.vue";
 
 const uiStore = useUiStore();
 const panels = useAppDesign().components.dockPanels;

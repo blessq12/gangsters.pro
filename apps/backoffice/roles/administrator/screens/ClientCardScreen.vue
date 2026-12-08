@@ -93,7 +93,7 @@ const passwordError = ref("");
 
 const orderColumns = [
     { key: "number", label: "Заказ", width: "140px", truncate: true },
-    { key: "status", label: "Статус", width: "130px" },
+    { key: "status", label: "Статус", width: "130px", truncate: true },
     { key: "total", label: "Сумма", width: "100px", align: "right" },
     { key: "created_at", label: "Создан", width: "170px", truncate: true },
     { key: "actions", label: "", width: "56px", align: "center" },
@@ -559,14 +559,14 @@ onMounted(() => {
                             </UiButton>
                         </template>
 
-                        <ul v-if="addresses.length" class="space-y-3">
+                        <ul v-if="addresses.length" class="min-w-0 space-y-3">
                             <li
                                 v-for="address in addresses"
                                 :key="address.id"
-                                class="space-y-2 border border-bo-border bg-black/20 px-3 py-2"
+                                class="min-w-0 space-y-2 border border-bo-border bg-black/20 px-3 py-2"
                             >
-                                <div class="flex flex-wrap items-center gap-2 text-sm">
-                                    <span class="font-medium text-bo-fg">
+                                <div class="flex min-w-0 flex-wrap items-center gap-2 text-sm">
+                                    <span class="min-w-0 flex-1 truncate font-medium text-bo-fg">
                                         {{ formatAddressLabel(address) }}
                                     </span>
                                     <UiBadge
@@ -575,10 +575,16 @@ onMounted(() => {
                                         text="основной"
                                     />
                                 </div>
-                                <p v-if="address.title" class="text-xs text-bo-muted">
+                                <p
+                                    v-if="address.title"
+                                    class="break-words text-xs text-bo-muted"
+                                >
                                     {{ address.title }}
                                 </p>
-                                <p v-if="address.comment" class="text-xs text-bo-muted">
+                                <p
+                                    v-if="address.comment"
+                                    class="break-words text-xs text-bo-muted"
+                                >
                                     {{ address.comment }}
                                 </p>
                                 <div class="flex flex-wrap gap-1">
@@ -617,9 +623,9 @@ onMounted(() => {
                     </UiCard>
                 </div>
 
-                <div class="min-w-0 overflow-hidden lg:col-span-2">
+                <div class="min-w-0 lg:col-span-2">
                     <UiCard title="История заказов">
-                        <div class="min-w-0 max-w-full overflow-hidden">
+                        <div class="min-w-0 overflow-x-auto">
                         <UiTable
                             :columns="orderColumns"
                             :rows="orders"
@@ -627,10 +633,12 @@ onMounted(() => {
                             @row-click="openOrder"
                         >
                             <template #cell-status="{ value }">
-                                <UiBadge
-                                    :variant="orderStatusVariant(value)"
-                                    :text="orderStatusLabel(value)"
-                                />
+                                <div class="min-w-0 truncate">
+                                    <UiBadge
+                                        :variant="orderStatusVariant(value)"
+                                        :text="orderStatusLabel(value)"
+                                    />
+                                </div>
                             </template>
                             <template #cell-actions="{ row }">
                                 <button

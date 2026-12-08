@@ -2,6 +2,7 @@
 import { storeToRefs } from "pinia";
 import { useAppDesign } from "../../../../design/useAppDesign";
 import { useFavoritesStore } from "../../../../modules/client/store/favoritesStore";
+import DockPanelLayout from "../DockPanelLayout.vue";
 import FavoritesDockItem from "./FavoritesDockItem.vue";
 
 const panels = useAppDesign().components.dockPanels;

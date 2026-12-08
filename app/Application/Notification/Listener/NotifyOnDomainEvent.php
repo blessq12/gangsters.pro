@@ -2,26 +2,26 @@
 
 namespace App\Application\Notification\Listener;
 
+use App\Application\Notification\Event\StaffPushDeliveryRequested;
 use App\Application\Notification\Mapper\DomainEventToNotificationMapper;
+use App\Application\Shared\IntegrationEventPublisher;
 use App\Domain\Core\Order\Event\OrderNoteAdded;
-use App\Domain\Supporting\Notification\Port\PushNotifierPort;
 use App\Domain\Supporting\Notification\Port\RealtimeNotifierPort;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
  * Единственный handler матрицы notification.listen:
- * Domain Event → Mapper → Realtime (best-effort) + Push.
+ * Domain Event → Mapper → Realtime sync (Phase 1) + Push через integration event → queue `push`.
  *
- * Сейчас sync в HTTP (ShouldBroadcastNow + WebPush flush).
- * Перед выносом в queue — замер ops.notify.timing (L10 gate).
+ * Application не знает про Laravel Queue / WebPush flush.
  */
 final class NotifyOnDomainEvent
 {
     public function __construct(
         private readonly DomainEventToNotificationMapper $mapper,
         private readonly RealtimeNotifierPort $realtime,
-        private readonly PushNotifierPort $push,
+        private readonly IntegrationEventPublisher $integrationEvents,
     ) {}
 
     public function handle(object $event): void
@@ -29,7 +29,7 @@ final class NotifyOnDomainEvent
         $handleStarted = hrtime(true);
         $mapped = 0;
         $realtimeMsTotal = 0.0;
-        $pushMsTotal = 0.0;
+        $pushDispatchMsTotal = 0.0;
 
         foreach ($this->mapper->map($event) as $notification) {
             if ($notification->branchId < 1) {
@@ -53,7 +53,7 @@ final class NotifyOnDomainEvent
                 ]);
             }
 
-            // Realtime не валит UseCase / Web Push при падении Reverb.
+            // Phase 1: realtime sync (ShouldBroadcastNow) — BO list latency.
             $realtimeStarted = hrtime(true);
             try {
                 $this->realtime->notify($notification);
@@ -66,13 +66,17 @@ final class NotifyOnDomainEvent
                     'error' => $e->getMessage(),
                 ]);
             }
-            $realtimeMs = ($this->elapsedMs($realtimeStarted));
+            $realtimeMs = $this->elapsedMs($realtimeStarted);
             $realtimeMsTotal += $realtimeMs;
 
-            $pushStarted = hrtime(true);
-            $this->push->notify($notification);
-            $pushMs = $this->elapsedMs($pushStarted);
-            $pushMsTotal += $pushMs;
+            // Push: только publish на шину; delivery в queued listener (queue=push).
+            $pushDispatchMs = 0.0;
+            if (! $notification->silent) {
+                $pushStarted = hrtime(true);
+                $this->integrationEvents->publish(new StaffPushDeliveryRequested($notification));
+                $pushDispatchMs = $this->elapsedMs($pushStarted);
+                $pushDispatchMsTotal += $pushDispatchMs;
+            }
 
             Log::info('ops.notify.timing', [
                 'phase' => 'message',
@@ -83,8 +87,8 @@ final class NotifyOnDomainEvent
                 'order_id' => $notification->orderId,
                 'silent' => $notification->silent,
                 'realtime_ms' => round($realtimeMs, 2),
-                'push_ms' => round($pushMs, 2),
-                'total_ms' => round($realtimeMs + $pushMs, 2),
+                'push_dispatch_ms' => round($pushDispatchMs, 2),
+                'total_ms' => round($realtimeMs + $pushDispatchMs, 2),
             ]);
         }
 
@@ -94,7 +98,7 @@ final class NotifyOnDomainEvent
                 'event' => $event::class,
                 'messages' => $mapped,
                 'realtime_ms' => round($realtimeMsTotal, 2),
-                'push_ms' => round($pushMsTotal, 2),
+                'push_dispatch_ms' => round($pushDispatchMsTotal, 2),
                 'total_ms' => round($this->elapsedMs($handleStarted), 2),
             ]);
         }

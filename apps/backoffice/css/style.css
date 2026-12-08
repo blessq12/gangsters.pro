@@ -45,12 +45,17 @@
 .bo-page {
     box-sizing: border-box;
     width: 100%;
+    min-width: 0;
     max-width: 80rem;
     margin-inline: auto;
     padding-top: var(--bo-page-pad-y);
     padding-right: max(var(--bo-page-pad-x), var(--bo-safe-right));
     padding-bottom: calc(var(--bo-page-pad-y) + var(--bo-safe-bottom));
     padding-left: max(var(--bo-page-pad-x), var(--bo-safe-left));
+}
+
+.bo-table-scroll {
+    min-width: 0;
 }
 
 .bo-page--wide {
@@ -74,17 +79,24 @@
     }
 }
 
-/* Filter/tab/preset chips: горизонтальный свайп, без wrap и page-scroll */
+/* Filter/tab/preset chips: горизонтальный свайп, без wrap и page-scroll.
+   Паттерн как public CatalogCategories rowMobile (cats-scroll). */
 .bo-chip-scroll {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
     gap: 0.5rem;
+    min-width: 0;
     overflow-x: auto;
     overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-x: contain;
-    scrollbar-width: thin;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+.bo-chip-scroll::-webkit-scrollbar {
+    display: none;
 }
 
 .bo-chip-scroll > * {

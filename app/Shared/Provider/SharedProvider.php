@@ -4,10 +4,13 @@ namespace App\Shared\Provider;
 
 use App\Application\Dashboard\Port\DashboardSummaryPort;
 use App\Application\Shared\DomainEventPublisher;
+use App\Application\Shared\IntegrationEventPublisher;
 use App\Infrastructure\Shared\Adapter\EloquentDashboardSummaryPort;
 use App\Infrastructure\Shared\Event\LaravelDomainEventPublisher;
+use App\Infrastructure\Shared\Event\LaravelIntegrationEventPublisher;
 use App\Infrastructure\Shared\Transaction\LaravelTransactionManager;
 use App\Shared\Transaction\TransactionManager;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,6 +20,7 @@ final class SharedProvider extends ServiceProvider
     {
         $this->app->bind(TransactionManager::class, LaravelTransactionManager::class);
         $this->app->bind(DomainEventPublisher::class, LaravelDomainEventPublisher::class);
+        $this->app->bind(IntegrationEventPublisher::class, LaravelIntegrationEventPublisher::class);
         $this->app->bind(DashboardSummaryPort::class, EloquentDashboardSummaryPort::class);
     }
 
@@ -24,6 +28,7 @@ final class SharedProvider extends ServiceProvider
     {
         $this->registerListenMatrix(config('domain_events.listen', []));
         $this->registerListenMatrix(config('notification.listen', []));
+        $this->registerListenMatrix(config('notification.delivery_listen', []));
     }
 
     /**
@@ -42,7 +47,13 @@ final class SharedProvider extends ServiceProvider
 
             foreach ($listeners as $listener) {
                 if (is_string($listener)) {
-                    Event::listen($event, [$listener, 'handle']);
+                    // ShouldQueue → class-string (Laravel CallQueuedListener).
+                    // Иначе [$class, 'handle'] — sync callable.
+                    if (is_a($listener, ShouldQueue::class, true)) {
+                        Event::listen($event, $listener);
+                    } else {
+                        Event::listen($event, [$listener, 'handle']);
+                    }
 
                     continue;
                 }

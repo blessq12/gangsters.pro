@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Broadcast;
  *
  * @param  list<string>  $allowedRoles
  */
+if (! function_exists('backofficeCanJoinOpsChannel')) {
 function backofficeCanJoinOpsChannel(
     EmployeeModel $user,
     int $branchId,
@@ -62,6 +63,7 @@ function backofficeCanJoinOpsChannel(
     }
 
     return false;
+}
 }
 
 Broadcast::channel('branch.{branchId}.ops', function (EmployeeModel $user, int $branchId) {

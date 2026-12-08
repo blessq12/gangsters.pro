@@ -301,17 +301,21 @@ function linesPreview(lines) {
                     />
                     <div
                         v-if="open"
-                        class="absolute z-20 mt-1 max-h-56 w-full overflow-auto border border-bo-border bg-bo-elevated shadow-bo"
+                        class="absolute z-20 mt-1 max-h-56 w-full min-w-0 max-w-full overflow-auto border border-bo-border bg-bo-elevated shadow-bo"
                     >
                         <button
                             v-for="client in hits"
                             :key="String(client.id)"
                             type="button"
-                            class="flex w-full flex-col gap-0.5 px-3 py-2.5 text-left text-sm transition-colors hover:bg-white/[0.06]"
+                            class="flex w-full min-w-0 flex-col gap-0.5 overflow-hidden px-3 py-2.5 text-left text-sm transition-colors hover:bg-white/[0.06]"
                             @click="pick(client)"
                         >
-                            <span class="text-bo-fg">{{ client.name || "Без имени" }}</span>
-                            <span class="text-xs text-bo-muted">{{ client.phone || "—" }}</span>
+                            <span class="truncate text-bo-fg">{{
+                                client.name || "Без имени"
+                            }}</span>
+                            <span class="truncate text-xs text-bo-muted">{{
+                                client.phone || "—"
+                            }}</span>
                         </button>
                     </div>
                 </div>
@@ -335,7 +339,7 @@ function linesPreview(lines) {
         <template v-if="selected">
             <p v-if="detailApi.loading" class="text-xs text-bo-muted">Загрузка истории…</p>
 
-            <div v-else class="min-w-0 space-y-3">
+            <div v-else class="min-w-0 max-w-full space-y-3 overflow-x-hidden">
                 <div class="min-w-0">
                     <p class="mb-1.5 text-xs font-medium uppercase tracking-wide text-bo-muted">
                         Адреса

@@ -2,17 +2,19 @@
 
 namespace App\Infrastructure\Client\Listener;
 
+use App\Application\Client\Event\ClientPushDeliveryRequested;
 use App\Application\Client\Support\ClientOrderStatusLabelRu;
+use App\Application\Shared\IntegrationEventPublisher;
 use App\Domain\Core\Order\Event\OrderStatusChanged;
-use App\Domain\Supporting\Client\Port\ClientPushNotifierPort;
 
 /**
- * Domain OrderStatusChanged → Web Push клиенту (не staff DomainEventToNotificationMapper).
+ * Domain OrderStatusChanged → integration ClientPushDeliveryRequested (queue push).
+ * WebPush flush не в HTTP; delivery — DeliverClientPushOnRequested.
  */
 final class PushClientOrderStatusOnChanged
 {
     public function __construct(
-        private readonly ClientPushNotifierPort $push,
+        private readonly IntegrationEventPublisher $integrationEvents,
     ) {}
 
     public function handle(OrderStatusChanged $event): void
@@ -26,14 +28,17 @@ final class PushClientOrderStatusOnChanged
         $label = ClientOrderStatusLabelRu::format($event->status);
         $title = $number !== '' ? 'Заказ '.$number : 'Заказ';
 
-        $this->push->notifyClient($clientId, [
-            'type' => 'order.status_changed',
-            'title' => $title,
-            'message' => $label,
-            'body' => $label,
-            'order_id' => $event->orderId,
-            'status' => $event->status,
-            'number' => $event->number,
-        ]);
+        $this->integrationEvents->publish(new ClientPushDeliveryRequested(
+            clientId: $clientId,
+            payload: [
+                'type' => 'order.status_changed',
+                'title' => $title,
+                'message' => $label,
+                'body' => $label,
+                'order_id' => $event->orderId,
+                'status' => $event->status,
+                'number' => $event->number,
+            ],
+        ));
     }
 }

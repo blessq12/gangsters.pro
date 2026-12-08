@@ -24,6 +24,7 @@
 
 - Бэкенд: вертикали **Domain / Application / Infrastructure** (`App\Domain\*`, `App\Application\*`, `App\Infrastructure\*`), HTTP + `FormRequest`.
 - **Корзина, избранное, черновик чекаута** — сервер (`/api/shopping`, cookie-сессия, см. `docs/shopping-session-csrf.md`); заказ может собираться из серверной корзины.
+- **Очереди (database):** WebPush staff/client → `push` (after_commit); realtime sync. См. [docs/ops-queues.md](docs/ops-queues.md). Worker: `php artisan queue:work database --queue=push,realtime,mail,sms,default`.
 - Детальные правила для ИИ и разработки: [`.cursor/rules/project-core.mdc`](.cursor/rules/project-core.mdc).
 
 ## Особенности

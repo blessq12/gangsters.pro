@@ -1,12 +1,26 @@
-import { defineAsyncComponent } from "vue";
-import DockPanelAsyncError from "./panels/DockPanelAsyncError.vue";
-import DockPanelAsyncLoading from "./panels/DockPanelAsyncLoading.vue";
+import CartDockPanel from "./panels/CartDockPanel.vue";
+import FavoritesDockPanel from "./panels/FavoritesDockPanel.vue";
+import ProfileDockPanel from "./panels/ProfileDockPanel.vue";
 
-/** @type {Record<string, () => Promise<{ default: import('vue').Component }>>} */
+/**
+ * Панели дока — eager (не defineAsyncComponent).
+ * Async+loadingComponent давал вечный «Загрузка панели…» на cold open
+ * (chunk/remount), без явного error. Catalog не гейтит dock.
+ */
+const DOCK_PANELS = Object.freeze({
+    cart: CartDockPanel,
+    profile: ProfileDockPanel,
+    favorites: FavoritesDockPanel,
+});
+
+/**
+ * Совместимость с idle-prefetch: модули уже в бандле, resolve сразу.
+ * @type {Record<string, () => Promise<{ default: import('vue').Component }>>}
+ */
 export const DOCK_PANEL_LOADERS = {
-    profile: () => import("./panels/ProfileDockPanel.vue"),
-    cart: () => import("./panels/CartDockPanel.vue"),
-    favorites: () => import("./panels/FavoritesDockPanel.vue"),
+    profile: () => Promise.resolve({ default: ProfileDockPanel }),
+    cart: () => Promise.resolve({ default: CartDockPanel }),
+    favorites: () => Promise.resolve({ default: FavoritesDockPanel }),
 };
 
 /**
@@ -19,36 +33,14 @@ const DOCK_META = Object.freeze([
     { id: "favorites", label: "Избранное", iconClass: "mdi-heart-outline" },
 ]);
 
-/**
- * @param {() => Promise<{ default: import('vue').Component }>} loader
- */
-function createDockPanelAsync(loader) {
-    return defineAsyncComponent({
-        loader,
-        loadingComponent: DockPanelAsyncLoading,
-        errorComponent: DockPanelAsyncError,
-        /** Сразу shell, не пустой placeholder. */
-        delay: 0,
-        timeout: 20000,
-        onError(error, retry, fail, attempts) {
-            console.error("dock panel chunk failed", error);
-            if (attempts <= 2) {
-                retry();
-                return;
-            }
-            fail();
-        },
-    });
-}
-
 /** Единый список вкладок дока для мобильной и десктопной разметки. */
 function createDockItems() {
     return DOCK_META.map((meta) => {
-        const load = DOCK_PANEL_LOADERS[meta.id];
-        if (!load) {
-            throw new Error(`createDockItems: no loader for id "${meta.id}"`);
+        const content = DOCK_PANELS[meta.id];
+        if (!content) {
+            throw new Error(`createDockItems: no panel for id "${meta.id}"`);
         }
-        return { ...meta, content: createDockPanelAsync(load) };
+        return { ...meta, content };
     });
 }
 

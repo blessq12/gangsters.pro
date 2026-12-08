@@ -44,8 +44,8 @@ function scheduleIdleTask(task, { timeoutMs = 3000 } = {}) {
 import { DOCK_PANEL_LOADERS } from "../../../components/layout/dock/dockKit";
 
 /**
- * Prefetch chunk'ов панелей дока в idle (не на slow connection).
- * cart + profile + favorites сразу при reveal — без +5s на favorites.
+ * Panels eager в dockKit — prefetch no-op (совместимость вызовов layout).
+ * Не гейтить dock каталогом.
  */
 function prefetchDockPanels(panelIds = Object.keys(DOCK_PANEL_LOADERS)) {
     if (typeof window === "undefined") {

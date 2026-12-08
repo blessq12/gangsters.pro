@@ -1,5 +1,7 @@
 <script setup>
-defineProps({
+import { computed } from "vue";
+
+const props = defineProps({
     columns: { type: Array, required: true },
     rows: { type: Array, default: () => [] },
     loading: { type: Boolean, default: false },
@@ -8,15 +10,36 @@ defineProps({
 });
 
 defineEmits(["row-click"]);
+
+/** Сумма width колонок → min-width таблицы; скролл остаётся в .bo-table-scroll, не на page. */
+const tableMinWidthStyle = computed(() => {
+    let sumPx = 0;
+    for (const col of props.columns) {
+        if (!col?.width) {
+            continue;
+        }
+        const match = String(col.width).match(/^(\d+(?:\.\d+)?)px$/);
+        if (match) {
+            sumPx += Number(match[1]);
+        }
+    }
+    if (sumPx < 1) {
+        return undefined;
+    }
+
+    return { minWidth: `${sumPx}px`, width: "100%" };
+});
 </script>
 
 <template>
     <!-- Единый mobile-подход ops: horizontal scroll + sticky primary col -->
-    <div class="bo-table-scroll w-full max-w-full overflow-x-auto border border-bo-border">
+    <div
+        class="bo-table-scroll min-w-0 w-full max-w-full overflow-x-auto border border-bo-border"
+    >
         <div v-if="loading" class="px-4 py-8 text-center text-sm text-bo-muted sm:px-6 sm:py-12">
             Загрузка…
         </div>
-        <table v-else class="bo-table min-w-full table-fixed text-sm">
+        <table v-else class="bo-table table-fixed text-sm" :style="tableMinWidthStyle">
             <thead class="border-b border-bo-border bg-white/[0.02]">
                 <tr>
                     <th

@@ -120,25 +120,34 @@ function clearSelection() {
             </div>
         </template>
 
+        <!-- Mobile: категории = horizontal chips (как public CatalogCategories), товары = list, не плитки. -->
         <template v-else>
-            <div class="bo-chip-scroll">
-                <button
-                    v-for="category in filteredCategories"
-                    :key="category.id"
-                    type="button"
-                    class="h-9 px-3 text-sm font-medium transition-colors"
-                    :class="
-                        (currentCategory && currentCategory.id) === category.id
-                            ? 'bg-bo-accent text-white'
-                            : 'bg-white/[0.04] text-bo-muted hover:bg-white/[0.08] hover:text-bo-fg'
-                    "
-                    @click="categoryId = category.id"
+            <div class="min-w-0 shrink-0">
+                <div
+                    class="bo-chip-scroll -mx-1 px-1"
+                    role="tablist"
+                    aria-label="Категории меню"
                 >
-                    {{ category.label }}
-                </button>
+                    <button
+                        v-for="category in filteredCategories"
+                        :key="category.id"
+                        type="button"
+                        role="tab"
+                        class="h-9 shrink-0 px-4 text-xs font-medium transition-colors"
+                        :aria-selected="(currentCategory && currentCategory.id) === category.id"
+                        :class="
+                            (currentCategory && currentCategory.id) === category.id
+                                ? 'bg-bo-accent text-white'
+                                : 'bg-white/[0.04] text-bo-muted hover:bg-white/[0.08] hover:text-bo-fg'
+                        "
+                        @click="categoryId = category.id"
+                    >
+                        {{ category.label }}
+                    </button>
+                </div>
             </div>
 
-            <div class="min-h-0 flex-1 overflow-auto">
+            <div class="min-h-0 min-w-0 flex-1 overflow-auto">
                 <div v-if="selectedItem" class="h-full">
                     <BranchMenuProductDetail
                         :item="selectedItem"
@@ -146,14 +155,14 @@ function clearSelection() {
                         @confirm="onConfirm"
                     />
                 </div>
-                <div v-else class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    <BranchMenuProductTile
-                        v-for="item in resultItems"
-                        :key="item.key"
-                        :item="item"
-                        @open="openItem"
-                    />
-                </div>
+                <ul
+                    v-else
+                    class="divide-y divide-bo-border border border-bo-border bg-bo-field/30"
+                >
+                    <li v-for="item in resultItems" :key="item.key" class="min-w-0">
+                        <BranchMenuProductTile :item="item" dense @open="openItem" />
+                    </li>
+                </ul>
             </div>
         </template>
     </div>

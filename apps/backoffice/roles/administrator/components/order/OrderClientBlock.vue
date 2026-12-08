@@ -23,7 +23,7 @@ defineEmits([
 
 <template>
     <UiCard title="Клиент">
-        <div class="min-w-0">
+        <div class="min-w-0 max-w-full overflow-x-hidden">
             <dl v-if="readonly" class="grid min-w-0 gap-3">
                 <div class="min-w-0">
                     <dt class="text-xs uppercase tracking-wide text-bo-muted">Имя</dt>

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from "vue";
 import { useAppDesign } from "../../../../design/useAppDesign";
 import { useUserStore } from "../../../../modules/client/store/userStore";
+import DockPanelLayout from "../DockPanelLayout.vue";
 import {
     PROFILE_TAB_ADDRESSES,
     PROFILE_TAB_EDIT,
