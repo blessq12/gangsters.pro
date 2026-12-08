@@ -43,10 +43,9 @@ function scheduleIdleTask(task, { timeoutMs = 3000 } = {}) {
 
 import { DOCK_PANEL_LOADERS } from "../../../components/layout/dock/dockKit";
 
-const PRIORITY_DOCK_PANEL_IDS = ["cart", "profile"];
-
 /**
  * Prefetch chunk'ов панелей дока в idle (не на slow connection).
+ * cart + profile + favorites сразу при reveal — без +5s на favorites.
  */
 function prefetchDockPanels(panelIds = Object.keys(DOCK_PANEL_LOADERS)) {
     if (typeof window === "undefined") {
@@ -63,15 +62,8 @@ function prefetchDockPanels(panelIds = Object.keys(DOCK_PANEL_LOADERS)) {
 
 export function scheduleIdlePrefetchDockPanels() {
     scheduleIdleTask(() => {
-        prefetchDockPanels(PRIORITY_DOCK_PANEL_IDS);
+        prefetchDockPanels(["cart", "profile", "favorites"]);
     });
-
-    scheduleIdleTask(
-        () => {
-            prefetchDockPanels(["favorites"]);
-        },
-        { timeoutMs: 5000 },
-    );
 }
 
 import { useCatalogStore } from "../../catalog/store";

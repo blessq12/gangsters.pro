@@ -196,7 +196,9 @@ final class ClientController extends Controller
     public function favorites(Request $request, GetClientFavoritesUseCase $useCase): JsonResponse
     {
         try {
-            return response()->json($useCase->execute($this->clientId($request)));
+            return response()->json([
+                'favorites' => $useCase->execute($this->clientId($request)),
+            ]);
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 404);
         }

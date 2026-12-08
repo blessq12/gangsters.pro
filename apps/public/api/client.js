@@ -134,27 +134,4 @@ export async function logoutClientRequest() {
     return response.data;
 }
 
-export function buildMergeGuestFavoritesPayload(items = []) {
-    if (!Array.isArray(items)) {
-        return { items: [] };
-    }
-
-    return {
-        items: items
-            .map((item) => {
-                const productId = Number(item?.productId ?? item?.productSnapshot?.id) || 0;
-                if (productId <= 0) {
-                    return null;
-                }
-
-                const snapshot = item?.productSnapshot ?? {};
-                return {
-                    product_id: productId,
-                    product_name: snapshot.name ? String(snapshot.name) : null,
-                    price_rub: Number(snapshot.price) || 0,
-                    weight: snapshot.weight ?? null,
-                };
-            })
-            .filter(Boolean),
-    };
-}
+export { buildMergeGuestFavoritesPayload } from "../modules/client/application/favoritesContract";

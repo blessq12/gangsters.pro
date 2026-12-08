@@ -7,53 +7,16 @@ import {
     removeClientFavoriteRequest,
     toggleClientFavoriteRequest,
 } from "../../../api/client";
-import { buildMergeGuestFavoritesPayload } from "../../../api/client";
+import {
+    buildMergeGuestFavoritesPayload,
+    buildToggleFavoritePayload,
+    extractFavoritesList,
+    normalizeFavoritesList,
+    normalizeProductSnapshot,
+} from "../application/favoritesContract";
 import { isAxiosUnauthorized } from "../../../platform/mapApiError";
 
 const FAVORITES_STORAGE_KEY = "gangsters_favorites";
-
-function normalizeProductSnapshot(product) {
-    if (!product || typeof product !== "object") {
-        return null;
-    }
-
-    return {
-        id: product.id ?? null,
-        name: product.name || "",
-        price: Number(product.price) || 0,
-        weight: product.weight ?? null,
-    };
-}
-
-function normalizeFavoritesList(list) {
-    if (!Array.isArray(list)) return [];
-
-    return list
-        .map((item) => {
-            if (!item || typeof item !== "object") return null;
-            const productId = item.productId ?? item.productSnapshot?.id ?? null;
-            if (!productId) return null;
-            return {
-                productId: Number(productId),
-                productSnapshot: normalizeProductSnapshot({
-                    id: productId,
-                    ...(item.productSnapshot || {}),
-                }),
-            };
-        })
-        .filter(Boolean);
-}
-
-function readJsonLocalStorage(key) {
-    if (typeof window === "undefined") return null;
-    try {
-        const raw = window.localStorage.getItem(key);
-        if (!raw) return null;
-        return JSON.parse(raw);
-    } catch {
-        return null;
-    }
-}
 
 function isAuthenticatedClient() {
     const userStore = useUserStore();
@@ -82,7 +45,16 @@ export const useFavoritesStore = defineStore("favorites", {
                 return;
             }
 
-            const parsed = readJsonLocalStorage(FAVORITES_STORAGE_KEY);
+            const parsed = (() => {
+                try {
+                    const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+                    if (!raw) return null;
+                    return JSON.parse(raw);
+                } catch {
+                    return null;
+                }
+            })();
+
             if (parsed && Array.isArray(parsed.items)) {
                 this.applyLocalSnapshot(parsed.items);
             }
@@ -121,16 +93,18 @@ export const useFavoritesStore = defineStore("favorites", {
             });
         },
 
-        buildTogglePayload(product) {
-            if (!product || typeof product !== "object") {
-                return {};
+        /** Применить favorites из ответа API, если они есть. */
+        reconcileFromResponse(data) {
+            const list = extractFavoritesList(data);
+            if (list == null) {
+                return false;
             }
+            this.applyServerSnapshot(list);
+            return true;
+        },
 
-            return {
-                name: product.name ?? "",
-                price: Number(product.price) || 0,
-                weight: product.weight ?? null,
-            };
+        buildTogglePayload(product) {
+            return buildToggleFavoritePayload(product);
         },
 
         toggleLocalFavorite(product) {
@@ -174,9 +148,7 @@ export const useFavoritesStore = defineStore("favorites", {
             this.error = null;
             try {
                 const data = await fetchClientFavoritesRequest();
-                if (data?.favorites) {
-                    this.applyServerSnapshot(data.favorites);
-                }
+                this.reconcileFromResponse(data);
             } catch (error) {
                 if (isAxiosUnauthorized(error)) {
                     // Не трогаем клиентскую сессию из избранного — auth живёт в userStore/profile.
@@ -198,7 +170,16 @@ export const useFavoritesStore = defineStore("favorites", {
                 return;
             }
 
-            const guestItems = readJsonLocalStorage(FAVORITES_STORAGE_KEY)?.items;
+            const guestItems = (() => {
+                if (typeof window === "undefined") return null;
+                try {
+                    const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY);
+                    if (!raw) return null;
+                    return JSON.parse(raw)?.items;
+                } catch {
+                    return null;
+                }
+            })();
             const localItems =
                 Array.isArray(guestItems) && guestItems.length > 0 ? guestItems : this.items;
 
@@ -209,9 +190,7 @@ export const useFavoritesStore = defineStore("favorites", {
                     const data = await mergeGuestFavoritesRequest(
                         buildMergeGuestFavoritesPayload(localItems),
                     );
-                    if (data?.favorites) {
-                        this.applyServerSnapshot(data.favorites);
-                    }
+                    this.reconcileFromResponse(data);
                 } else {
                     await this.syncFromServer();
                 }
@@ -242,6 +221,9 @@ export const useFavoritesStore = defineStore("favorites", {
                 return;
             }
 
+            const snapshotBefore = this.items.map((item) => ({ ...item }));
+            this.toggleLocalFavorite(product);
+
             this.loading = true;
             this.error = null;
             try {
@@ -249,10 +231,9 @@ export const useFavoritesStore = defineStore("favorites", {
                     productId,
                     this.buildTogglePayload(product),
                 );
-                if (data?.favorites) {
-                    this.applyServerSnapshot(data.favorites);
-                }
+                this.reconcileFromResponse(data);
             } catch (e) {
+                this.applyLocalSnapshot(snapshotBefore);
                 console.error("toggleFavorite", e);
                 this.error = e?.response?.data?.message || "Не удалось обновить избранное.";
                 throw e;
@@ -269,14 +250,16 @@ export const useFavoritesStore = defineStore("favorites", {
                 return;
             }
 
+            const snapshotBefore = this.items.map((item) => ({ ...item }));
+            this.removeLocalFavorite(productId);
+
             this.loading = true;
             this.error = null;
             try {
                 const data = await removeClientFavoriteRequest(productId);
-                if (data?.favorites) {
-                    this.applyServerSnapshot(data.favorites);
-                }
+                this.reconcileFromResponse(data);
             } catch (e) {
+                this.applyLocalSnapshot(snapshotBefore);
                 console.error("removeFavorite", e);
                 this.error = e?.response?.data?.message || "Не удалось обновить избранное.";
                 throw e;
