@@ -66,6 +66,19 @@ export const catalogDesign = {
         sectionsStack: "space-y-7",
         sectionTitle:
             "mb-4 text-xl font-bold uppercase tracking-wider text-app-accent sm:text-2xl sm:mb-5",
+        /** Скелетон до hasLoaded — perceived wait без decode img. */
+        skeletonStack: "space-y-7",
+        skeletonSectionTitle: "mb-4 h-6 w-40 animate-pulse rounded bg-black/10",
+        skeletonGridMobile: "grid grid-cols-1 gap-4",
+        skeletonGridDesktop: "grid grid-cols-3 gap-5 lg:grid-cols-4",
+        skeletonCard: "overflow-hidden rounded-none border border-black/5 bg-app-glass-fill/40",
+        skeletonCardMedia: "aspect-[4/3] w-full animate-pulse bg-black/10",
+        skeletonCardBody: "space-y-2 p-3",
+        skeletonCardLine: "h-3 animate-pulse rounded bg-black/10",
+        skeletonCardLineShort: "h-3 w-2/3 animate-pulse rounded bg-black/10",
+        categorySkeletonRow:
+            "flex min-w-0 gap-2 overflow-hidden py-1 [-ms-overflow-style:none] [scrollbar-width:none]",
+        categorySkeletonPill: "h-9 w-24 shrink-0 animate-pulse rounded-full bg-black/10",
     },
 
     cards: catalogCardsDesign,

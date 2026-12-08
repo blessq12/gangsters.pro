@@ -9,6 +9,7 @@ import { useAppBootstrap } from "./modules/shell/application/useAppBootstrap";
 import ClosedForOrdersModal from "./components/company/ClosedForOrdersModal.vue";
 import SiteConsentNotice from "./components/layout/SiteConsentNotice.vue";
 import CatalogSearchLayer from "./components/catalog/CatalogSearchLayer.vue";
+import ScrollToTopButton from "./components/ui/ScrollToTopButton.vue";
 
 const uiStore = useUiStore();
 const appBootstrap = useAppBootstrap();

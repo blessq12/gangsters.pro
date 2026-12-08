@@ -9,9 +9,13 @@ const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appRoot, "../..");
 
 /**
- * Vendor chunks for the public SPA only.
+ * Vendor chunks (public SPA).
+ * Checkout steps / CartCheckoutBody — только dynamic import(); не клеить в manualChunks.
  */
 function manualChunks(id) {
+    if (id.includes("/components/catalog/CatalogSearch")) {
+        return "catalog-search";
+    }
     if (!id.includes("node_modules")) {
         return undefined;
     }
@@ -41,6 +45,9 @@ function manualChunks(id) {
     }
     if (id.includes("node_modules/axios")) {
         return "axios";
+    }
+    if (id.includes("node_modules/laravel-echo") || id.includes("node_modules/pusher-js")) {
+        return "echo";
     }
     return "vendor-misc";
 }
@@ -73,7 +80,7 @@ export default defineConfig({
     },
     resolve: {
         alias: {
-            vue: "vue/dist/vue.esm-bundler.js",
+            // runtime-only: SFCs компилит @vitejs/plugin-vue; runtime template в коде нет.
             "@public": appRoot,
         },
     },

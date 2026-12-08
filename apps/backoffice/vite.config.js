@@ -8,7 +8,15 @@ import { fileURLToPath } from "node:url";
 const appRoot = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(appRoot, "../..");
 
+/**
+ * Vendor-only manualChunks.
+ * Do not force-merge role screens into one role-* chunk (breaks route-level import()).
+ * Screens stay as separate chunks from () => import(...).
+ */
 function manualChunks(id) {
+    if (!id.includes("node_modules")) {
+        return undefined;
+    }
     if (
         id.includes("node_modules/@tiptap/") ||
         id.includes("node_modules/prosemirror") ||
@@ -18,19 +26,34 @@ function manualChunks(id) {
     ) {
         return "vendor-tiptap";
     }
-    if (id.includes("/roles/courier/")) {
-        return "role-courier";
+    if (id.includes("node_modules/vue-router")) {
+        return "vendor-vue-router";
     }
-    if (id.includes("/roles/production/")) {
-        return "role-production";
+    if (id.includes("node_modules/pinia")) {
+        return "vendor-pinia";
     }
-    if (id.includes("/roles/owner/")) {
-        return "role-owner";
+    if (id.includes("node_modules/vue/") || id.includes("node_modules/@vue/")) {
+        return "vendor-vue";
     }
-    if (id.includes("/roles/administrator/")) {
-        return "role-administrator";
+    if (id.includes("node_modules/vue-toastification")) {
+        return "vendor-toast";
     }
-    return undefined;
+    if (id.includes("node_modules/laravel-echo") || id.includes("node_modules/pusher-js")) {
+        return "vendor-echo";
+    }
+    if (id.includes("node_modules/@vuepic/vue-datepicker")) {
+        return "vendor-datepicker";
+    }
+    if (id.includes("node_modules/vuedraggable") || id.includes("node_modules/sortablejs")) {
+        return "vendor-dnd";
+    }
+    if (id.includes("node_modules/maska")) {
+        return "vendor-maska";
+    }
+    if (id.includes("node_modules/axios")) {
+        return "vendor-axios";
+    }
+    return "vendor-misc";
 }
 
 export default defineConfig({

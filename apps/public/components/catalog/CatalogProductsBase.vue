@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { useAppDesign } from "../../design/useAppDesign";
+import { markPerf, measurePerf } from "../../modules/shell/application/perfMarks";
 
 const props = defineProps({
     sections: {
@@ -48,6 +49,37 @@ const gridClass = computed(() => {
 });
 const isDesktopCardCompact = computed(() => props.variant === "desktop" && props.cardsPerRow === 4);
 
+const skeletonGridClass = computed(() =>
+    props.variant === "desktop" ? dp.skeletonGridDesktop : dp.skeletonGridMobile,
+);
+
+const skeletonSectionCount = computed(() => (props.variant === "desktop" ? 2 : 2));
+const skeletonCardCount = computed(() => (props.variant === "desktop" ? 6 : 4));
+
+let painted = false;
+
+function markCatalogPaintOnce() {
+    if (painted || props.loading || !props.sections.length) {
+        return;
+    }
+    painted = true;
+    markPerf("catalog_paint");
+    measurePerf("intro_to_catalog_paint", "intro_done", "catalog_paint");
+    measurePerf("dock_to_catalog_paint", "dock_ready", "catalog_paint");
+}
+
+onMounted(() => {
+    markPerf("catalog_mount");
+    markCatalogPaintOnce();
+});
+
+watch(
+    () => [props.loading, props.sections.length],
+    () => {
+        markCatalogPaintOnce();
+    },
+);
+
 defineExpose({
     sectionsRoot: containerRef,
 });
@@ -55,7 +87,27 @@ defineExpose({
 
 <template>
     <div :class="dp.root">
-        <div v-if="loading" :class="dp.loading">
+        <div v-if="loading && !sections.length" :class="dp.skeletonStack" aria-busy="true">
+            <p :class="dp.loading" class="sr-only">{{ loadingCopy }}</p>
+            <section v-for="sectionIndex in skeletonSectionCount" :key="`sk-${sectionIndex}`">
+                <div :class="dp.skeletonSectionTitle" />
+                <div :class="skeletonGridClass">
+                    <div
+                        v-for="cardIndex in skeletonCardCount"
+                        :key="`sk-${sectionIndex}-${cardIndex}`"
+                        :class="dp.skeletonCard"
+                    >
+                        <div :class="dp.skeletonCardMedia" />
+                        <div :class="dp.skeletonCardBody">
+                            <div :class="dp.skeletonCardLine" />
+                            <div :class="dp.skeletonCardLineShort" />
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div v-else-if="loading" :class="dp.loading">
             {{ loadingCopy }}
         </div>
 
@@ -133,5 +185,17 @@ defineExpose({
 .catalog-section {
     content-visibility: auto;
     contain-intrinsic-size: auto 28rem;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
 }
 </style>

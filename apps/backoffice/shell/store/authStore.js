@@ -1,4 +1,5 @@
 import { defineStore } from "pinia";
+import { useToast as useVueToast } from "vue-toastification";
 import { request } from "../../http/transport";
 import { setAuthPin } from "../../api/auth.js";
 import { remove as removeRoster, touchIfPresent, upsertFromEmployee } from "../deviceAccountRoster.js";
@@ -10,6 +11,15 @@ import {
     persistBackofficeAuthToken,
 } from "../authToken";
 import { revokePushSubscriptionOnLogout } from "../push/revokePushSubscription.js";
+
+/** Clear без import useToast.js — иначе dual static/dynamic + цикл authStore↔useToast. */
+function clearToastsSafe() {
+    try {
+        useVueToast().clear();
+    } catch {
+        /* toast plugin ещё не готов */
+    }
+}
 
 function normalizeRoles(employee) {
     if (!employee || typeof employee !== "object") {
@@ -232,13 +242,7 @@ export const useAuthStore = defineStore("backoffice-auth", {
         },
         async logout() {
             this.loggingOut = true;
-            // dynamic: без цикла authStore ↔ useToast
-            try {
-                const { useToast } = await import("../composables/useToast.js");
-                useToast().clear();
-            } catch {
-                /* toast plugin ещё не готов */
-            }
+            clearToastsSafe();
             const hadToken = Boolean(getBackofficeAuthToken());
             try {
                 if (hadToken) {
@@ -260,12 +264,7 @@ export const useAuthStore = defineStore("backoffice-auth", {
                 this.employee = null;
                 this.activeRole = null;
                 this.pinReadyNotice = false;
-                try {
-                    const { useToast } = await import("../composables/useToast.js");
-                    useToast().clear();
-                } catch {
-                    /* noop */
-                }
+                clearToastsSafe();
                 this.loggingOut = false;
             }
         },

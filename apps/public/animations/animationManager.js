@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted } from "vue";
 import { gsap } from "gsap";
+import { shouldSkipPageMotion } from "../modules/shell/application/motionPolicy";
 
 /** Тайминг входа основного блока навбара (см. useEnterSlide в AppNavbar*). */
 const NAVBAR_ENTER_DELAY = 0.8;
@@ -247,6 +248,13 @@ export function playTooltipClose(el, onComplete) {
 }
 
 export function playPageEnter(el, done) {
+    if (!el || shouldSkipPageMotion()) {
+        if (el) {
+            el.style.opacity = "1";
+        }
+        done?.();
+        return;
+    }
     gsap.fromTo(
         el,
         { opacity: 0 },
@@ -260,6 +268,10 @@ export function playPageEnter(el, done) {
 }
 
 export function playPageLeave(el, done) {
+    if (!el || shouldSkipPageMotion()) {
+        done?.();
+        return;
+    }
     gsap.to(el, {
         opacity: 0,
         duration: 0.2,

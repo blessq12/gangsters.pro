@@ -11,7 +11,12 @@ import { useCatalogStore } from "../modules/catalog/store";
 import { useThemeStore } from "../modules/shell/store/themeStore";
 import { useUiStore } from "../modules/shell/store/uiStore";
 import { useUserStore } from "../modules/client/store/userStore";
-import { scheduleIdlePrefetchDockPanels } from "../modules/shell/application/useAppBootstrap";
+import BaseModal from "../components/ui/BaseModal.vue";
+import {
+    scheduleDeferredClientSideEffects,
+    scheduleIdlePrefetchCheckoutWizard,
+    scheduleIdlePrefetchDockPanels,
+} from "../modules/shell/application/useAppBootstrap";
 
 const sh = useAppDesign().components.layoutShell;
 
@@ -44,8 +49,10 @@ const {
         if (isHome()) {
             uiStore.setShowBottomNav(true);
         }
-        // Prefetch панелей от reveal dock — не от catalog.fetchAll.
+        // Prefetch панелей / wizard + deferred Echo/WebPush — не от catalog.fetchAll.
         scheduleIdlePrefetchDockPanels();
+        scheduleIdlePrefetchCheckoutWizard();
+        scheduleDeferredClientSideEffects();
     },
 });
 
@@ -89,8 +96,8 @@ watch(
 onMounted(() => {
     shellStore.markDataLoading();
 
-    // Порядок: intro → dock → catalog UI (лента на Home после dockReady).
-    // fetchAll/content — фон; dock не ждёт hasLoaded / decode img / mount карточек.
+    // intro → dock; лента каталога монтируется независимо (скелетон параллельно).
+    // fetchAll/content — фон; dock не ждёт hasLoaded / decode img.
     if (!catalogStore.hasLoaded && !catalogStore.loading) {
         void catalogStore.fetchAll();
     }

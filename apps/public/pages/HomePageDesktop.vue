@@ -1,15 +1,13 @@
 <script setup>
 import { computed, nextTick, ref, unref, watch } from "vue";
-import { storeToRefs } from "pinia";
 import { useCatalogPageModel } from "../modules/catalog/application/models";
 import { useCatalogSearch } from "../modules/catalog/application/search";
 import { useCatalogCategoryScrollSpy } from "../modules/catalog/application/useCatalogCategoryScrollSpy";
 import { useAppDesign } from "../design/useAppDesign";
-import { useShellStore } from "../modules/shell/store/shellStore";
 
 const d = useAppDesign().components.pages.home.desktop;
+const dp = useAppDesign().components.catalog.products;
 const { openSearch } = useCatalogSearch();
-const { dockReady } = storeToRefs(useShellStore());
 
 const {
     showProductDetailModal,
@@ -25,6 +23,10 @@ const {
 
 const categoryBarRef = ref(null);
 const productsCompRef = ref(null);
+
+const showCategorySkeleton = computed(
+    () => Boolean(loading.value) && (categoryTabs.value?.length ?? 0) === 0,
+);
 
 const barRef = computed(() => {
     const bar = categoryBarRef.value;
@@ -49,7 +51,7 @@ function onCategoryChange(id) {
 }
 
 watch(
-    [menuSections, loading, dockReady],
+    [menuSections, loading],
     async () => {
         await nextTick();
         reconnect();
@@ -72,7 +74,11 @@ watch(
                 </div>
             </header>
 
+            <div v-if="showCategorySkeleton" :class="dp.categorySkeletonRow" aria-hidden="true">
+                <div v-for="n in 6" :key="`cat-sk-${n}`" :class="dp.categorySkeletonPill" />
+            </div>
             <CatalogCategoriesBase
+                v-else
                 ref="categoryBarRef"
                 v-model="selectedCategoryId"
                 :categories="categoryTabs"
@@ -88,9 +94,8 @@ watch(
                 <CatalogViewControlsDesktop v-model:cards-per-row="desktopCardsPerRow" />
             </div>
 
-            <!-- Лента после dock: mount карточек не блокирует intro/dock. -->
+            <!-- Лента не ждёт dockReady: скелетон/карточки параллельно intro. -->
             <CatalogProductsBase
-                v-if="dockReady"
                 ref="productsCompRef"
                 :sections="menuSections"
                 :loading="loading"

@@ -1,4 +1,4 @@
-import { computed, ref, watch } from "vue";
+import { computed, defineAsyncComponent, ref, watch } from "vue";
 import { useFormFieldErrors } from "../../../platform/useFormFieldErrors";
 import { CONSENT_PERSONAL_DATA_REQUIRED_MESSAGE } from "../../../platform/consentPersonalData";
 import { validateRuPhoneForSubmit } from "../../../platform/ruPhone";
@@ -22,12 +22,41 @@ import { useCheckoutDeliveryStep } from "./delivery";
 import { formatServerDeliveryLine } from "../domain/checkoutServerMappers";
 import { CHECKOUT_PAYMENT_METHOD_LABELS } from "../domain/checkoutServerMappers";
 import { CHECKOUT_DELIVERY_METHOD_META } from "../domain/checkoutServerMappers";
-import CheckoutCartStep from "../../../components/checkout/CheckoutCartStep.vue";
-import CheckoutUpsellStep from "../../../components/checkout/CheckoutUpsellStep.vue";
-import CheckoutGuestStep from "../../../components/checkout/CheckoutGuestStep.vue";
-import CheckoutFulfillmentStep from "../../../components/checkout/CheckoutFulfillmentStep.vue";
-import CheckoutConfirmStep from "../../../components/checkout/CheckoutConfirmStep.vue";
-import CheckoutSuccessStep from "../../../components/checkout/CheckoutSuccessStep.vue";
+
+/**
+ * id → dynamic import() only (no static step SFC).
+ * Chunks реальны, пока app.js glob не dual-import'ит те же файлы.
+ *
+ * @type {Readonly<Record<string, () => Promise<{ default: import('vue').Component }>>>}
+ */
+const CHECKOUT_STEP_LOADERS = Object.freeze({
+    cart: () => import("../../../components/checkout/CheckoutCartStep.vue"),
+    upsell: () => import("../../../components/checkout/CheckoutUpsellStep.vue"),
+    guest: () => import("../../../components/checkout/CheckoutGuestStep.vue"),
+    fulfillment: () => import("../../../components/checkout/CheckoutFulfillmentStep.vue"),
+    confirm: () => import("../../../components/checkout/CheckoutConfirmStep.vue"),
+    success: () => import("../../../components/checkout/CheckoutSuccessStep.vue"),
+});
+
+/** @type {Map<string, import('vue').Component>} */
+const checkoutStepComponents = new Map();
+
+/**
+ * @param {string} id
+ * @returns {import('vue').Component|null}
+ */
+function resolveCheckoutStepComponent(id) {
+    const loader = CHECKOUT_STEP_LOADERS[id];
+    if (!loader) {
+        return null;
+    }
+    let component = checkoutStepComponents.get(id);
+    if (!component) {
+        component = defineAsyncComponent(loader);
+        checkoutStepComponents.set(id, component);
+    }
+    return component;
+}
 
 const CHECKOUT_WIZARD_FLOW_GUEST = Object.freeze(["upsell", "guest", "fulfillment", "confirm"]);
 const CHECKOUT_WIZARD_FLOW_AUTH = Object.freeze(["upsell", "fulfillment", "confirm"]);
@@ -70,64 +99,38 @@ function defineCheckoutWizardStep(definition) {
         hint: definition.hint ?? null,
     });
 }
-const stepsById = new Map([
-    [
-        "cart",
-        defineCheckoutWizardStep({
-            id: "cart",
-            component: CheckoutCartStep,
-            title: CHECKOUT_WIZARD_GROUPS.cart,
-            hint: CHECKOUT_WAITER_LINES.cart,
-        }),
-    ],
-    [
-        "upsell",
-        defineCheckoutWizardStep({
-            id: "upsell",
-            component: CheckoutUpsellStep,
-            title: CHECKOUT_WIZARD_GROUPS.upsell,
-            hint: CHECKOUT_WAITER_LINES.upsell,
-        }),
-    ],
-    [
-        "guest",
-        defineCheckoutWizardStep({
-            id: "guest",
-            component: CheckoutGuestStep,
-            title: CHECKOUT_WIZARD_GROUPS.guest,
-            hint: CHECKOUT_WAITER_LINES.guest,
-        }),
-    ],
-    [
-        "fulfillment",
-        defineCheckoutWizardStep({
-            id: "fulfillment",
-            component: CheckoutFulfillmentStep,
-            title: CHECKOUT_WIZARD_GROUPS.fulfillment,
-            hint: CHECKOUT_WAITER_LINES.fulfillment,
-        }),
-    ],
-    [
-        "confirm",
-        defineCheckoutWizardStep({
-            id: "confirm",
-            component: CheckoutConfirmStep,
-            title: CHECKOUT_WIZARD_GROUPS.confirm,
-            hint: CHECKOUT_WAITER_LINES.confirm,
-        }),
-    ],
-    [
-        "success",
-        defineCheckoutWizardStep({
-            id: "success",
-            component: CheckoutSuccessStep,
-            title: CHECKOUT_WIZARD_GROUPS.success,
-            hint: CHECKOUT_WAITER_LINES.success,
-        }),
-    ],
-]);
+/** @type {Readonly<Record<string, { title: string, hint: string|null }>>} */
+const CHECKOUT_STEP_META = Object.freeze({
+    cart: { title: CHECKOUT_WIZARD_GROUPS.cart, hint: CHECKOUT_WAITER_LINES.cart },
+    upsell: { title: CHECKOUT_WIZARD_GROUPS.upsell, hint: CHECKOUT_WAITER_LINES.upsell },
+    guest: { title: CHECKOUT_WIZARD_GROUPS.guest, hint: CHECKOUT_WAITER_LINES.guest },
+    fulfillment: {
+        title: CHECKOUT_WIZARD_GROUPS.fulfillment,
+        hint: CHECKOUT_WAITER_LINES.fulfillment,
+    },
+    confirm: { title: CHECKOUT_WIZARD_GROUPS.confirm, hint: CHECKOUT_WAITER_LINES.confirm },
+    success: { title: CHECKOUT_WIZARD_GROUPS.success, hint: CHECKOUT_WAITER_LINES.success },
+});
+
+/**
+ * @param {string|null|undefined} id
+ * @returns {{ id: string, component: import('vue').Component, title: string, hint: string|null }|null}
+ */
 export function getCheckoutWizardStep(id) {
-    return id ? (stepsById.get(id) ?? null) : null;
+    if (!id || typeof id !== "string") {
+        return null;
+    }
+    const meta = CHECKOUT_STEP_META[id];
+    const component = resolveCheckoutStepComponent(id);
+    if (!meta || !component) {
+        return null;
+    }
+    return defineCheckoutWizardStep({
+        id,
+        component,
+        title: meta.title,
+        hint: meta.hint,
+    });
 }
 
 function useCheckoutWizard({

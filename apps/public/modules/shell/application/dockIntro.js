@@ -5,12 +5,13 @@ import {
     revealShellMainContent,
     scheduleDockRevealAfterIntro,
 } from "../../../animations/animationManager";
+import { markPerf, measurePerf } from "./perfMarks";
 import { useShellStore } from "../store/shellStore";
 
 /**
- * Порядок shell: intro → dock (bottomBarReady / revealDock) → catalog UI (лента на Home
- * монтируется после dockReady). bottomBarReady / showBottomNav НЕ зависят от
- * catalog.hasLoaded, decode img и GSAP карточек меню.
+ * Порядок shell: intro → dock (bottomBarReady / revealDock).
+ * Лента каталога на Home монтируется независимо (скелетон/данные параллельно).
+ * bottomBarReady / showBottomNav НЕ зависят от catalog.hasLoaded / decode img.
  *
  * @param {{ themeStore?: { syncThemeColorFromCanvas: () => void }, onDockReveal?: () => void }} [options]
  */
@@ -47,6 +48,8 @@ export function useShellIntroDockTimeline({ themeStore, onDockReveal } = {}) {
 
         bottomBarReady.value = true;
         shellStore.revealDock();
+        markPerf("dock_ready");
+        measurePerf("intro_to_dock", "intro_done", "dock_ready");
         onDockReveal?.();
     }
 
@@ -54,6 +57,7 @@ export function useShellIntroDockTimeline({ themeStore, onDockReveal } = {}) {
         showIntro.value = false;
         themeStore?.syncThemeColorFromCanvas?.();
         shellStore.completeIntro();
+        markPerf("intro_done");
 
         dockRevealTimer = scheduleDockRevealAfterIntro(() => {
             dockRevealTimer = null;
@@ -100,6 +104,7 @@ export function useShellIntroDockTimeline({ themeStore, onDockReveal } = {}) {
                 showIntro.value = false;
                 themeStore?.syncThemeColorFromCanvas?.();
                 shellStore.completeIntro();
+                markPerf("intro_done");
             }
             revealDockNow();
         }, INTRO_DOCK_FAILSAFE_MS);
@@ -119,6 +124,7 @@ export function useShellIntroDockTimeline({ themeStore, onDockReveal } = {}) {
         revealShellMainContent(mainRef.value);
         showIntro.value = false;
         shellStore.completeIntro();
+        markPerf("intro_done");
         revealDockNow();
     }
 

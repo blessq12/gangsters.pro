@@ -46,13 +46,22 @@ app.use(Toast, {
 app.directive("maska", vMaska);
 
 /**
- * The following block of code may be used to automatically register your
- * Vue components. It will recursively scan this directory for the Vue
- * components and automatically register them with their "basename".
+ * Auto-register только компоненты без static dual-import.
+ * Исключения: checkout steps, dock panels, App-sync (Consent/Search/Closed), FormField/BaseModal.
  */
-
 const vueModules = {
-    ...import.meta.glob("./components/**/*.vue"),
+    ...import.meta.glob([
+        "./components/**/*.vue",
+        "!./components/checkout/**",
+        "!./components/layout/dock/**",
+        "!./components/company/ClosedForOrdersModal.vue",
+        "!./components/layout/SiteConsentNotice.vue",
+        "!./components/catalog/CatalogSearchLayer.vue",
+        "!./components/catalog/CatalogSearchResults.vue",
+        "!./components/ui/FormField.vue",
+        "!./components/ui/BaseModal.vue",
+        "!./components/ui/ScrollToTopButton.vue",
+    ]),
     ...import.meta.glob("./layouts/SecondaryPageLayout.vue"),
 };
 
@@ -64,12 +73,6 @@ Object.entries(vueModules).forEach(([path, loader]) => {
     app.component(name, defineAsyncComponent(loader));
 });
 
-/**
- * Finally, we will attach the application instance to a HTML element with
- * an "id" attribute of "app". This element is included with the "auth"
- * scaffolding. Otherwise, you will need to add an element yourself.
- */
-
 router.isReady().then(() => {
     applyPageHead(router.currentRoute.value);
 });
@@ -79,9 +82,9 @@ registerPwa();
 
 document.querySelectorAll("input, textarea").forEach(function (input) {
     input.addEventListener("focus", function () {
-        document.body.style.zoom = "1"; // Prevent zoom
+        document.body.style.zoom = "1";
     });
     input.addEventListener("blur", function () {
-        document.body.style.zoom = ""; // Reset zoom
+        document.body.style.zoom = "";
     });
 });
