@@ -135,11 +135,10 @@ onUnmounted(() => {
             <div ref="mainRef" :class="sh.mobile.mainContainer">
                 <router-view v-slot="{ Component, route: viewRoute }">
                     <Transition
-                        mode="out-in"
                         @enter="(el, done) => playPageEnter(el, done)"
                         @leave="(el, done) => playPageLeave(el, done)"
                     >
-                        <div :key="viewRoute.fullPath">
+                        <div v-if="Component" :key="viewRoute.fullPath">
                             <component :is="Component" />
                         </div>
                     </Transition>
