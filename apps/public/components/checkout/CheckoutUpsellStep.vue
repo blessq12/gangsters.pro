@@ -97,12 +97,13 @@ async function decrementProduct(productId) {
             v-for="entry in accompanyingSections"
             :key="`accompanying:${entry.category?.id ?? entry.category?.slug}`"
             :title="entry.category?.name ?? ''"
+            variant="quiet"
         >
             <ul class="space-y-2">
                 <li
                     v-for="product in entry.products"
                     :key="`accompanying-item:${product.id}`"
-                    :class="s.offerCard"
+                    :class="s.offerCardQuiet"
                 >
                     <img
                         v-if="thumbUrl(product)"
@@ -121,11 +122,18 @@ async function decrementProduct(productId) {
                             }}{{ formatPrice(unitPriceRub(product)) }} ₽
                         </p>
                     </div>
-                    <div :class="c.qtyBar">
+                    <button
+                        v-if="paidQty(product.id) <= 0"
+                        type="button"
+                        :class="s.offerAddBtn"
+                        @click="incrementProduct(product)"
+                    >
+                        Добавить
+                    </button>
+                    <div v-else :class="c.qtyBar">
                         <button
                             type="button"
                             :class="c.qtyBtn"
-                            :disabled="paidQty(product.id) <= 0"
                             @click="decrementProduct(product.id)"
                         >
                             –

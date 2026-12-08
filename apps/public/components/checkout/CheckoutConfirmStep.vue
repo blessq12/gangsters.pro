@@ -1,20 +1,28 @@
 <script setup>
-import { computed, onMounted } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
 import { storeToRefs } from "pinia";
 import { useAppDesign } from "../../design/useAppDesign";
+import { useRuPhoneModel } from "../../modules/client/application/useRuPhoneModel";
 import { useCheckoutFlowContext } from "../../modules/checkout/application/flowContext";
 import {
     CHECKOUT_LOADING_LABELS,
     CHECKOUT_NAV_LABELS,
 } from "../../modules/checkout/application/session";
-import { CHECKOUT_DELIVERY_METHOD_META } from "../../modules/checkout/domain/checkoutServerMappers";
+import {
+    CHECKOUT_DELIVERY_COMMENT_MAX,
+    CHECKOUT_DELIVERY_METHOD_META,
+} from "../../modules/checkout/domain/checkoutServerMappers";
 import {
     formatServerDeliveryLine,
     formatServerPaymentLine,
 } from "../../modules/checkout/domain/checkoutServerMappers";
 import { useCheckoutStore } from "../../modules/checkout/store";
+import { useUserStore } from "../../modules/client/store/userStore";
 import { useOrderPreview } from "../../modules/checkout/application/preview";
 import { useCheckoutNavTotal } from "../../modules/checkout/application/preview";
+import { CONSENT_PERSONAL_DATA_LABEL } from "../../platform/consentPersonalData";
+import { formatRuPhoneCanonical } from "../../platform/ruPhone";
+import FormField from "../ui/FormField.vue";
 import CheckoutOrderReview from "./CheckoutOrderReview.vue";
 import CheckoutPromoStrip from "./CheckoutPromoStrip.vue";
 import CheckoutSection from "./CheckoutSection.vue";
@@ -30,21 +38,53 @@ const c = chk.cart;
 
 const {
     checkoutState,
+    goToCart,
     goToFulfillment,
-    goToGuest,
     goToConfirmBack,
     handleConfirmOrder,
     confirmLoading,
     confirmError,
     canConfirmOrder,
+    setDeliveryComment,
+    setConsentPersonalData,
+    setGuestContact,
 } = useCheckoutFlowContext();
 
 const checkoutStore = useCheckoutStore();
-const { formedClient, formedDelivery, formedPayment } = storeToRefs(checkoutStore);
+const userStore = useUserStore();
+const { formedDelivery, formedPayment } = storeToRefs(checkoutStore);
 const { previewLoading } = useOrderPreview();
 const { navTotalLabel } = useCheckoutNavTotal();
 
-const { formatPrice, formatPhone, isGuestCheckout } = checkoutState;
+const { formatPrice, guestFieldErrors, consentPersonalData, isAuthenticated } = checkoutState;
+
+const commentOpen = ref(Boolean(String(checkoutStore.deliveryInfo?.comment || "").trim()));
+
+const phoneForm = ref({
+    phone: formatRuPhoneCanonical(checkoutStore.guestContact.phone),
+});
+const { phoneMask, phoneMaskOptions } = useRuPhoneModel(phoneForm, "phone");
+
+watch(
+    () => phoneForm.value.phone,
+    (digits) => {
+        const formatted = formatRuPhoneCanonical(digits);
+        const cur = checkoutStore.guestContact.phone;
+        if (formatted && formatted !== cur) {
+            setGuestContact({ phone: formatted });
+        }
+    },
+);
+
+watch(
+    () => checkoutStore.guestContact.phone,
+    (p) => {
+        const formatted = formatRuPhoneCanonical(p);
+        if (formatted && formatted !== phoneForm.value.phone) {
+            phoneForm.value.phone = formatted;
+        }
+    },
+);
 
 const deliveryMethodLabel = computed(() => {
     const method = formedDelivery.value?.method;
@@ -65,30 +105,41 @@ const deliveryAddressLine = computed(() => {
 
 const paymentLine = computed(() => formatServerPaymentLine(formedPayment.value, formatPrice));
 
-const clientName = computed(() => {
-    const name = String(formedClient.value?.name || "").trim();
-    return name || "—";
-});
-
-const clientPhone = computed(() => {
-    const phone = formedClient.value?.phone;
-    return phone ? formatPhone(String(phone)) : "—";
-});
-
-const deliveryComment = computed(() => {
-    const comment = formedDelivery.value?.comment;
-    return typeof comment === "string" && comment.trim() !== "" ? comment.trim() : null;
-});
-
 const personsLabel = computed(() => {
-    const persons = Number(formedDelivery.value?.persons);
+    const persons = Number(
+        checkoutStore.deliveryInfo?.persons ?? formedDelivery.value?.persons,
+    );
     if (!Number.isFinite(persons) || persons < 1) {
         return null;
     }
     return String(Math.trunc(persons));
 });
 
+const scheduleLabel = computed(() => {
+    const raw = String(checkoutStore.deliveryInfo?.scheduledAt || "").trim();
+    if (!raw) {
+        return "Ближайшее";
+    }
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) {
+        return raw;
+    }
+    return date.toLocaleString("ru-RU", {
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+});
+
 onMounted(() => {
+    if (
+        isAuthenticated.value &&
+        !String(checkoutStore.guestContact?.phone || "").trim() &&
+        String(userStore.profile?.phone || "").trim()
+    ) {
+        setGuestContact({ phone: formatRuPhoneCanonical(userStore.profile.phone) });
+    }
     if (checkoutStore.hasCartItems) {
         void checkoutStore.recompute();
     }
@@ -102,14 +153,14 @@ onMounted(() => {
                 {{ CHECKOUT_LOADING_LABELS.orderRecalc }}
             </p>
 
-            <CheckoutSection title="Состав" variant="form">
+            <CheckoutSection title="Состав" variant="quiet">
                 <CheckoutOrderReview />
             </CheckoutSection>
 
-            <CheckoutSection title="Получение" variant="form">
-                <div :class="cf.summaryList">
+            <CheckoutSection title="Заказ" variant="quiet">
+                <div :class="cf.reviewList">
                     <CheckoutSummaryRow
-                        label="Способ"
+                        label="Получение"
                         :value="deliveryMethodLabel"
                         @edit="goToFulfillment"
                     />
@@ -120,49 +171,85 @@ onMounted(() => {
                         @edit="goToFulfillment"
                     />
                     <CheckoutSummaryRow
-                        v-if="personsLabel"
-                        label="Персон"
-                        :value="personsLabel"
+                        label="Время"
+                        :value="scheduleLabel"
                         @edit="goToFulfillment"
                     />
                     <CheckoutSummaryRow
-                        v-if="deliveryComment"
-                        label="Пожелания"
-                        :value="deliveryComment"
-                        :show-edit="false"
-                    />
-                </div>
-            </CheckoutSection>
-
-            <CheckoutSection title="Оплата" variant="form">
-                <CheckoutSummaryRow label="Способ" :value="paymentLine" @edit="goToFulfillment" />
-            </CheckoutSection>
-
-            <CheckoutSection title="Контакт" variant="form">
-                <div :class="cf.summaryList">
-                    <CheckoutSummaryRow
-                        label="Имя"
-                        :value="clientName"
-                        :show-edit="isGuestCheckout"
-                        @edit="goToGuest"
+                        label="Оплата"
+                        :value="paymentLine"
+                        @edit="goToFulfillment"
                     />
                     <CheckoutSummaryRow
-                        label="Телефон"
-                        :value="clientPhone"
-                        :show-edit="isGuestCheckout"
-                        @edit="goToGuest"
+                        v-if="personsLabel"
+                        label="Персон"
+                        :value="personsLabel"
+                        @edit="goToCart"
                     />
                 </div>
             </CheckoutSection>
 
             <CheckoutPromoStrip variant="confirm" />
 
-            <CheckoutSection title="Сумма" variant="form">
-                <CheckoutTotalsBlock depth="full" surface="light" :wrap-section="false" />
-            </CheckoutSection>
+            <div :class="cf.submitAnchor">
+                <CheckoutSection title="Телефон" variant="quiet">
+                    <FormField :error="guestFieldErrors.get('phone')">
+                        <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
+                            <input
+                                :id="id"
+                                v-model="phoneMask.masked"
+                                v-maska:[phoneMaskOptions]="phoneMask"
+                                type="tel"
+                                placeholder="+7 (___) ___-__-__"
+                                :class="[s.primaryField, invalid && invalidClass]"
+                                :aria-invalid="ariaInvalid"
+                                :aria-describedby="describedBy"
+                            />
+                        </template>
+                    </FormField>
+                </CheckoutSection>
 
-            <div v-if="confirmError" :class="s.errorBanner">
-                {{ confirmError }}
+                <CheckoutSection title="Комментарий" variant="quiet">
+                    <button
+                        type="button"
+                        :class="s.expandRowBtn"
+                        @click="commentOpen = !commentOpen"
+                    >
+                        <span>{{ commentOpen ? "Скрыть" : "Добавить комментарий" }}</span>
+                        <span :class="s.expandRowChevronMuted">
+                            {{ commentOpen ? "▴" : "▾" }}
+                        </span>
+                    </button>
+                    <textarea
+                        v-if="commentOpen"
+                        rows="2"
+                        :class="s.secondaryField"
+                        placeholder="Пожелания к заказу"
+                        :maxlength="CHECKOUT_DELIVERY_COMMENT_MAX"
+                        :value="checkoutStore.deliveryInfo.comment"
+                        @input="setDeliveryComment($event.target.value)"
+                    />
+                </CheckoutSection>
+
+                <CheckoutSection title="Сумма" variant="quiet">
+                    <CheckoutTotalsBlock depth="full" surface="light" :wrap-section="false" />
+                </CheckoutSection>
+
+                <FormField error-size="xs" :error="guestFieldErrors.get('consent_personal_data')">
+                    <template #default>
+                        <label :class="s.checkboxLabelRow">
+                            <AppCheckbox
+                                :model-value="consentPersonalData"
+                                @update:model-value="setConsentPersonalData"
+                            />
+                            <span>{{ CONSENT_PERSONAL_DATA_LABEL }}</span>
+                        </label>
+                    </template>
+                </FormField>
+
+                <div v-if="confirmError" :class="s.errorBanner">
+                    {{ confirmError }}
+                </div>
             </div>
         </div>
 

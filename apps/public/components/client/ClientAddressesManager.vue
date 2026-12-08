@@ -193,9 +193,6 @@ function useAddress(id) {
                         </button>
                     </div>
                 </div>
-                <p v-if="address.comment" :class="ad.commentLine">
-                    {{ address.comment }}
-                </p>
             </div>
         </div>
 

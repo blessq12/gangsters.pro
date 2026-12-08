@@ -5,6 +5,7 @@ import { useAppDesign } from "../../design/useAppDesign";
 import { resolveGiftSelectionRequired } from "../../modules/checkout/application/preview";
 import { useCheckoutStore } from "../../modules/checkout/store";
 import { useUiStore } from "../../modules/shell/store/uiStore";
+import BaseModal from "../ui/BaseModal.vue";
 import GiftCandidateCard from "./GiftCandidateCard.vue";
 
 const chk = useAppDesign().components.checkout;

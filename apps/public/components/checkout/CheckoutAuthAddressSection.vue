@@ -53,19 +53,16 @@ function formatAddressLine(address) {
 </script>
 
 <template>
-    <CheckoutSection v-if="!hasAddresses" title="Куда доставить" variant="form">
+    <CheckoutSection v-if="!hasAddresses" title="Куда" variant="form">
         <p :class="s.introMuted">Сохраним адрес в аккаунте для следующих заказов.</p>
 
         <CheckoutAddressFormFields
-            show-comment
-            comment-placeholder="Заметка к адресу в профиле (необязательно)"
             show-default-checkbox
             :street="newAddressForm.street"
             :house="newAddressForm.house"
             :entrance="newAddressForm.entrance"
             :floor="newAddressForm.floor"
             :apartment="newAddressForm.apartment"
-            :comment="newAddressForm.comment"
             :make-default="newAddressForm.make_default"
             :latitude="newAddressForm.latitude"
             :longitude="newAddressForm.longitude"
@@ -83,7 +80,6 @@ function formatAddressLine(address) {
             @update:entrance="newAddressForm.entrance = $event"
             @update:floor="newAddressForm.floor = $event"
             @update:apartment="newAddressForm.apartment = $event"
-            @update:comment="newAddressForm.comment = $event"
             @update:make-default="newAddressForm.make_default = $event"
             @apply-suggestion="applyNewAddressSuggestion"
             @clear-coords="clearNewAddressCoords"
@@ -106,7 +102,7 @@ function formatAddressLine(address) {
         </button>
     </CheckoutSection>
 
-    <CheckoutSection v-else title="Куда доставить">
+    <CheckoutSection v-else title="Куда" variant="quiet">
         <FormField :error="deliveryFieldErrors.get('selectedAddress')">
             <template #default>
                 <div :class="o.listStack">
@@ -147,14 +143,12 @@ function formatAddressLine(address) {
             <Transition name="checkout-fade">
                 <div v-if="isNewAddressOpen" :class="[s.newAddressWrap, s.sectionInset]">
                     <CheckoutAddressFormFields
-                        show-comment
                         show-default-checkbox
                         :street="newAddressForm.street"
                         :house="newAddressForm.house"
                         :entrance="newAddressForm.entrance"
                         :floor="newAddressForm.floor"
                         :apartment="newAddressForm.apartment"
-                        :comment="newAddressForm.comment"
                         :make-default="newAddressForm.make_default"
                         :latitude="newAddressForm.latitude"
                         :longitude="newAddressForm.longitude"
@@ -172,7 +166,6 @@ function formatAddressLine(address) {
                         @update:entrance="newAddressForm.entrance = $event"
                         @update:floor="newAddressForm.floor = $event"
                         @update:apartment="newAddressForm.apartment = $event"
-                        @update:comment="newAddressForm.comment = $event"
                         @update:make-default="newAddressForm.make_default = $event"
                         @apply-suggestion="applyNewAddressSuggestion"
                         @clear-coords="clearNewAddressCoords"

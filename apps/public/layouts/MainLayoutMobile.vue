@@ -11,6 +11,8 @@ import { useCatalogStore } from "../modules/catalog/store";
 import { useThemeStore } from "../modules/shell/store/themeStore";
 import { useUiStore } from "../modules/shell/store/uiStore";
 import { useUserStore } from "../modules/client/store/userStore";
+import GiftSelectionModal from "../components/checkout/GiftSelectionModal.vue";
+import SizePickerModal from "../components/catalog/SizePickerModal.vue";
 import BaseModal from "../components/ui/BaseModal.vue";
 import {
     scheduleDeferredClientSideEffects,

@@ -4,6 +4,7 @@ import { useUserStore } from "../../client/store/userStore";
 import { useContentStore } from "../../content/store";
 import { fetchCheckoutContextRequest, placeOrderRequest } from "../../../api/order";
 import {
+    buildClientOrderNotePayload,
     buildClientPayload,
     buildDeliveryPayload,
     buildPaymentPayload,
@@ -28,7 +29,6 @@ export const CHECKOUT_LOADING_LABELS = Object.freeze({
 export const CHECKOUT_WIZARD_GROUPS = {
     cart: "Корзина",
     upsell: "Добавьте ещё",
-    guest: "Как с тобой связаться",
     fulfillment: "Куда и как",
     confirm: "Почти готово",
     success: "Готово",
@@ -37,7 +37,6 @@ export const CHECKOUT_WIZARD_GROUPS = {
 export const CHECKOUT_WAITER_LINES = Object.freeze({
     cart: "",
     upsell: "Удобно добавить к заказу сейчас — всё приедет вместе",
-    guest: "Вход сохраняет контакты и адреса — следующее оформление быстрее",
     fulfillment: "Способ оплаты и получение заказа",
     confirm: "Проверьте состав, получение и оплату",
     success: "Заказ принят. Готовим",
@@ -49,7 +48,6 @@ export const CHECKOUT_NAV_LABELS = Object.freeze({
     next: "Далее",
     upsellPrimary: "Продолжить",
     upsellSkip: "Без дополнений",
-    guestPrimary: "Продолжить как гость",
     confirm: "Отправить заказ",
     success: "В меню",
     authLink: "Уже есть аккаунт? Войти",
@@ -69,7 +67,6 @@ const CHECKOUT_SESSION_KEY = "gangsters_order_draft_v1";
 export const CHECKOUT_WIZARD_STEPS = [
     "cart",
     "upsell",
-    "guest",
     "fulfillment",
     "confirm",
     "success",
@@ -201,12 +198,8 @@ function resolveCheckoutPreviewAddress(store) {
         return null;
     }
 
-    const isGuest = Boolean(store.guestContact?.name && store.guestContact?.phone);
-    if (isGuest) {
-        return null;
-    }
-
     const userStore = useUserStore();
+    // Гость: адрес из deliveryInfo; auth: выбранный адрес профиля.
     if (!userStore.token || userStore.selectedAddressId == null) {
         return null;
     }
@@ -298,9 +291,7 @@ function buildCheckoutIntent(store, selectedAddress = null, options = {}) {
     });
 
     const clientId = resolveRegisteredClientId(store, options);
-    const isGuest = Boolean(
-        options.isGuest || (store.guestContact?.name && store.guestContact?.phone),
-    );
+    const isGuest = Boolean(options.isGuest || clientId == null);
 
     const userStore = useUserStore();
     const clientPayload = buildClientPayload(store, {
@@ -317,6 +308,7 @@ function buildCheckoutIntent(store, selectedAddress = null, options = {}) {
 
     const coords = resolveCoords(selectedAddress, store);
     const giftProductId = Number(store.promotions?.freeRollGiftProductId) || 0;
+    const clientOrderNote = buildClientOrderNotePayload(store);
 
     return {
         branch_id: useContentStore().selectedBranchId,
@@ -324,15 +316,15 @@ function buildCheckoutIntent(store, selectedAddress = null, options = {}) {
         delivery_method: deliveryPayload?.method ?? store.deliveryInfo.method ?? "courier",
         client: clientPayload,
         address: deliveryPayload?.address ?? null,
-        delivery_comment: deliveryPayload?.comment,
         persons: deliveryPayload?.persons ?? normalizePersonsCount(store.deliveryInfo?.persons),
-        scheduled_at: deliveryPayload?.scheduled_at,
+        scheduled_at: deliveryPayload?.scheduled_at ?? null,
         payment_method: paymentPayload?.method ?? "cash",
         change_from_rubles: paymentPayload?.change_from_rubles,
         latitude: coords.latitude,
         longitude: coords.longitude,
         gift_product_id: giftProductId > 0 ? giftProductId : null,
         complement_selections: buildComplementSelections(store),
+        ...(clientOrderNote ? { client_order_note: clientOrderNote } : {}),
     };
 }
 

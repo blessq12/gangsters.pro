@@ -7,6 +7,7 @@ import { storeToRefs } from "pinia";
 import { useContentStore } from "../../modules/content/store";
 import { hasDocumentBody } from "../../platform/document";
 import { useAppDesign } from "../../design/useAppDesign";
+import BaseModal from "./BaseModal.vue";
 
 const contentStore = useContentStore();
 const { promotions, loading } = storeToRefs(contentStore);

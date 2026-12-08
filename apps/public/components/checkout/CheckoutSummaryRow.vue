@@ -27,16 +27,15 @@ const r = useAppDesign().components.checkout.summaryRow;
 
 <template>
     <div :class="r.row">
-        <div :class="r.body">
-            <p :class="r.label">
-                {{ label }}
-            </p>
-            <p :class="r.value">
-                {{ value }}
-            </p>
-        </div>
+        <p :class="r.label">
+            {{ label }}
+        </p>
+        <p :class="r.value">
+            {{ value }}
+        </p>
         <button v-if="showEdit" type="button" :class="r.editLink" @click="emit('edit')">
             {{ editLabel }}
         </button>
+        <span v-else />
     </div>
 </template>

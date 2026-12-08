@@ -70,7 +70,6 @@ export function useCheckoutDeliveryStep({
         entrance: "",
         floor: "",
         apartment: "",
-        comment: "",
         make_default: true,
         latitude: null,
         longitude: null,
@@ -228,6 +227,38 @@ export function useCheckoutDeliveryStep({
         checkoutIntent.setDeliveryInfo({
             persons: normalizePersonsCount(persons),
         });
+    }
+
+    /**
+     * @param {string|null|undefined} scheduledAt ISO/строка или null (ближайшее)
+     */
+    function setDeliveryScheduledAt(scheduledAt) {
+        const raw = scheduledAt == null ? null : String(scheduledAt).trim();
+        checkoutIntent.setDeliveryInfo({
+            scheduledAt: raw !== "" ? raw : null,
+        });
+        deliveryFieldErrors.clearField("scheduled_at");
+    }
+
+    function validateScheduledAtStep() {
+        deliveryFieldErrors.clearField("scheduled_at");
+        const raw = checkoutIntent.deliveryInfo?.scheduledAt;
+        if (raw == null || String(raw).trim() === "") {
+            return true;
+        }
+        const parsed = Date.parse(String(raw));
+        if (!Number.isFinite(parsed)) {
+            deliveryFieldErrors.setFieldError("scheduled_at", "Укажи корректное время предзаказа.");
+            return false;
+        }
+        if (parsed <= Date.now()) {
+            deliveryFieldErrors.setFieldError(
+                "scheduled_at",
+                "Время предзаказа должно быть в будущем.",
+            );
+            return false;
+        }
+        return true;
     }
 
     function patchGuestAddressDraft(partial) {
@@ -397,7 +428,6 @@ export function useCheckoutDeliveryStep({
                 entrance: newAddressForm.value.entrance || null,
                 floor: newAddressForm.value.floor || null,
                 apartment: newAddressForm.value.apartment || null,
-                comment: newAddressForm.value.comment || null,
                 make_default: newAddressForm.value.make_default,
                 lat: newAddressForm.value.latitude,
                 lng: newAddressForm.value.longitude,
@@ -421,7 +451,6 @@ export function useCheckoutDeliveryStep({
                 entrance: "",
                 floor: "",
                 apartment: "",
-                comment: "",
                 make_default: true,
                 latitude: null,
                 longitude: null,
@@ -468,6 +497,8 @@ export function useCheckoutDeliveryStep({
         toggleNewAddressOpen,
         setDeliveryComment,
         setDeliveryPersons,
+        setDeliveryScheduledAt,
+        validateScheduledAtStep,
         patchGuestAddressDraft,
         applyGuestSuggestion,
         clearGuestCoords,

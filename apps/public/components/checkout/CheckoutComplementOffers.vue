@@ -12,7 +12,6 @@ import { useCheckoutStore } from "../../modules/checkout/store";
 import CheckoutSection from "./CheckoutSection.vue";
 
 const chk = useAppDesign().components.checkout;
-const c = chk.cart;
 const s = chk.shared;
 
 const { checkoutState } = useCheckoutFlowContext();
@@ -21,8 +20,14 @@ const { formatPrice } = checkoutState;
 const catalogStore = useCatalogStore();
 const cartStore = useCheckoutStore();
 const { complementProducts } = storeToRefs(catalogStore);
-const { complementLines, hasCartItems, hasRollsInCart, complement, showComplementProgress } =
-    useOrderPreview();
+const {
+    complementLines,
+    hasCartItems,
+    hasRollsInCart,
+    complement,
+    showComplementProgress,
+    complementLabel,
+} = useOrderPreview();
 
 const entitledSetCount = computed(() => Number(complement.value?.entitledSetCount) || 0);
 
@@ -52,18 +57,18 @@ const showApproachProgress = computed(
         hasCartItems.value &&
         showComplementProgress.value &&
         !hasEntitledComplementSet.value &&
-        hasRollsInCart.value &&
-        complementRows.value.length === 0,
+        hasRollsInCart.value,
 );
 
-const showBlock = computed(() => complementRows.value.length > 0 || showApproachProgress.value);
+const showBlock = computed(
+    () => complementRows.value.length > 0 || showApproachProgress.value,
+);
 
 function paidQty(row) {
     return cartStore.cartQuantityByProduct(row.id);
 }
 
 function selectedFreeQty(row) {
-    // Selection + уже сформированные free-линии (авто max до sync).
     const fromSelection = cartStore.complementSelectionQty(row.id);
     const fromFormed = Number(row.freeQty) || 0;
     return Math.max(fromSelection, fromFormed);
@@ -124,7 +129,6 @@ async function incrementProduct(row) {
 }
 
 async function decrementProduct(row) {
-    // Сначала платные (бьют в сумму), бесплатные — только после обнуления paid.
     if (paidQty(row) > 0) {
         await cartStore.decrementCart(row.id);
         return;
@@ -137,46 +141,46 @@ async function decrementProduct(row) {
 </script>
 
 <template>
-    <CheckoutSection v-if="showBlock">
-        <ul v-if="complementRows.length > 0" :class="s.offerCardGrid">
+    <CheckoutSection v-if="showBlock" title="Комплект" variant="quiet">
+        <p v-if="showApproachProgress && complementLabel" :class="s.complementProgress">
+            {{ complementLabel }}
+        </p>
+
+        <ul v-if="complementRows.length > 0" :class="s.complementTable">
             <li
                 v-for="row in complementRows"
                 :key="`complement-offer:${row.id}`"
-                :class="s.offerCardCompact"
+                :class="s.complementRow"
             >
-                <div :class="s.offerCardBody">
-                    <div :class="s.offerCardTitleRow">
-                        <p :class="[s.offerCardTitle, 'min-w-0 flex-1']">
-                            {{ row.name }}
-                        </p>
-                        <span v-if="showFreeBadge(row)" :class="s.offerFreeBadge">0 ₽</span>
-                        <span v-else-if="paidBadgeLabel(row)" :class="s.offerPaidBadge">
-                            {{ paidBadgeLabel(row) }}
-                        </span>
-                        <span v-else-if="unitPriceRub(row) > 0" :class="s.offerPaidBadge">
-                            {{ formatPrice(unitPriceRub(row)) }} ₽
-                        </span>
-                    </div>
-                </div>
+                <p :class="s.complementName">
+                    {{ row.name }}
+                </p>
+                <span v-if="showFreeBadge(row)" :class="s.offerFreeBadge">0 ₽</span>
+                <span v-else-if="paidBadgeLabel(row)" :class="s.offerPaidBadge">
+                    {{ paidBadgeLabel(row) }}
+                </span>
+                <span v-else-if="unitPriceRub(row) > 0" :class="s.offerPaidBadge">
+                    {{ formatPrice(unitPriceRub(row)) }} ₽
+                </span>
 
                 <div
                     v-if="canIncrement(row) || displayQty(row) > 0"
-                    :class="[c.qtyBar, 'shrink-0']"
+                    :class="s.qtyBarDense"
                 >
                     <button
                         type="button"
-                        :class="c.qtyBtn"
+                        :class="s.qtyBtnDense"
                         :disabled="!canDecrement(row)"
                         @click="decrementProduct(row)"
                     >
                         –
                     </button>
-                    <span :class="c.qtyLabel">
+                    <span :class="s.qtyLabelDense">
                         {{ displayQty(row) }}
                     </span>
                     <button
                         type="button"
-                        :class="c.qtyBtn"
+                        :class="s.qtyBtnDense"
                         :disabled="!canIncrement(row)"
                         @click="incrementProduct(row)"
                     >

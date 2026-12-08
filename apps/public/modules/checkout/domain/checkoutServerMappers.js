@@ -103,35 +103,23 @@ export function buildClientPayload(
     store,
     { clientId = null, isGuest = false, profile = null } = {},
 ) {
-    if (clientId != null) {
-        const name = String(profile?.name || store.guestContact?.name || "").trim();
-        const phone = String(profile?.phone || store.guestContact?.phone || "").trim();
-        const email = String(profile?.email || store.guestContact?.email || "").trim();
+    // Телефон: правки в checkout (guestContact) перекрывают профиль.
+    const phone = String(store.guestContact?.phone || profile?.phone || "").trim();
+    const email = String(store.guestContact?.email || profile?.email || "").trim();
 
+    if (clientId != null) {
         return {
             kind: "registered",
             client_id: Number(clientId),
-            ...(name !== "" ? { name } : {}),
             ...(phone !== "" ? { phone } : {}),
             ...(email !== "" ? { email } : {}),
         };
     }
 
-    if (!isGuest) {
-        return {
-            kind: "guest",
-            client_id: null,
-            name: store.guestContact?.name || undefined,
-            phone: store.guestContact?.phone || undefined,
-            email: store.guestContact?.email || undefined,
-        };
-    }
-
     return {
         kind: "guest",
-        name: store.guestContact.name,
-        phone: store.guestContact.phone,
-        email: store.guestContact.email || undefined,
+        phone: phone || undefined,
+        ...(email !== "" ? { email } : {}),
     };
 }
 
@@ -172,13 +160,24 @@ export function buildDeliveryPayload(store, selectedAddress = null) {
         address = buildDeliveryAddressPayload(address);
     }
 
+    const scheduledAt = store.deliveryInfo.scheduledAt;
     return {
         method,
         address: method === "courier" ? address : null,
-        comment: normalizeDeliveryComment(store.deliveryInfo.comment).trim() || undefined,
+        // Клиентский комментарий не в delivery.comment — отдельный client_order_note.
         persons: normalizePersonsCount(store.deliveryInfo.persons),
-        scheduled_at: store.deliveryInfo.scheduledAt || undefined,
+        scheduled_at: scheduledAt ? scheduledAt : null,
     };
+}
+
+/**
+ * Текст комментария клиента к заказу (confirm → OrderNote source=client).
+ * @param {object} store
+ * @returns {string|undefined}
+ */
+export function buildClientOrderNotePayload(store) {
+    const note = normalizeDeliveryComment(store.deliveryInfo?.comment).trim();
+    return note !== "" ? note : undefined;
 }
 
 export function buildPaymentPayload(store) {

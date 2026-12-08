@@ -5,6 +5,10 @@ import { useAppDesign } from "../../design/useAppDesign";
 import { useCatalogStore } from "../../modules/catalog/store";
 import { useCheckoutFlowContext } from "../../modules/checkout/application/flowContext";
 import { CHECKOUT_NAV_LABELS } from "../../modules/checkout/application/session";
+import {
+    CHECKOUT_PERSONS_MAX,
+    CHECKOUT_PERSONS_MIN,
+} from "../../modules/checkout/domain/checkoutServerMappers";
 import { resolveCartLineImageUrl } from "../../modules/checkout/domain/cartLineImage.js";
 import { useCheckoutStore } from "../../modules/checkout/store";
 import { useUiStore } from "../../modules/shell/store/uiStore";
@@ -16,7 +20,7 @@ import CheckoutStepNav from "./CheckoutStepNav.vue";
 const chk = useAppDesign().components.checkout;
 const c = chk.cart;
 
-const { checkoutState, handleStartCheckout } = useCheckoutFlowContext();
+const { checkoutState, handleStartCheckout, setDeliveryPersons } = useCheckoutFlowContext();
 
 const catalogStore = useCatalogStore();
 const cartStore = useCheckoutStore();
@@ -110,10 +114,6 @@ function incrementCart(item) {
     void cartStore.incrementCart(item.productId, lineSizeCode(item));
 }
 
-function removeFromCart(item) {
-    void cartStore.removeFromCart(item.productId, lineSizeCode(item));
-}
-
 function openSizePicker(item) {
     const product = catalogProductFor(item);
     if (!product?.hasSizeGrid) {
@@ -137,6 +137,14 @@ function unitPriceRub(item) {
     }
     return Number(item?.productSnapshot?.price) || 0;
 }
+
+const personsCount = computed(
+    () => Number(cartStore.deliveryInfo.persons) || CHECKOUT_PERSONS_MIN,
+);
+
+const canDecrementPersons = computed(() => personsCount.value > CHECKOUT_PERSONS_MIN);
+
+const canIncrementPersons = computed(() => personsCount.value < CHECKOUT_PERSONS_MAX);
 </script>
 
 <template>
@@ -199,14 +207,6 @@ function unitPriceRub(item) {
                         >
                             Размер
                         </button>
-
-                        <button
-                            type="button"
-                            :class="c.removeLink"
-                            @click="removeFromCart(item)"
-                        >
-                            Убрать
-                        </button>
                     </div>
                 </li>
             </ul>
@@ -215,6 +215,31 @@ function unitPriceRub(item) {
         <p v-else-if="!isCartEmpty" :class="chk.shared.introMuted">Добавь блюда из меню</p>
 
         <CheckoutComplementOffers />
+
+        <div v-if="!isCartEmpty" :class="c.personsCompactRow">
+            <span :class="c.personsCompactLabel">Персон</span>
+            <div :class="c.personsCompactBar">
+                <button
+                    type="button"
+                    :class="c.personsCompactBtn"
+                    :disabled="!canDecrementPersons"
+                    @click="setDeliveryPersons(personsCount - 1)"
+                >
+                    –
+                </button>
+                <span :class="c.personsCompactValue">
+                    {{ personsCount }}
+                </span>
+                <button
+                    type="button"
+                    :class="c.personsCompactBtn"
+                    :disabled="!canIncrementPersons"
+                    @click="setDeliveryPersons(personsCount + 1)"
+                >
+                    +
+                </button>
+            </div>
+        </div>
 
         <template v-if="canStartCheckout" #nav>
             <CheckoutStepNav

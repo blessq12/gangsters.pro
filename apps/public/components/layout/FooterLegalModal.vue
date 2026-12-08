@@ -1,5 +1,6 @@
 <script setup>
 import { useAppDesign } from "../../design/useAppDesign";
+import BaseModal from "../ui/BaseModal.vue";
 
 defineProps({
     modelValue: {

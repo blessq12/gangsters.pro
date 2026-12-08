@@ -61,6 +61,9 @@ function roleLabel(role) {
  * @param {Record<string, unknown>} note
  */
 function authorLine(note) {
+    if (String(note?.source || "").trim() === "client") {
+        return "Клиент";
+    }
     const name = String(note?.author_name || "").trim();
     const role = roleLabel(note?.author_role);
     if (name && role) {

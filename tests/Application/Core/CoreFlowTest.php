@@ -357,8 +357,40 @@ final class CoreFlowTest extends TestCase
             }
         };
 
+        $notes = new class implements \App\Domain\Core\Order\Repository\OrderNoteRepository
+        {
+            public function listByOrderId(int $orderId): array
+            {
+                return [];
+            }
+
+            public function countByOrderId(int $orderId): int
+            {
+                return 0;
+            }
+
+            public function countsByOrderIds(array $orderIds): array
+            {
+                return [];
+            }
+
+            public function add(int $orderId, string $body, ?int $authorEmployeeId, string $source = 'staff'): array
+            {
+                return [
+                    'id' => 1,
+                    'body' => $body,
+                    'author_employee_id' => $authorEmployeeId,
+                    'author_name' => null,
+                    'author_role' => null,
+                    'source' => $source === 'client' ? 'client' : 'staff',
+                    'created_at' => (new \DateTimeImmutable)->format(DATE_ATOM),
+                ];
+            }
+        };
+
         $result = (new CreateOrderUseCase(
             $this->orders,
+            $notes,
             new OrderPresenter(new InMemoryOrderPaymentSnapshotPort(new InMemoryPaymentRepository)),
             $this->events,
             $this->transaction,

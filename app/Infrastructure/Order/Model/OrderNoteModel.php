@@ -9,7 +9,8 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $order_id
  * @property string $body
- * @property int $author_employee_id
+ * @property int|null $author_employee_id
+ * @property string $source
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -26,6 +27,7 @@ final class OrderNoteModel extends Model
         'order_id',
         'body',
         'author_employee_id',
+        'source',
         'created_at',
     ];
 

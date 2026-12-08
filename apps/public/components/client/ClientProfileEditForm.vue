@@ -18,7 +18,6 @@ const userStore = useUserStore();
 const fieldErrors = useFormFieldErrors();
 
 const form = ref({
-    name: userStore.profile.name || "",
     phone: userStore.profile.phone || "",
     email: userStore.profile.email || "",
     birth_date: userStore.profile.birth_date || "",
@@ -28,10 +27,6 @@ const { phoneMask, phoneMaskOptions } = useRuPhoneModel(form, "phone");
 
 const loading = ref(false);
 
-watch(
-    () => form.value.name,
-    () => fieldErrors.clearField("name"),
-);
 watch(
     () => form.value.phone,
     () => fieldErrors.clearField("phone"),
@@ -48,10 +43,6 @@ watch(
 async function submit() {
     fieldErrors.clearAll();
 
-    if (!form.value.name) {
-        fieldErrors.setFieldError("name", "Имя не может быть пустым");
-    }
-
     const phoneCheck = validateRuPhoneForSubmit(form.value.phone);
     if (!phoneCheck.ok) {
         fieldErrors.setFieldError("phone", phoneCheck.message);
@@ -65,7 +56,6 @@ async function submit() {
 
     try {
         await userStore.updateClientProfile({
-            name: form.value.name,
             phone: form.value.phone,
             email: form.value.email || null,
             birth_date: form.value.birth_date || null,
@@ -89,20 +79,6 @@ async function submit() {
     <form :class="s.formRoot" @submit.prevent="submit">
         <div :class="s.formSheetBody">
             <div :class="s.fieldStack">
-                <FormField label="Имя" error-size="xs" :error="fieldErrors.get('name')">
-                    <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                        <input
-                            :id="id"
-                            v-model="form.name"
-                            type="text"
-                            :class="[s.input, invalid && invalidClass]"
-                            placeholder="Имя"
-                            :aria-invalid="ariaInvalid"
-                            :aria-describedby="describedBy"
-                        />
-                    </template>
-                </FormField>
-
                 <FormField label="Телефон" error-size="xs" :error="fieldErrors.get('phone')">
                     <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
                         <input

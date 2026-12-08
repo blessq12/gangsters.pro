@@ -7,7 +7,12 @@ const props = defineProps({
         type: String,
         default: "",
     },
-    /** default — заголовок + контент; inset — поля в рамке */
+    /**
+     * default — accent heading;
+     * quiet — muted overline без рамки;
+     * form — одна тяжёлая рамка (primary cluster);
+     * inset — nested card.
+     */
     variant: {
         type: String,
         default: "default",
@@ -19,6 +24,9 @@ const s = useAppDesign().components.checkout.shared;
 const normalizedVariant = computed(() => {
     if (props.variant === "form") {
         return "form";
+    }
+    if (props.variant === "quiet") {
+        return "quiet";
     }
     if (props.variant === "muted" || props.variant === "inset") {
         return "inset";
@@ -33,12 +41,22 @@ const sectionClass = computed(() => {
     if (normalizedVariant.value === "inset") {
         return s.sectionInset;
     }
+    if (normalizedVariant.value === "quiet") {
+        return s.sectionQuiet;
+    }
     return "space-y-2";
 });
 
-const titleClass = computed(() =>
-    normalizedVariant.value === "default" ? s.headingSm : s.headingCardMuted,
-);
+const titleClass = computed(() => {
+    if (
+        normalizedVariant.value === "quiet" ||
+        normalizedVariant.value === "form" ||
+        normalizedVariant.value === "inset"
+    ) {
+        return s.sectionOverline;
+    }
+    return s.headingSm;
+});
 </script>
 
 <template>

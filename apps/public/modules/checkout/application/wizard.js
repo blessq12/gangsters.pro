@@ -32,7 +32,6 @@ import { CHECKOUT_DELIVERY_METHOD_META } from "../domain/checkoutServerMappers";
 const CHECKOUT_STEP_LOADERS = Object.freeze({
     cart: () => import("../../../components/checkout/CheckoutCartStep.vue"),
     upsell: () => import("../../../components/checkout/CheckoutUpsellStep.vue"),
-    guest: () => import("../../../components/checkout/CheckoutGuestStep.vue"),
     fulfillment: () => import("../../../components/checkout/CheckoutFulfillmentStep.vue"),
     confirm: () => import("../../../components/checkout/CheckoutConfirmStep.vue"),
     success: () => import("../../../components/checkout/CheckoutSuccessStep.vue"),
@@ -58,23 +57,23 @@ function resolveCheckoutStepComponent(id) {
     return component;
 }
 
-const CHECKOUT_WIZARD_FLOW_GUEST = Object.freeze(["upsell", "guest", "fulfillment", "confirm"]);
-const CHECKOUT_WIZARD_FLOW_AUTH = Object.freeze(["upsell", "fulfillment", "confirm"]);
+/** Единый flow: guest и auth отличаются данными, не набором шагов. */
+const CHECKOUT_WIZARD_FLOW = Object.freeze(["upsell", "fulfillment", "confirm"]);
 export function mapServerWizardStep(serverStep) {
     if (serverStep == null || serverStep === "") return null;
-    if (["upsell", "guest", "fulfillment", "confirm"].includes(serverStep)) return serverStep;
+    if (serverStep === "guest") return "fulfillment";
+    if (["upsell", "fulfillment", "confirm"].includes(serverStep)) return serverStep;
     return (
         { delivery: "fulfillment", payment: "fulfillment", drinks: "upsell" }[serverStep] ?? null
     );
 }
-function resolveWizardFlowSteps(isGuestCheckout, options = {}) {
-    const base = isGuestCheckout ? CHECKOUT_WIZARD_FLOW_GUEST : CHECKOUT_WIZARD_FLOW_AUTH;
+function resolveWizardFlowSteps(options = {}) {
     return options.includeUpsell === false
-        ? Object.freeze(base.filter((step) => step !== "upsell"))
-        : base;
+        ? Object.freeze(CHECKOUT_WIZARD_FLOW.filter((step) => step !== "upsell"))
+        : CHECKOUT_WIZARD_FLOW;
 }
-function resolveWizardStepMeta(step, isGuestCheckout, options = {}) {
-    const flow = resolveWizardFlowSteps(isGuestCheckout, options);
+function resolveWizardStepMeta(step, options = {}) {
+    const flow = resolveWizardFlowSteps(options);
     const index = flow.indexOf(step);
     return index === -1
         ? null
@@ -103,7 +102,6 @@ function defineCheckoutWizardStep(definition) {
 const CHECKOUT_STEP_META = Object.freeze({
     cart: { title: CHECKOUT_WIZARD_GROUPS.cart, hint: CHECKOUT_WAITER_LINES.cart },
     upsell: { title: CHECKOUT_WIZARD_GROUPS.upsell, hint: CHECKOUT_WAITER_LINES.upsell },
-    guest: { title: CHECKOUT_WIZARD_GROUPS.guest, hint: CHECKOUT_WAITER_LINES.guest },
     fulfillment: {
         title: CHECKOUT_WIZARD_GROUPS.fulfillment,
         hint: CHECKOUT_WAITER_LINES.fulfillment,
@@ -139,7 +137,7 @@ function useCheckoutWizard({
     uiStore,
     isAuthenticated,
     cartView,
-    guestStep,
+    contactStep,
     deliveryStep,
     paymentStep,
     isGuestCheckout,
@@ -157,7 +155,7 @@ function useCheckoutWizard({
     );
 
     const checkoutStepMeta = computed(() => {
-        const meta = resolveWizardStepMeta(activeStep.value, isGuestCheckout.value, {
+        const meta = resolveWizardStepMeta(activeStep.value, {
             includeUpsell: includeUpsellStep.value,
         });
         if (meta) {
@@ -178,11 +176,11 @@ function useCheckoutWizard({
     }
 
     function firstCheckoutStep() {
-        return includeUpsellStep.value ? "upsell" : nextAfterUpsell();
+        return includeUpsellStep.value ? "upsell" : "fulfillment";
     }
 
     function nextAfterUpsell() {
-        return isGuestCheckout.value ? "guest" : "fulfillment";
+        return "fulfillment";
     }
 
     function beginGuestCheckout() {
@@ -196,6 +194,10 @@ function useCheckoutWizard({
         if (!hasCartItems.value) return;
         ensureCheckoutDefaults();
         isGuestCheckout.value = false;
+        const profilePhone = String(userStore.profile?.phone || "").trim();
+        if (profilePhone && !String(checkoutIntent.guestContact?.phone || "").trim()) {
+            checkoutIntent.setGuestContact({ phone: profilePhone });
+        }
         activeStep.value = firstCheckoutStep();
         deliveryStep.ensureAuthAddressUi();
         void checkoutIntent.recompute(null, {
@@ -214,7 +216,7 @@ function useCheckoutWizard({
     );
 
     watch(isAuthenticated, (authed) => {
-        if (authed && activeStep.value === "guest") {
+        if (authed && isGuestCheckout.value && activeStep.value !== "cart" && activeStep.value !== "success") {
             beginAuthenticatedCheckout();
         }
     });
@@ -327,50 +329,24 @@ function useCheckoutWizard({
         activeStep.value = nextAfterUpsell();
     }
 
-    function goToGuest() {
-        if (!hasCartItems.value) {
-            activeStep.value = "cart";
-            return;
-        }
-        if (isGuestCheckout.value) {
-            activeStep.value = "guest";
-            return;
-        }
-        activeStep.value = includeUpsellStep.value ? "upsell" : "fulfillment";
-    }
-
     function goToFulfillment() {
         if (!hasCartItems.value) {
             activeStep.value = "cart";
-            return;
-        }
-        if (isGuestCheckout.value) {
-            activeStep.value = isGuestContactComplete(checkoutIntent.guestContact)
-                ? "fulfillment"
-                : "guest";
             return;
         }
         activeStep.value = "fulfillment";
     }
 
     function goToFulfillmentBack() {
-        if (isGuestCheckout.value) {
-            activeStep.value = "guest";
-            return;
-        }
         activeStep.value = includeUpsellStep.value ? "upsell" : "cart";
-    }
-
-    async function goToGuestNext() {
-        if (!guestStep.validateGuestStep()) {
-            return;
-        }
-        await checkoutIntent.recompute(null, { isGuest: true });
-        activeStep.value = "fulfillment";
     }
 
     async function goToFulfillmentNext() {
         if (!paymentStep.validatePaymentStep()) {
+            return;
+        }
+
+        if (!deliveryStep.validateScheduledAtStep()) {
             return;
         }
 
@@ -411,6 +387,16 @@ function useCheckoutWizard({
     }
 
     async function handleConfirmOrder() {
+        if (!contactStep.validateContactPhone()) {
+            confirmError.value = "Укажи телефон для связи.";
+            return;
+        }
+
+        if (!contactStep.validateConsentPersonalData()) {
+            confirmError.value = CONSENT_PERSONAL_DATA_REQUIRED_MESSAGE;
+            return;
+        }
+
         if (giftSelectionRequired.value) {
             confirmError.value = "Выбери подарок, чтобы подтвердить заказ.";
             uiStore.openGiftSelectionModal({ source: "auto" });
@@ -462,10 +448,8 @@ function useCheckoutWizard({
         goToCart,
         goToUpsell,
         goToUpsellNext,
-        goToGuest,
         goToFulfillment,
         goToFulfillmentBack,
-        goToGuestNext,
         goToFulfillmentNext,
         goToConfirmBack,
         goToSuccess,
@@ -490,7 +474,7 @@ export function useCheckout() {
     );
 
     const cartView = useCheckoutSession();
-    const guestStep = useCheckoutGuestStep(checkoutIntent);
+    const contactStep = useCheckoutContactStep(checkoutIntent);
     const paymentStep = useCheckoutPaymentStep(checkoutIntent);
     const deliveryStep = useCheckoutDeliveryStep({
         checkoutIntent,
@@ -504,7 +488,7 @@ export function useCheckout() {
         uiStore,
         isAuthenticated,
         cartView,
-        guestStep,
+        contactStep,
         deliveryStep,
         paymentStep,
         isGuestCheckout,
@@ -519,7 +503,7 @@ export function useCheckout() {
         ...cartView,
         ...wizard,
         ...deliveryStep,
-        ...guestStep,
+        ...contactStep,
         ...paymentStep,
     };
 }
@@ -564,45 +548,42 @@ function useCheckoutPaymentStep(checkoutIntent) {
     };
 }
 
-function isGuestContactComplete(guestContact) {
-    const name = String(guestContact?.name || "").trim();
-    const phone = String(guestContact?.phone || "").trim();
-
-    return name !== "" && phone !== "";
-}
-
-function useCheckoutGuestStep(checkoutIntent) {
+/**
+ * Контакт checkout: телефон на fulfillment, согласие ПДн на confirm.
+ * Имя не собираем и не требуем.
+ */
+function useCheckoutContactStep(checkoutIntent) {
     const guestFieldErrors = useFormFieldErrors();
     const consentPersonalData = ref(true);
 
-    function validateGuestStep() {
-        guestFieldErrors.clearAll();
+    function validateContactPhone() {
+        guestFieldErrors.clearField("phone");
 
-        const guestContact = checkoutIntent.guestContact;
-        if (!String(guestContact?.name || "").trim()) {
-            guestFieldErrors.setFieldError("name", "Укажи имя для связи.");
-        }
-
-        const phoneCheck = validateRuPhoneForSubmit(guestContact?.phone);
+        const phoneCheck = validateRuPhoneForSubmit(checkoutIntent.guestContact?.phone);
         if (!phoneCheck.ok) {
             guestFieldErrors.setFieldError("phone", phoneCheck.message);
+            return false;
         }
+
+        return true;
+    }
+
+    function validateConsentPersonalData() {
+        guestFieldErrors.clearField("consent_personal_data");
 
         if (!consentPersonalData.value) {
             guestFieldErrors.setFieldError(
                 "consent_personal_data",
                 CONSENT_PERSONAL_DATA_REQUIRED_MESSAGE,
             );
+            return false;
         }
 
-        return !guestFieldErrors.hasAny.value;
+        return true;
     }
 
     function setGuestContact(payload) {
         checkoutIntent.setGuestContact(payload);
-        if (payload?.name != null) {
-            guestFieldErrors.clearField("name");
-        }
         if (payload?.phone != null) {
             guestFieldErrors.clearField("phone");
         }
@@ -616,7 +597,8 @@ function useCheckoutGuestStep(checkoutIntent) {
     return {
         guestFieldErrors,
         consentPersonalData,
-        validateGuestStep,
+        validateContactPhone,
+        validateConsentPersonalData,
         setGuestContact,
         setConsentPersonalData,
     };

@@ -384,7 +384,7 @@ export function formCheckout(context, intent, now = new Date()) {
                 deliveryMethod === "courier" && intent.address
                     ? { ...intent.address, lat: latitude, lng: longitude }
                     : null,
-            comment: intent.delivery_comment ?? null,
+            comment: null,
             persons: intent.persons ?? null,
             scheduled_at: intent.scheduled_at ?? null,
             delivery_fee_rubles: deliveryFeeKopecks / 100,

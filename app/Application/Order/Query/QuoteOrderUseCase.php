@@ -425,8 +425,8 @@ class QuoteOrderUseCase
 
         $name = trim((string) ($client['name'] ?? ''));
         $phoneRaw = trim((string) ($client['phone'] ?? ''));
-        if ($name === '' || $phoneRaw === '') {
-            throw new \InvalidArgumentException('Для гостя нужны name и phone.');
+        if ($phoneRaw === '') {
+            throw new \InvalidArgumentException('Для гостя нужен phone.');
         }
 
         $snapshot = [

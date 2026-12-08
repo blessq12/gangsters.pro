@@ -16,10 +16,7 @@ final readonly class OrderClientSnapshot
             throw new \InvalidArgumentException('clientId должен быть положительным.');
         }
 
-        if (trim($this->name) === '') {
-            throw new \InvalidArgumentException('Имя клиента обязательно.');
-        }
-
+        // Имя необязательно: public checkout оформляет заказ без имени.
         if (trim($this->phone) === '') {
             throw new \InvalidArgumentException('Телефон клиента обязателен.');
         }

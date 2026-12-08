@@ -39,14 +39,20 @@ final class OrderController extends Controller
                 'client_request_id' => $request->input('client_request_id'),
                 'rules_version' => $request->input('rules_version'),
                 'expected_total_kopecks' => $request->input('expected_total_kopecks'),
+                'client_order_note' => $request->input('client_order_note'),
             ],
             [
                 ...CheckoutPayload::rules(),
                 'client_request_id' => ['required', 'string', 'max:128'],
                 'rules_version' => ['required', 'string', 'max:64'],
                 'expected_total_kopecks' => ['required', 'integer', 'min:0'],
+                'client_order_note' => ['nullable', 'string', 'max:100'],
             ],
         )->validate();
+
+        $clientOrderNote = isset($validated['client_order_note'])
+            ? trim((string) $validated['client_order_note'])
+            : '';
 
         try {
             $result = $useCase->execute(new CreateOrderDto(
@@ -54,6 +60,7 @@ final class OrderController extends Controller
                 checkout: CheckoutPayload::toDto($validated),
                 rulesVersion: $validated['rules_version'],
                 expectedTotalKopecks: (int) $validated['expected_total_kopecks'],
+                clientOrderNote: $clientOrderNote !== '' ? $clientOrderNote : null,
             ));
         } catch (CheckoutRulesChangedException $exception) {
             return response()->json([

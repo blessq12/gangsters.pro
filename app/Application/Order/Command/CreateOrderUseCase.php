@@ -11,6 +11,7 @@ use App\Application\Order\Query\QuoteOrderUseCase;
 use App\Application\Shared\DomainEventPublisher;
 use App\Domain\Core\Order\Entity\Order;
 use App\Domain\Core\Order\Enum\OrderLineType;
+use App\Domain\Core\Order\Repository\OrderNoteRepository;
 use App\Domain\Core\Order\Repository\OrderRepository;
 use App\Domain\Core\Order\ValueObject\OrderClientSnapshot;
 use App\Domain\Core\Order\ValueObject\OrderDeliveryAddress;
@@ -26,6 +27,7 @@ final class CreateOrderUseCase
 
     public function __construct(
         private readonly OrderRepository $orders,
+        private readonly OrderNoteRepository $notes,
         private readonly OrderPresenter $presenter,
         private readonly DomainEventPublisher $events,
         private readonly TransactionManager $transaction,
@@ -146,11 +148,23 @@ final class CreateOrderUseCase
             ? $dto->actorEmployeeId
             : null;
 
-        return $this->transaction->run(function () use ($order, $paymentMethod, $changeFromRubles, $actorEmployeeId): array {
+        $clientOrderNote = trim((string) ($dto->clientOrderNote ?? ''));
+
+        return $this->transaction->run(function () use (
+            $order,
+            $paymentMethod,
+            $changeFromRubles,
+            $actorEmployeeId,
+            $clientOrderNote,
+        ): array {
             $this->orders->save($order);
             $order->markPlaced($paymentMethod, $changeFromRubles, $actorEmployeeId);
             $this->orders->save($order);
             $this->events->publish($order);
+
+            if ($clientOrderNote !== '') {
+                $this->notes->add($order->id(), $clientOrderNote, null, 'client');
+            }
 
             $saved = $this->orders->findById($order->id());
             if ($saved === null) {

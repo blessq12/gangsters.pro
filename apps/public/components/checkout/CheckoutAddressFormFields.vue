@@ -17,12 +17,6 @@ const props = defineProps({
     houseError: { type: String, default: null },
     showTitle: { type: Boolean, default: false },
     title: { type: String, default: "" },
-    showComment: { type: Boolean, default: false },
-    comment: { type: String, default: "" },
-    commentPlaceholder: {
-        type: String,
-        default: "Комментарий для курьера (подъезд, код, ориентир)",
-    },
     showDefaultCheckbox: { type: Boolean, default: false },
     makeDefault: { type: Boolean, default: false },
 });
@@ -34,7 +28,6 @@ const emit = defineEmits([
     "update:floor",
     "update:apartment",
     "update:title",
-    "update:comment",
     "update:makeDefault",
     "apply-suggestion",
     "clear-coords",
@@ -42,7 +35,20 @@ const emit = defineEmits([
 
 const s = useAppDesign().components.checkout.shared;
 
-const searchQuery = ref("");
+/**
+ * @param {string} street
+ * @param {string} house
+ */
+function formatStreetHouseLine(street, house) {
+    const streetPart = String(street ?? "").trim();
+    const housePart = String(house ?? "").trim();
+    if (streetPart && housePart) {
+        return `${streetPart}, ${housePart}`;
+    }
+    return streetPart || housePart;
+}
+
+const addressLine = ref(formatStreetHouseLine(props.street, props.house));
 const hits = ref(/** @type {Array<Record<string, unknown>>} */ ([]));
 const open = ref(false);
 const searching = ref(false);
@@ -51,6 +57,7 @@ const suggestError = ref("");
 let timer = null;
 let requestToken = 0;
 let suppressSuggest = false;
+let suppressPropsSync = false;
 
 const hasCoordinates = computed(() => {
     const lat = Number(props.latitude);
@@ -58,24 +65,55 @@ const hasCoordinates = computed(() => {
     return Number.isFinite(lat) && Number.isFinite(lng);
 });
 
-const coordsHint = computed(() => {
-    if (hasCoordinates.value) {
-        return "Координаты получены";
+const addressError = computed(() => {
+    const street = String(props.streetError || "").trim();
+    const house = String(props.houseError || "").trim();
+    if (street && house && street !== house) {
+        return `${street} ${house}`;
     }
-    if (String(props.street).trim() && String(props.house).trim()) {
-        return "Нет координат — выбери адрес из подсказок";
-    }
-    return "Начни вводить адрес — выбери подсказку";
+    return street || house || null;
 });
 
-function onStreetInput(value) {
-    emit("update:street", value);
-    emit("clear-coords");
+const coordsHint = computed(() => {
+    if (hasCoordinates.value) {
+        return "Адрес выбран";
+    }
+    if (String(props.street).trim() && String(props.house).trim()) {
+        return "Выбери адрес из подсказок — нужны координаты";
+    }
+    return "Начни вводить — выбери подсказку";
+});
+
+/**
+ * Ручной ввод: последняя часть после запятой → house, остальное → street.
+ * @param {string} value
+ */
+function splitAddressLine(value) {
+    const raw = String(value ?? "").trim();
+    if (!raw) {
+        return { street: "", house: "" };
+    }
+    const parts = raw
+        .split(",")
+        .map((part) => part.trim())
+        .filter(Boolean);
+    if (parts.length >= 2) {
+        return {
+            street: parts.slice(0, -1).join(", "),
+            house: parts[parts.length - 1],
+        };
+    }
+    return { street: raw, house: "" };
 }
 
-function onHouseInput(value) {
-    emit("update:house", value);
+function onAddressLineInput(value) {
+    const next = String(value ?? "");
+    addressLine.value = next;
     emit("clear-coords");
+    const split = splitAddressLine(next);
+    emit("update:street", split.street);
+    emit("update:house", split.house);
+    scheduleSuggest(next);
 }
 
 async function runSuggest(query) {
@@ -139,10 +177,6 @@ function scheduleSuggest(query) {
     }, 280);
 }
 
-watch(searchQuery, (value) => {
-    scheduleSuggest(value);
-});
-
 /**
  * @param {Record<string, unknown>} hit
  */
@@ -156,13 +190,36 @@ function pickSuggestion(hit) {
     open.value = false;
     hits.value = [];
     suppressSuggest = true;
-    searchQuery.value = String(hit.value ?? "");
+    suppressPropsSync = true;
+
+    const street = String(hit.street ?? "").trim();
+    const house = String(hit.house ?? "").trim();
+    const normalized = formatStreetHouseLine(street, house) || String(hit.value ?? "").trim();
+    addressLine.value = normalized;
+
     const city = String(props.branchCity ?? "").trim();
     emit("apply-suggestion", {
         ...hit,
         city: city || String(hit.city ?? ""),
     });
+
+    queueMicrotask(() => {
+        suppressPropsSync = false;
+    });
 }
+
+watch(
+    () => [props.street, props.house],
+    ([street, house]) => {
+        if (suppressPropsSync) {
+            return;
+        }
+        const next = formatStreetHouseLine(street, house);
+        if (next !== addressLine.value.trim()) {
+            addressLine.value = next;
+        }
+    },
+);
 
 onBeforeUnmount(() => {
     if (timer) {
@@ -180,22 +237,25 @@ onBeforeUnmount(() => {
                 :value="title"
                 type="text"
                 placeholder="Дом, работа"
-                :class="[s.inputFieldFull, invalidClass]"
+                :class="[s.secondaryField, invalidClass]"
                 @input="emit('update:title', $event.target.value)"
             />
         </template>
     </FormField>
 
-    <FormField label="Поиск адреса">
-        <template #default="{ id }">
+    <FormField label="Адрес" :error="addressError">
+        <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
             <div class="relative">
                 <input
                     :id="id"
-                    v-model="searchQuery"
+                    :value="addressLine"
                     type="text"
                     autocomplete="off"
-                    placeholder="Город, улица, дом…"
-                    :class="s.inputFieldFull"
+                    placeholder="Улица, дом"
+                    :class="[s.primaryField, invalid && invalidClass]"
+                    :aria-invalid="ariaInvalid"
+                    :aria-describedby="describedBy"
+                    @input="onAddressLineInput($event.target.value)"
                     @focus="open = hits.length > 0"
                 />
                 <ul
@@ -213,50 +273,23 @@ onBeforeUnmount(() => {
                     </li>
                 </ul>
             </div>
-            <p v-if="!String(branchCity || '').trim()" class="mt-1 text-xs text-red-300">
+            <p
+                v-if="!String(branchCity || '').trim()"
+                class="mt-1 text-[11px] leading-snug text-red-300"
+            >
                 Нет города филиала — подсказки недоступны
             </p>
-            <p v-else-if="searching" class="mt-1 text-xs opacity-60">Ищем…</p>
-            <p v-else-if="suggestError" class="mt-1 text-xs text-red-300">
+            <p v-else-if="searching" :class="s.fieldHintMuted">Ищем…</p>
+            <p v-else-if="suggestError" class="mt-1 text-[11px] text-red-300">
                 {{ suggestError }}
             </p>
-            <p v-else class="mt-1 text-xs opacity-60">
+            <p v-else :class="s.fieldHintMuted">
                 {{ coordsHint }}
             </p>
         </template>
     </FormField>
 
-    <FormField label="Улица" :error="streetError">
-        <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-            <input
-                :id="id"
-                :value="street"
-                type="text"
-                placeholder="Например, Ленина"
-                :class="[s.inputFieldFull, invalid && invalidClass]"
-                :aria-invalid="ariaInvalid"
-                :aria-describedby="describedBy"
-                @input="onStreetInput($event.target.value)"
-            />
-        </template>
-    </FormField>
-
-    <div :class="s.grid4">
-        <FormField label="Дом" :error="houseError">
-            <template #default="{ id, invalid, invalidClass, describedBy, ariaInvalid }">
-                <input
-                    :id="id"
-                    :value="house"
-                    type="text"
-                    placeholder="12"
-                    :class="[s.inputFieldGridCell, invalid && invalidClass]"
-                    :aria-invalid="ariaInvalid"
-                    :aria-describedby="describedBy"
-                    @input="onHouseInput($event.target.value)"
-                />
-            </template>
-        </FormField>
-
+    <div :class="s.grid3">
         <FormField label="Подъезд">
             <template #default="{ id }">
                 <input
@@ -264,7 +297,7 @@ onBeforeUnmount(() => {
                     :value="entrance"
                     type="text"
                     placeholder="1"
-                    :class="s.inputFieldGridCell"
+                    :class="s.secondaryField"
                     @input="emit('update:entrance', $event.target.value)"
                 />
             </template>
@@ -277,38 +310,25 @@ onBeforeUnmount(() => {
                     :value="floor"
                     type="text"
                     placeholder="3"
-                    :class="s.inputFieldGridCell"
+                    :class="s.secondaryField"
                     @input="emit('update:floor', $event.target.value)"
                 />
             </template>
         </FormField>
 
-        <FormField label="Квартира">
+        <FormField label="Кв.">
             <template #default="{ id }">
                 <input
                     :id="id"
                     :value="apartment"
                     type="text"
                     placeholder="45"
-                    :class="s.inputFieldGridCell"
+                    :class="s.secondaryField"
                     @input="emit('update:apartment', $event.target.value)"
                 />
             </template>
         </FormField>
     </div>
-
-    <FormField v-if="showComment" label="Комментарий к адресу">
-        <template #default="{ id }">
-            <textarea
-                :id="id"
-                :value="comment"
-                rows="2"
-                :placeholder="commentPlaceholder"
-                :class="s.textareaAddress"
-                @input="emit('update:comment', $event.target.value)"
-            />
-        </template>
-    </FormField>
 
     <label v-if="showDefaultCheckbox" :class="s.checkboxLabelRow">
         <AppCheckbox

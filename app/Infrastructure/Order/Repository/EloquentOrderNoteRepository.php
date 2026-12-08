@@ -70,12 +70,14 @@ final class EloquentOrderNoteRepository implements OrderNoteRepository
         return $counts;
     }
 
-    public function add(int $orderId, string $body, ?int $authorEmployeeId): array
+    public function add(int $orderId, string $body, ?int $authorEmployeeId, string $source = 'staff'): array
     {
         $trimmed = trim($body);
         if ($trimmed === '') {
             throw new \InvalidArgumentException('Текст пометки обязателен.');
         }
+
+        $normalizedSource = $source === 'client' ? 'client' : 'staff';
 
         $row = OrderNoteModel::query()->create([
             'order_id' => $orderId,
@@ -83,6 +85,7 @@ final class EloquentOrderNoteRepository implements OrderNoteRepository
             'author_employee_id' => $authorEmployeeId !== null && $authorEmployeeId > 0
                 ? $authorEmployeeId
                 : null,
+            'source' => $normalizedSource,
             'created_at' => new DateTimeImmutable,
         ]);
 
@@ -99,6 +102,7 @@ final class EloquentOrderNoteRepository implements OrderNoteRepository
      *     author_employee_id: int|null,
      *     author_name: string|null,
      *     author_role: string|null,
+     *     source: string,
      *     created_at: string
      * }
      */
@@ -115,6 +119,10 @@ final class EloquentOrderNoteRepository implements OrderNoteRepository
         $author = $authorId !== null ? ($authors[$authorId] ?? null) : null;
         $authorName = is_array($author) ? trim((string) ($author['name'] ?? '')) : '';
         $authorRole = is_array($author) ? ($author['role'] ?? null) : null;
+        $source = (string) ($row->source ?? 'staff');
+        if ($source !== 'client') {
+            $source = 'staff';
+        }
 
         return [
             'id' => (int) $row->id,
@@ -122,6 +130,7 @@ final class EloquentOrderNoteRepository implements OrderNoteRepository
             'author_employee_id' => $authorId,
             'author_name' => $authorName !== '' ? $authorName : null,
             'author_role' => is_string($authorRole) && $authorRole !== '' ? $authorRole : null,
+            'source' => $source,
             'created_at' => $iso,
         ];
     }

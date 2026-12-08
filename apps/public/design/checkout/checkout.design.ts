@@ -11,42 +11,92 @@ export const checkoutDesign = {
     shared: {
         stepKicker: `${shellTypography.body.checkoutKicker} ${shellColorRoles.muted}`,
         stepKickerAccent: `${shellTypography.body.checkoutKickerAccent} ${shellColorRoles.accent}`,
+        /**
+         * Единая шкала визарда (type / space / control).
+         * Type: progress → total → waiter → overline → body → meta → tableCell
+         * Space: header 1.5 · flow 4 · section 2 · field 1.5 · row 1.5
+         * Control: primary h-11 · toggle h-10 · qty product h-8 · qty compact h-6
+         */
         /** Колонка шага в scroll body; CTA уезжает в #footer через sheetNav. */
-        flowBody: `flex min-h-full flex-1 flex-col gap-3.5 text-sm sm:text-base ${shellColorRoles.canvasFg}`,
+        flowBody: `flex min-h-full flex-1 flex-col gap-4 text-sm ${shellColorRoles.canvasFg}`,
         /** Контент шага (скролл — у DockPanelLayout body). */
-        flowContent: "flex min-h-0 flex-1 flex-col gap-3.5",
+        flowContent: "flex min-h-0 flex-1 flex-col gap-4",
+        /** Вертикальный ритм смысловых блоков шага. */
+        blockGap: "flex flex-col gap-4",
         /** CTA в #footer панели (вне overflow-y-auto); chrome у самой кнопки. */
         flowNav: "shrink-0",
         headingSm: `${shellTypography.body.checkoutHeadingSm} ${shellColorRoles.accent}`,
         /** Заголовки ключевых секций визарда — акцент, не muted. */
         headingCardMuted: "text-xs font-bold uppercase tracking-[0.12em] text-app-accent",
+        /** Section overline внутри шага (КАК / КУДА / СОСТАВ…). */
+        sectionOverline: "text-[11px] font-semibold uppercase tracking-[0.12em] text-app-muted",
+        headingQuiet: "text-[11px] font-semibold uppercase tracking-[0.12em] text-app-muted",
+        sectionQuiet: "space-y-2",
+        spaceField: "mt-1.5",
+        typeMeta: "text-xs leading-snug text-app-muted",
+        typeTableCell: "text-xs leading-snug text-app-muted",
         subsectionKickerSm: `${shellTypography.body.checkoutSubsectionKicker} ${shellColorRoles.muted}`,
         subsectionKickerXs:
-            "pt-0.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-app-muted",
+            "text-[11px] font-semibold uppercase tracking-[0.12em] text-app-muted",
         subsectionKickerXsSpaced:
-            "pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-app-muted",
+            "pt-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-app-muted",
+        /** Primary input (phone / address) — h-11. */
+        primaryField:
+            "h-11 w-full rounded-none border border-app-accent/45 bg-white/[0.12] px-3 text-sm text-app-canvas-fg placeholder:text-app-muted focus:border-app-accent focus:outline-none focus:ring-1 focus:ring-app-accent/60",
+        /** Trigger VueDatePicker (предзаказ). */
+        scheduleTrigger:
+            "flex h-11 w-full items-center gap-2 rounded-none border px-3 text-left text-sm font-medium transition-colors",
+        scheduleTriggerIdle:
+            "border-app-border-on-surface bg-white/[0.08] text-app-muted hover:border-app-accent/40 hover:text-app-canvas-fg",
+        scheduleTriggerActive:
+            "border-app-accent/55 bg-app-accent/15 text-app-canvas-fg",
+        /** Secondary inputs (подъезд / этаж / кв) — h-10; textarea тоже через этот класс (min-h). */
+        secondaryField:
+            "min-h-10 w-full min-w-0 rounded-none border border-app-border-on-surface bg-white/[0.08] px-2.5 py-2 text-sm text-app-canvas-fg placeholder:text-app-muted focus:border-app-accent/50 focus:outline-none focus:ring-1 focus:ring-app-accent/40",
+        fieldHintMuted: "mt-1 text-[11px] leading-snug text-app-muted",
         pillRound: "rounded-none px-3 py-1 transition",
         pillRoundText: "rounded-none px-3 py-1 text-xs transition",
         pillActive: "bg-app-accent text-white",
         pillInactive: "bg-black/5 text-app-canvas-fg hover:bg-black/8",
         introMuted: "text-sm text-app-muted",
         stepHint: "text-sm leading-snug text-app-muted",
-        storyHeader: "space-y-2 border-b border-app-accent/25 pb-3",
+        storyHeader: "space-y-1.5 border-b border-app-accent/25 pb-3",
+        storyHeaderRow: "flex items-start justify-between gap-3",
         storyProgress: "text-xs font-bold uppercase tracking-[0.14em] text-app-accent",
-        storyWaiterLine: "text-base font-medium leading-snug text-app-canvas-fg sm:text-lg",
+        storyWaiterLine: "text-sm font-medium leading-snug text-app-canvas-fg sm:text-base",
+        storyTotal: "shrink-0 text-base font-semibold tabular-nums leading-none text-app-accent",
         offerCard:
             "flex items-center gap-3 rounded-none border border-app-accent/20 bg-app-accent/8 px-3 py-2.5",
+        offerCardQuiet:
+            "flex min-h-[3rem] items-center gap-3 rounded-none border border-app-border-on-surface/60 bg-black/[0.03] px-2.5 py-2",
         offerCardCompact:
             "flex items-center justify-between gap-2 rounded-none border border-app-accent/30 bg-app-accent/10 px-3 py-3",
-        offerCardGrid: "grid grid-cols-1 gap-2 sm:grid-cols-2",
+        offerCardDense:
+            "flex items-center justify-between gap-2 rounded-none border border-app-border-on-surface/50 bg-black/[0.04] px-2 py-1.5",
+        offerCardGrid: "grid grid-cols-1 gap-1.5 sm:grid-cols-2",
+        /** Комплект на cart — табличные строки, не card-grid. */
+        complementTable: "w-full divide-y divide-app-divider-on-canvas/70",
+        complementRow: "flex min-h-[2rem] items-center gap-2 py-1.5 first:pt-0 last:pb-0",
+        complementName: "min-w-0 flex-1 truncate text-xs font-medium text-app-muted",
+        complementProgress:
+            "mb-1.5 text-[11px] leading-snug text-app-muted",
         offerCardTitle: "truncate text-sm font-semibold text-app-canvas-fg",
+        offerCardTitleDense: "truncate text-xs font-medium text-app-muted",
         offerCardMeta: "mt-0.5 text-xs text-app-muted",
         offerCardBody: "min-w-0 flex-1 space-y-1",
         offerCardTitleRow: "flex min-w-0 items-center gap-2",
         offerFreeBadge:
-            "inline-flex shrink-0 items-center border border-emerald-400/50 bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-200",
+            "inline-flex shrink-0 items-center px-1 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em] text-emerald-300/90",
         offerPaidBadge:
-            "inline-flex shrink-0 items-center border border-amber-400/55 bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-bold tabular-nums tracking-wide text-amber-200",
+            "inline-flex shrink-0 items-center px-1 py-0.5 text-[9px] font-medium tabular-nums tracking-wide text-app-muted",
+        offerAddBtn:
+            "inline-flex h-8 shrink-0 items-center justify-center rounded-none border border-app-accent/45 bg-app-accent/10 px-2.5 text-xs font-semibold text-app-accent transition hover:bg-app-accent/20",
+        /** qty compact ≤ product qty (h-6). */
+        qtyBarDense:
+            "inline-flex h-6 items-center rounded-none border border-app-border-on-surface/60 bg-transparent px-0.5 text-xs text-app-canvas-fg",
+        qtyBtnDense:
+            "flex h-6 w-6 items-center justify-center rounded-none text-sm text-app-muted hover:text-app-canvas-fg disabled:opacity-40",
+        qtyLabelDense: "min-w-[1.25rem] px-0.5 text-center text-xs font-semibold tabular-nums",
         offerPaidMeta: "text-xs font-medium text-app-muted",
         offerSectionHint: "text-sm leading-snug text-app-muted",
         teaserCard:
@@ -64,10 +114,10 @@ export const checkoutDesign = {
         sectionInset: `${nestedCard} space-y-2 px-3 py-3`,
         /** Светлая панель формы адреса (курьер) — без тёмного glass-island. */
         sectionForm:
-            "space-y-2.5 rounded-none border border-app-accent/25 bg-white/[0.07] px-3.5 py-3.5",
-        fieldLabel: "text-sm font-medium text-app-canvas-fg",
+            "space-y-2 rounded-none border border-app-accent/25 bg-white/[0.07] px-3 py-3",
+        fieldLabel: "text-xs font-medium text-app-muted",
         guestIsland: `${nestedCard} space-y-2 px-3 py-3`,
-        grid2: "grid grid-cols-1 gap-2 md:grid-cols-2",
+        grid2: "grid grid-cols-1 gap-3 md:grid-cols-2",
         grid3: "grid grid-cols-3 gap-2",
         grid4: "grid grid-cols-2 gap-2 sm:grid-cols-4",
         addressEmptyHint: `${nestedCard} border-dashed border-neutral-500/60 px-4 py-3 text-sm text-app-muted`,
@@ -77,20 +127,20 @@ export const checkoutDesign = {
         addressMeta: "block text-xs text-app-muted",
         borderSectionTop: "space-y-2 border-t border-app-divider-on-canvas pt-3",
         expandRowBtn:
-            "flex w-full items-center justify-between rounded-none bg-black/5 px-3 py-2.5 text-sm font-medium text-app-canvas-fg hover:bg-black/8",
+            "flex h-10 w-full items-center justify-between rounded-none bg-black/5 px-3 text-sm font-medium text-app-canvas-fg hover:bg-black/8",
         expandRowChevronMuted: "text-xs text-app-muted",
         newAddressWrap: "space-y-2 pt-1",
         inputFieldCol2:
-            "col-span-2 w-full rounded-none border border-app-border-on-surface bg-white/[0.1] px-3 py-3 text-sm text-app-canvas-fg placeholder:text-app-muted focus:border-app-accent focus:outline-none focus:ring-1 focus:ring-app-accent/60",
+            "col-span-2 h-11 w-full rounded-none border border-app-border-on-surface bg-white/[0.1] px-3 text-sm text-app-canvas-fg placeholder:text-app-muted focus:border-app-accent focus:outline-none focus:ring-1 focus:ring-app-accent/60",
         inputFieldFull:
-            "w-full rounded-none border border-app-border-on-surface bg-white/[0.1] px-3 py-3 text-sm text-app-canvas-fg placeholder:text-app-muted focus:border-app-accent focus:outline-none focus:ring-1 focus:ring-app-accent/60",
+            "h-11 w-full rounded-none border border-app-border-on-surface bg-white/[0.1] px-3 text-sm text-app-canvas-fg placeholder:text-app-muted focus:border-app-accent focus:outline-none focus:ring-1 focus:ring-app-accent/60",
         inputFieldGridCell:
-            "w-full min-w-0 rounded-none border border-app-border-on-surface bg-white/[0.1] px-3 py-3 text-sm text-app-canvas-fg placeholder:text-app-muted focus:border-app-accent focus:outline-none focus:ring-1 focus:ring-app-accent/60",
+            "h-10 w-full min-w-0 rounded-none border border-app-border-on-surface bg-white/[0.1] px-2.5 text-sm text-app-canvas-fg placeholder:text-app-muted focus:border-app-accent focus:outline-none focus:ring-1 focus:ring-app-accent/60",
         textareaAddress:
-            "w-full rounded-none border border-app-border-on-surface bg-white/[0.1] px-3 py-3 text-sm text-app-canvas-fg placeholder:text-app-muted focus:border-app-accent focus:outline-none focus:ring-1 focus:ring-app-accent/60",
+            "w-full rounded-none border border-app-border-on-surface bg-white/[0.1] px-3 py-2.5 text-sm text-app-canvas-fg placeholder:text-app-muted focus:border-app-accent focus:outline-none focus:ring-1 focus:ring-app-accent/60",
         textareaFlow:
-            "w-full rounded-none border border-app-border-on-surface bg-white/[0.1] px-3 py-3 text-sm text-app-canvas-fg placeholder:text-app-muted outline-none focus:border-app-accent",
-        checkboxLabelRow: "flex items-center gap-2 text-sm text-app-muted",
+            "w-full rounded-none border border-app-border-on-surface bg-white/[0.1] px-3 py-2.5 text-sm text-app-canvas-fg placeholder:text-app-muted outline-none focus:border-app-accent",
+        checkboxLabelRow: "flex items-center gap-2 text-xs leading-snug text-app-muted",
         saveSecondaryBtn:
             "inline-flex w-full items-center justify-center rounded-none bg-black/5 px-3 py-2 text-sm font-medium text-app-canvas-fg transition hover:bg-black/8 disabled:opacity-50",
         navFooterRow: "mt-2 flex items-center justify-between text-xs text-app-muted",
@@ -131,18 +181,28 @@ export const checkoutDesign = {
         emptyFillIcon: "mdi mdi-cart-outline text-4xl leading-none text-app-muted/80",
         emptyFillText: "max-w-xs text-sm leading-relaxed text-app-muted",
         userList: "w-full space-y-2 text-sm text-app-canvas-fg",
-        qtyBar: "inline-flex items-center justify-between rounded-none border border-app-accent/60 bg-neutral-950/88 px-2 py-1.5 text-sm text-app-canvas-fg",
-        qtyBtn: "flex h-7 w-7 items-center justify-center rounded-none bg-neutral-950/88 text-base",
-        qtyLabel: "px-2 font-bold tabular-nums",
+        /** Product qty — h-8 (> complement h-6). */
+        qtyBar:
+            "inline-flex h-8 items-center justify-between rounded-none border border-app-accent/55 bg-neutral-950/88 px-1.5 text-sm text-app-canvas-fg",
+        qtyBtn: "flex h-8 w-8 items-center justify-center rounded-none bg-neutral-950/88 text-base",
+        qtyLabel: "min-w-[1.5rem] px-1.5 text-center font-bold tabular-nums",
+        /** Компактный stepper персон на cart (не form-card). */
+        personsCompactRow: "flex items-center justify-between gap-3 pt-1",
+        personsCompactLabel: "text-xs font-medium text-app-muted",
+        personsCompactBar:
+            "inline-flex h-8 items-center rounded-none border border-app-border-on-surface bg-black/10 px-1 text-sm text-app-canvas-fg",
+        personsCompactBtn:
+            "flex h-8 w-8 items-center justify-center rounded-none text-base text-app-muted hover:text-app-canvas-fg disabled:opacity-40",
+        personsCompactValue: "min-w-[1.75rem] px-1 text-center text-sm font-semibold tabular-nums",
         userLineItem:
-            "flex items-center justify-between gap-3 rounded-none bg-app-accent-soft-bg px-3 py-2.5",
-        lineThumb: "h-12 w-12 shrink-0 overflow-hidden rounded-none bg-black/20",
+            "flex min-h-[3.25rem] items-center justify-between gap-3 rounded-none bg-app-accent-soft-bg px-3 py-2",
+        lineThumb: "h-11 w-11 shrink-0 overflow-hidden rounded-none bg-black/20",
         lineThumbImg: "h-full w-full object-cover",
         lineThumbPlaceholder:
             "flex h-full w-full items-center justify-center text-[10px] font-medium uppercase tracking-wide text-app-muted",
         lineTitle: "truncate text-sm font-semibold text-app-canvas-fg",
         lineSub: "mt-0.5 text-xs text-app-muted",
-        lineActions: "flex items-center gap-3",
+        lineActions: "flex items-center gap-2",
         removeLink:
             "shrink-0 text-xs font-medium text-app-muted transition-colors hover:text-red-400",
         sizeChangeLink:
@@ -178,8 +238,7 @@ export const checkoutDesign = {
         authActions: "mt-3 flex flex-col gap-2",
         authCtaBtn:
             "checkout-auth-cta relative inline-flex w-full items-center justify-center overflow-hidden rounded-none bg-app-accent px-4 py-3 text-sm font-bold text-white transition hover:bg-app-accent-hover",
-        complementProgressCard:
-            "mt-3 space-y-1 rounded-none border border-app-accent/25 bg-app-accent/8 px-3 py-2",
+        complementProgressCard: "text-[11px] leading-snug text-app-muted",
         zoneStatusIn:
             "rounded-none border border-emerald-500/30 bg-emerald-950/20 px-3 py-2 text-[11px] text-emerald-200",
         zoneStatusOut:
@@ -219,15 +278,18 @@ export const checkoutDesign = {
         btnSelected: "border-app-accent bg-app-accent/15 text-app-accent ring-1 ring-app-accent/50",
     },
 
-    /** Один dual-state контрол (оплата / получение), не набор чипов. */
+    /**
+     * Segmented choice (оплата / получение / время).
+     * Selected = accent fill + contrasting label; idle = muted ghost. h-10.
+     */
     methodState: {
-        shell: "flex flex-row overflow-hidden rounded-none border border-app-accent/35 bg-black/10",
-        cell: "relative flex min-h-[2.75rem] flex-1 flex-row items-center justify-center gap-1.5 px-2 py-2 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-app-accent/60 md:min-h-[3.75rem] md:gap-2 md:px-3 md:py-3",
-        cellIdle: "bg-transparent text-app-muted hover:bg-black/10 hover:text-app-canvas-fg",
+        shell: "flex h-10 flex-row overflow-hidden rounded-none border border-app-border-on-surface/80 bg-black/[0.03]",
+        cell: "relative flex h-full flex-1 flex-row items-center justify-center gap-1 px-2 text-center transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-app-accent/50",
+        cellIdle: "bg-transparent text-app-muted hover:bg-black/8 hover:text-app-canvas-fg",
         cellSelected: "bg-app-accent text-white",
-        cellDivider: "border-r border-app-border-on-surface last:border-r-0",
-        icon: "shrink-0 text-lg leading-none md:text-2xl",
-        label: "text-xs font-bold leading-none tracking-wide md:text-sm",
+        cellDivider: "border-r border-app-border-on-surface/60 last:border-r-0",
+        icon: "shrink-0 text-sm leading-none",
+        label: "text-[11px] font-semibold leading-none tracking-wide",
     },
 
     optionCard: {
@@ -267,12 +329,13 @@ export const checkoutDesign = {
     },
 
     summaryRow: {
-        row: "flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0",
-        body: "min-w-0 space-y-1",
-        label: "text-[11px] font-bold uppercase tracking-[0.12em] text-app-accent",
-        value: "text-base leading-snug text-app-canvas-fg",
+        /** Таблица: label | value | Изменить в одну линию. */
+        row: "grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0 py-1.5 first:pt-0 last:pb-0",
+        body: "contents",
+        label: "text-[10px] font-semibold uppercase tracking-[0.08em] text-app-muted",
+        value: "min-w-0 truncate text-sm leading-snug text-app-canvas-fg",
         editLink:
-            "shrink-0 pt-0.5 text-sm font-bold text-app-accent underline-offset-2 hover:underline",
+            "shrink-0 text-xs font-medium text-app-accent underline-offset-2 hover:underline",
     },
 
     promo: {
@@ -311,25 +374,32 @@ export const checkoutDesign = {
     },
 
     confirm: {
-        stack: "space-y-3.5",
+        stack: "space-y-4",
         summaryCard:
             "space-y-1 rounded-none border border-app-accent/25 bg-white/[0.07] px-3.5 py-2.5",
         summaryList: "divide-y divide-app-divider-on-canvas",
+        /** Плотный рекап фактов без form-card. */
+        reviewList: "divide-y divide-app-divider-on-canvas/80",
+        reviewBlock: "space-y-1",
+        submitAnchor: "space-y-3 border-t border-app-divider-on-canvas pt-3",
         benefitsCard:
             "space-y-2 rounded-none border border-app-accent/20 bg-app-accent/5 px-3 py-3 text-sm",
         benefitLine: "text-sm text-app-canvas-fg",
         benefitLineMuted: "text-sm text-app-muted",
         orderList: "divide-y divide-app-divider-on-canvas text-sm",
-        orderLineRow: "flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0",
-        orderLineTruncate: "min-w-0 truncate text-base text-app-canvas-fg",
-        orderLineMuted: "shrink-0 text-sm tabular-nums text-app-muted",
-        systemLineAccent: "flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0",
-        badgeTiny: "ml-1 text-xs font-bold text-app-accent",
+        orderLineRow: "flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0",
+        orderLineTruncate: "min-w-0 truncate text-sm text-app-canvas-fg",
+        orderLineMuted: "shrink-0 text-xs tabular-nums text-app-muted",
+        orderLineComplement: "flex items-center justify-between gap-3 py-1 first:pt-0 last:pb-0",
+        orderLineComplementName: "min-w-0 truncate text-xs text-app-muted",
+        orderLineComplementMeta: "shrink-0 text-[11px] tabular-nums text-app-muted/80",
+        systemLineAccent: "flex items-center justify-between gap-3 py-1.5 first:pt-0 last:pb-0",
+        badgeTiny: "ml-1 text-[10px] font-medium text-app-muted",
         totalsCard:
-            "space-y-2 rounded-none border border-app-accent/25 bg-white/[0.07] px-3.5 py-3 text-sm",
-        totalsInset: "mt-2 space-y-1 border-t border-app-divider-on-canvas pt-2 text-sm",
+            "space-y-1.5 rounded-none border border-app-accent/30 bg-white/[0.08] px-3 py-2.5 text-sm",
+        totalsInset: "mt-1.5 space-y-1 border-t border-app-divider-on-canvas pt-1.5 text-sm",
         blockMuted:
-            "space-y-1 rounded-none border border-app-border-on-surface/80 bg-white/[0.07] px-3 py-3",
+            "space-y-1 rounded-none border border-app-border-on-surface/60 bg-transparent px-0 py-1",
         metaRow: "grid grid-cols-1 gap-3 md:grid-cols-2",
         giftCard: "rounded-none border border-app-accent/35 bg-app-accent/10 px-3.5 py-3 text-sm",
         giftCardPrompt: "checkout-gift-prompt",

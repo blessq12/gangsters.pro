@@ -40,6 +40,9 @@ function manualChunks(id) {
     if (id.includes("node_modules/vue-lazyload")) {
         return "vue-lazyload";
     }
+    if (id.includes("node_modules/@vuepic/vue-datepicker")) {
+        return "vendor-datepicker";
+    }
     if (id.includes("node_modules/maska")) {
         return "maska";
     }

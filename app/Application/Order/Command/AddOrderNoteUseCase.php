@@ -21,6 +21,7 @@ final class AddOrderNoteUseCase
      *     author_employee_id: int|null,
      *     author_name: string|null,
      *     author_role: string|null,
+     *     source: string,
      *     created_at: string
      * }
      */

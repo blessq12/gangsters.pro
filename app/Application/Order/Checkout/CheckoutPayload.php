@@ -24,9 +24,7 @@ final class CheckoutPayload
             if (! isset($address['lng']) && isset($input['longitude'])) {
                 $address['lng'] = $input['longitude'];
             }
-            if (! isset($address['comment']) && isset($input['delivery_comment'])) {
-                $address['comment'] = $input['delivery_comment'];
-            }
+            // delivery_comment с public не мапим в address.comment — клиентский текст идёт в OrderNote.
         }
 
         $client = is_array($input['client'] ?? null) ? $input['client'] : null;

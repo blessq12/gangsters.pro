@@ -38,22 +38,13 @@ function hasText(value) {
     return String(value ?? "").trim() !== "";
 }
 
-function isGuestStepDirty(checkoutStore) {
-    const guest = checkoutStore?.guestContact;
-    if (!guest || typeof guest !== "object") {
-        return false;
-    }
-
-    return hasText(guest.name) || hasText(guest.phone) || hasText(guest.email);
-}
-
 function isDeliveryStepDirty(checkoutStore) {
     const delivery = checkoutStore?.deliveryInfo;
     if (!delivery || typeof delivery !== "object") {
         return false;
     }
 
-    if (hasText(delivery.comment)) {
+    if (hasText(delivery.comment) || hasText(delivery.scheduledAt)) {
         return true;
     }
 
@@ -76,10 +67,19 @@ function isPaymentStepDirty(checkoutStore) {
     return changeFrom != null && String(changeFrom).trim() !== "";
 }
 
+function isContactDirty(checkoutStore) {
+    const guest = checkoutStore?.guestContact;
+    if (!guest || typeof guest !== "object") {
+        return false;
+    }
+    return hasText(guest.phone) || hasText(guest.email);
+}
+
 function isFulfillmentStepDirty(checkoutStore) {
     return (
         isDeliveryStepDirty(checkoutStore) ||
         isPaymentStepDirty(checkoutStore) ||
+        isContactDirty(checkoutStore) ||
         Boolean(checkoutStore?.paymentInfo?.method)
     );
 }
@@ -108,12 +108,6 @@ function resolveDockDismissPolicy({ dockActiveId, checkoutWizardStep, checkoutSt
 
     if (step === "confirm") {
         return { ...ORDER_CANCEL_CONFIRM };
-    }
-
-    if (step === "guest") {
-        return isGuestStepDirty(checkoutStore)
-            ? { ...CHECKOUT_EXIT_CONFIRM }
-            : { kind: DOCK_DISMISS_KIND.IMMEDIATE };
     }
 
     if (step === "fulfillment") {

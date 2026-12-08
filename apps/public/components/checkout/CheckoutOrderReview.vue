@@ -1,6 +1,8 @@
 <script setup>
 import { computed, unref } from "vue";
+import { storeToRefs } from "pinia";
 import { useAppDesign } from "../../design/useAppDesign";
+import { useCatalogStore } from "../../modules/catalog/store";
 import { useCheckoutFlowContext } from "../../modules/checkout/application/flowContext";
 import { useSelectedGiftSummary } from "../../modules/checkout/application/preview";
 import {
@@ -14,11 +16,33 @@ const s = useAppDesign().components.checkout.shared;
 
 const { checkoutState } = useCheckoutFlowContext();
 const { userCartItems, systemCartItems, formatPrice } = checkoutState;
+const catalogStore = useCatalogStore();
+const { complementProducts } = storeToRefs(catalogStore);
 
 const selectedGiftSummary = useSelectedGiftSummary();
 
-const userLines = computed(() => unref(userCartItems) ?? []);
+const complementProductIds = computed(() => {
+    const ids = new Set();
+    for (const product of complementProducts.value || []) {
+        if (product?.id != null) {
+            ids.add(Number(product.id));
+        }
+    }
+    return ids;
+});
+
+const allUserLines = computed(() => unref(userCartItems) ?? []);
 const systemLines = computed(() => unref(systemCartItems) ?? []);
+
+/** Основные блюда меню (без платных комплектных). */
+const menuLines = computed(() =>
+    allUserLines.value.filter((item) => !complementProductIds.value.has(Number(item.productId))),
+);
+
+/** Платные комплектные в user-линиях — quieter. */
+const paidComplementUserLines = computed(() =>
+    allUserLines.value.filter((item) => complementProductIds.value.has(Number(item.productId))),
+);
 
 const complementLines = computed(() =>
     systemLines.value.filter((item) => isComplementCartLine(item)),
@@ -69,7 +93,7 @@ function linePriceLabel(item) {
 
 <template>
     <ul :class="cf.orderList">
-        <li v-for="item in userLines" :key="item.lineKey" :class="cf.orderLineRow">
+        <li v-for="item in menuLines" :key="item.lineKey" :class="cf.orderLineRow">
             <span :class="cf.orderLineTruncate">
                 {{ item.productSnapshot?.name || `Товар #${item.productId}` }}
             </span>
@@ -78,31 +102,54 @@ function linePriceLabel(item) {
             </span>
         </li>
 
-        <li v-for="item in complementLines" :key="item.lineKey" :class="cf.orderLineRow">
-            <span :class="cf.orderLineTruncate">
+        <li
+            v-for="item in paidComplementUserLines"
+            :key="item.lineKey"
+            :class="cf.orderLineComplement"
+        >
+            <span :class="cf.orderLineComplementName">
                 {{ item.productSnapshot?.name || `Товар #${item.productId}` }}
                 <span :class="cf.badgeTiny">комплект</span>
             </span>
-            <span :class="cf.orderLineMuted">{{ item.qty }} × {{ linePriceLabel(item) }}</span>
+            <span :class="cf.orderLineComplementMeta">
+                {{ item.qty }} × {{ formatPrice(unitPriceRub(item)) }} ₽
+            </span>
         </li>
 
-        <li v-for="gift in giftLineForOrder" :key="gift.key" :class="cf.orderLineRow">
-            <span :class="cf.orderLineTruncate">
+        <li
+            v-for="item in complementLines"
+            :key="item.lineKey"
+            :class="cf.orderLineComplement"
+        >
+            <span :class="cf.orderLineComplementName">
+                {{ item.productSnapshot?.name || `Товар #${item.productId}` }}
+                <span :class="cf.badgeTiny">комплект</span>
+            </span>
+            <span :class="cf.orderLineComplementMeta">
+                {{ item.qty }} × {{ linePriceLabel(item) }}
+            </span>
+        </li>
+
+        <li v-for="gift in giftLineForOrder" :key="gift.key" :class="cf.orderLineComplement">
+            <span :class="cf.orderLineComplementName">
                 {{ gift.name }}
                 <span :class="cf.badgeTiny">подарок</span>
             </span>
         </li>
 
-        <li v-for="item in autoLines" :key="item.lineKey" :class="cf.orderLineRow">
-            <span :class="cf.orderLineTruncate">
+        <li v-for="item in autoLines" :key="item.lineKey" :class="cf.orderLineComplement">
+            <span :class="cf.orderLineComplementName">
                 {{ item.productSnapshot?.name || `Товар #${item.productId}` }}
             </span>
-            <span :class="cf.orderLineMuted">{{ item.qty }} × {{ linePriceLabel(item) }}</span>
+            <span :class="cf.orderLineComplementMeta">
+                {{ item.qty }} × {{ linePriceLabel(item) }}
+            </span>
         </li>
 
         <li
             v-if="
-                !userLines.length &&
+                !menuLines.length &&
+                !paidComplementUserLines.length &&
                 !complementLines.length &&
                 !autoLines.length &&
                 !hasGiftInSummary
