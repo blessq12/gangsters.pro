@@ -136,11 +136,7 @@ onUnmounted(() => {
 
         <WorkScheduleStrip />
         <main :class="sh.shared.mainGrow">
-            <div
-                ref="mainRef"
-                :class="sh.desktop.mainContainer"
-                data-shell-main-pending
-            >
+            <div ref="mainRef" :class="sh.desktop.mainContainer">
                 <router-view v-slot="{ Component, route: viewRoute }">
                     <Transition
                         mode="out-in"
@@ -164,10 +160,6 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-[data-shell-main-pending] {
-    opacity: 0;
-}
-
 .intro-radial-glow {
     --intro-radial-x: 65%;
     --intro-radial-y: 47.5%;

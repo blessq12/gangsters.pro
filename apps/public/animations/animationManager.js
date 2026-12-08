@@ -17,8 +17,11 @@ function navbarEnterCompleteDelay() {
 const INTRO_LOGO_IN_DURATION = 0.7;
 const INTRO_LOGO_HOLD_DURATION = 0.6;
 const INTRO_LOGO_OUT_DURATION = 0.65;
+const INTRO_MAIN_FADE_DURATION = 0.55;
 const INTRO_OVERLAY_FADE_DURATION = 0.55;
-/** Секунды: fade оверлея — overlap к предыдущему tween (logo/glow). */
+/** Секунды: fade main начинает до конца предыдущего блока. */
+const INTRO_MAIN_FADE_OVERLAP = 0.38;
+/** Секунды: fade оверлея — overlap к предыдущему tween. */
 const INTRO_OVERLAY_FADE_OVERLAP = 0.42;
 
 /**
@@ -62,40 +65,36 @@ export function playWorkScheduleStripEnter(el) {
 }
 
 /**
- * Показать основной контент shell (router-view) — только DOM, без GSAP.
- * На iOS PWA standalone GSAP-tween main оставлял opacity-0 навечно.
+ * Показать основной контент shell (router-view). Без вызова main остаётся opacity-0 из layout design.
  *
  * @param {HTMLElement | null | undefined} mainEl
+ * @param {{ animate?: boolean }} [options]
  */
-export function revealShellMainContent(mainEl) {
+export function revealShellMainContent(mainEl, { animate = false } = {}) {
     if (!mainEl) {
         return;
     }
 
-    mainEl.style.opacity = "1";
-    mainEl.classList.remove("opacity-0");
-    mainEl.removeAttribute("data-shell-main-pending");
-
-    const parent = mainEl.parentElement;
-    if (parent?.classList?.contains("opacity-0")) {
-        parent.classList.remove("opacity-0");
-        parent.style.opacity = "1";
+    if (animate) {
+        gsap.to(mainEl, {
+            opacity: 1,
+            duration: INTRO_MAIN_FADE_DURATION,
+            ease: "power2.out",
+        });
+        return;
     }
+
+    gsap.set(mainEl, { opacity: 1 });
 }
 
-/**
- * Intro: GSAP только overlay / logo / glow.
- * Main (router-view) раскрывается синхронно через DOM в начале сцены.
- */
 export function playIntroScene({ introOverlay, introLogo, main, introGlow, onComplete }) {
     if (!main) {
         onComplete?.();
         return;
     }
 
-    revealShellMainContent(main);
-
     if (!introOverlay || !introLogo) {
+        revealShellMainContent(main);
         onComplete?.();
         return;
     }
@@ -153,15 +152,20 @@ export function playIntroScene({ introOverlay, introLogo, main, introGlow, onCom
     }
 
     tl.to(
+        main,
+        {
+            opacity: 1,
+            duration: INTRO_MAIN_FADE_DURATION,
+            ease: "power2.out",
+        },
+        `-=${INTRO_MAIN_FADE_OVERLAP}`,
+    ).to(
         introOverlay,
         {
             opacity: 0,
             duration: INTRO_OVERLAY_FADE_DURATION,
             ease: "power2.out",
-            onComplete: () => {
-                revealShellMainContent(main);
-                onComplete?.();
-            },
+            onComplete,
         },
         `-=${INTRO_OVERLAY_FADE_OVERLAP}`,
     );
