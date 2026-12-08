@@ -39,6 +39,10 @@ const inputAttrs = {
     hideInputIcon: true,
 };
 
+const pickerUi = {
+    menu: "checkout-schedule-menu",
+};
+
 const hasValue = computed(() => {
     const raw = String(props.modelValue || "").trim();
     if (!raw) {
@@ -139,7 +143,7 @@ function onTriggerClick() {
         :input-attrs="inputAttrs"
         auto-apply
         teleport="body"
-        :ui="{ menu: 'checkout-schedule-menu' }"
+        :ui="pickerUi"
         class="checkout-schedule-picker w-full"
         @open="onMenuOpen"
         @closed="onMenuClosed"

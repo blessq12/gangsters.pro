@@ -16,7 +16,7 @@ import { useUserStore } from "../../client/store/userStore";
 import { useUiStore } from "../../shell/store/uiStore";
 import { useCheckoutStore } from "../store";
 import { resolveGiftSelectionRequired, isCheckoutUpsellStepAvailable } from "./preview";
-import { useCheckoutSession } from "./session";
+import { useCheckoutSession, recomputeCheckout } from "./session";
 import { CHECKOUT_WAITER_LINES, CHECKOUT_WIZARD_GROUPS } from "./session";
 import { useCheckoutDeliveryStep } from "./delivery";
 import { formatServerDeliveryLine } from "../domain/checkoutServerMappers";
@@ -237,6 +237,34 @@ function useCheckoutWizard({
     const canConfirmOrder = computed(
         () => hasCartItems.value && wizardCanConfirm.value && !giftSelectionRequired.value,
     );
+
+    const confirmBlockedHint = computed(() => {
+        if (canConfirmOrder.value) {
+            return "";
+        }
+        if (giftSelectionRequired.value) {
+            return "Выбери подарок, чтобы отправить заказ.";
+        }
+        const blocks = Array.isArray(wizardMissingBlocks.value)
+            ? wizardMissingBlocks.value
+            : [];
+        if (blocks.includes("client")) {
+            return "Укажи телефон для связи.";
+        }
+        if (blocks.includes("delivery_zone")) {
+            return "Доставка по этому адресу невозможна. Вернись к получению.";
+        }
+        if (blocks.includes("delivery")) {
+            return "Заполни получение и адрес.";
+        }
+        if (blocks.includes("payment")) {
+            return "Выбери способ оплаты.";
+        }
+        if (!hasCartItems.value) {
+            return "Корзина пуста.";
+        }
+        return "Заполни все шаги оформления.";
+    });
 
     watch(
         activeStep,
@@ -460,6 +488,7 @@ function useCheckoutWizard({
         successSummary,
         giftSelectionRequired,
         canConfirmOrder,
+        confirmBlockedHint,
     };
 }
 
@@ -549,12 +578,33 @@ function useCheckoutPaymentStep(checkoutIntent) {
 }
 
 /**
- * Контакт checkout: телефон на fulfillment, согласие ПДн на confirm.
+ * Контакт checkout: телефон на confirm, согласие ПДн на confirm.
  * Имя не собираем и не требуем.
  */
 function useCheckoutContactStep(checkoutIntent) {
     const guestFieldErrors = useFormFieldErrors();
     const consentPersonalData = ref(true);
+    const CONTACT_PREVIEW_DEBOUNCE_MS = 300;
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let contactPreviewTimer = null;
+
+    function scheduleGuestContactRecompute() {
+        if (contactPreviewTimer != null) {
+            clearTimeout(contactPreviewTimer);
+        }
+        contactPreviewTimer = setTimeout(() => {
+            contactPreviewTimer = null;
+            void recomputeCheckout(checkoutIntent);
+        }, CONTACT_PREVIEW_DEBOUNCE_MS);
+    }
+
+    function flushGuestContactRecompute() {
+        if (contactPreviewTimer != null) {
+            clearTimeout(contactPreviewTimer);
+            contactPreviewTimer = null;
+        }
+        return recomputeCheckout(checkoutIntent);
+    }
 
     function validateContactPhone() {
         guestFieldErrors.clearField("phone");
@@ -583,9 +633,14 @@ function useCheckoutContactStep(checkoutIntent) {
     }
 
     function setGuestContact(payload) {
+        const prevPhone = String(checkoutIntent.guestContact?.phone || "").trim();
         checkoutIntent.setGuestContact(payload);
         if (payload?.phone != null) {
             guestFieldErrors.clearField("phone");
+            const nextPhone = String(payload.phone || "").trim();
+            if (nextPhone !== prevPhone) {
+                scheduleGuestContactRecompute();
+            }
         }
     }
 
@@ -601,5 +656,7 @@ function useCheckoutContactStep(checkoutIntent) {
         validateConsentPersonalData,
         setGuestContact,
         setConsentPersonalData,
+        flushGuestContactRecompute,
+        scheduleGuestContactRecompute,
     };
 }

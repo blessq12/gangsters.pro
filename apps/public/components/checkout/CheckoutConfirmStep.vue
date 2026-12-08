@@ -18,10 +18,12 @@ import {
 } from "../../modules/checkout/domain/checkoutServerMappers";
 import { useCheckoutStore } from "../../modules/checkout/store";
 import { useUserStore } from "../../modules/client/store/userStore";
+import { useUiStore } from "../../modules/shell/store/uiStore";
 import { useOrderPreview } from "../../modules/checkout/application/preview";
 import { useCheckoutNavTotal } from "../../modules/checkout/application/preview";
 import { CONSENT_PERSONAL_DATA_LABEL } from "../../platform/consentPersonalData";
 import { formatRuPhoneCanonical } from "../../platform/ruPhone";
+import AppCheckbox from "../ui/AppCheckbox.vue";
 import FormField from "../ui/FormField.vue";
 import CheckoutOrderReview from "./CheckoutOrderReview.vue";
 import CheckoutPromoStrip from "./CheckoutPromoStrip.vue";
@@ -45,10 +47,15 @@ const {
     confirmLoading,
     confirmError,
     canConfirmOrder,
+    confirmBlockedHint,
+    giftSelectionRequired,
     setDeliveryComment,
     setConsentPersonalData,
     setGuestContact,
+    flushGuestContactRecompute,
 } = useCheckoutFlowContext();
+
+const uiStore = useUiStore();
 
 const checkoutStore = useCheckoutStore();
 const userStore = useUserStore();
@@ -132,6 +139,10 @@ const scheduleLabel = computed(() => {
     });
 });
 
+function openGiftModal() {
+    uiStore.openGiftSelectionModal({ source: "manual" });
+}
+
 onMounted(() => {
     if (
         isAuthenticated.value &&
@@ -141,7 +152,10 @@ onMounted(() => {
         setGuestContact({ phone: formatRuPhoneCanonical(userStore.profile.phone) });
     }
     if (checkoutStore.hasCartItems) {
-        void checkoutStore.recompute();
+        void flushGuestContactRecompute();
+    }
+    if (giftSelectionRequired.value) {
+        uiStore.openGiftSelectionModal({ source: "auto" });
     }
 });
 </script>
@@ -250,6 +264,21 @@ onMounted(() => {
                 <div v-if="confirmError" :class="s.errorBanner">
                     {{ confirmError }}
                 </div>
+
+                <p
+                    v-else-if="!canConfirmOrder && confirmBlockedHint"
+                    :class="s.fieldHintMuted"
+                >
+                    {{ confirmBlockedHint }}
+                    <button
+                        v-if="giftSelectionRequired"
+                        type="button"
+                        class="ml-1 underline text-app-accent"
+                        @click="openGiftModal"
+                    >
+                        Выбрать
+                    </button>
+                </p>
             </div>
         </div>
 

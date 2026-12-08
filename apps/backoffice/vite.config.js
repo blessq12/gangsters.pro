@@ -44,9 +44,7 @@ function manualChunks(id) {
     if (id.includes("node_modules/@vuepic/vue-datepicker")) {
         return "vendor-datepicker";
     }
-    if (id.includes("node_modules/vuedraggable") || id.includes("node_modules/sortablejs")) {
-        return "vendor-dnd";
-    }
+    // vuedraggable/sortablejs → vendor-misc (отдельный vendor-dnd даёт TDZ/$r vs vendor-vue).
     if (id.includes("node_modules/maska")) {
         return "vendor-maska";
     }
