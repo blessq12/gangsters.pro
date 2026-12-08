@@ -58,6 +58,7 @@ const vueModules = {
         "!./components/layout/SiteConsentNotice.vue",
         "!./components/catalog/CatalogSearchLayer.vue",
         "!./components/catalog/CatalogSearchResults.vue",
+        "!./components/catalog/SizePickerModal.vue",
         "!./components/ui/FormField.vue",
         "!./components/ui/BaseModal.vue",
         "!./components/ui/ScrollToTopButton.vue",

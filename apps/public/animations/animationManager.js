@@ -65,7 +65,8 @@ export function playWorkScheduleStripEnter(el) {
 }
 
 /**
- * Показать основной контент shell (router-view). Без вызова main остаётся opacity-0 из layout design.
+ * Показать основной контент shell (router-view).
+ * Inline opacity + снятие opacity-0 обязательны: на iOS PWA GSAP-only проигрывает Tailwind class.
  *
  * @param {HTMLElement | null | undefined} mainEl
  * @param {{ animate?: boolean }} [options]
@@ -75,16 +76,34 @@ export function revealShellMainContent(mainEl, { animate = false } = {}) {
         return;
     }
 
+    mainEl.style.opacity = "1";
+    mainEl.classList.remove("opacity-0");
+    mainEl.removeAttribute("data-shell-main-pending");
+
+    const parent = mainEl.parentElement;
+    if (parent?.classList?.contains("opacity-0")) {
+        parent.classList.remove("opacity-0");
+        parent.style.opacity = "1";
+    }
+
     if (animate) {
-        gsap.to(mainEl, {
-            opacity: 1,
-            duration: INTRO_MAIN_FADE_DURATION,
-            ease: "power2.out",
-        });
+        try {
+            gsap.to(mainEl, {
+                opacity: 1,
+                duration: INTRO_MAIN_FADE_DURATION,
+                ease: "power2.out",
+            });
+        } catch {
+            mainEl.style.opacity = "1";
+        }
         return;
     }
 
-    gsap.set(mainEl, { opacity: 1 });
+    try {
+        gsap.set(mainEl, { opacity: 1 });
+    } catch {
+        // inline opacity уже выставлен выше
+    }
 }
 
 export function playIntroScene({ introOverlay, introLogo, main, introGlow, onComplete }) {
@@ -157,6 +176,13 @@ export function playIntroScene({ introOverlay, introLogo, main, introGlow, onCom
             opacity: 1,
             duration: INTRO_MAIN_FADE_DURATION,
             ease: "power2.out",
+            onStart: () => {
+                main.classList.remove("opacity-0");
+                main.removeAttribute("data-shell-main-pending");
+            },
+            onComplete: () => {
+                revealShellMainContent(main);
+            },
         },
         `-=${INTRO_MAIN_FADE_OVERLAP}`,
     ).to(
@@ -165,7 +191,10 @@ export function playIntroScene({ introOverlay, introLogo, main, introGlow, onCom
             opacity: 0,
             duration: INTRO_OVERLAY_FADE_DURATION,
             ease: "power2.out",
-            onComplete,
+            onComplete: () => {
+                revealShellMainContent(main);
+                onComplete?.();
+            },
         },
         `-=${INTRO_OVERLAY_FADE_OVERLAP}`,
     );

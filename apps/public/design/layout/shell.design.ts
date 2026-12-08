@@ -108,17 +108,18 @@ export const layoutShellDesign = {
 
     core: {
         introLogo: "h-48 w-auto md:h-[14.4rem]",
-        mainContainer: "mx-auto max-w-7xl px-4 pb-5 pt-0 opacity-0 sm:px-6 lg:px-8",
+        // Скрытие до intro — data-shell-main-pending / inline, не Tailwind opacity-0 (конфликт с GSAP на iOS PWA).
+        mainContainer: "mx-auto max-w-7xl px-4 pb-5 pt-0 sm:px-6 lg:px-8",
     },
 
     desktop: {
         introLogo: "h-[13.2rem] w-auto md:h-[15.6rem]",
-        mainContainer: "mx-auto max-w-7xl px-6 pb-7 pt-0 opacity-0 lg:px-8",
+        mainContainer: "mx-auto max-w-7xl px-6 pb-7 pt-0 lg:px-8",
     },
 
     mobile: {
         introLogo: "h-48 w-auto md:h-[14.4rem]",
-        mainContainer: "mx-auto max-w-7xl px-4 pb-3 pt-0 opacity-0 sm:px-6",
+        mainContainer: "mx-auto max-w-7xl px-4 pb-3 pt-0 sm:px-6",
     },
 
     /** SecondaryPageLayout: крупный hero вторичных страниц */

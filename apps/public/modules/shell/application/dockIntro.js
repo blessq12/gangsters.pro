@@ -54,6 +54,7 @@ export function useShellIntroDockTimeline({ themeStore, onDockReveal } = {}) {
     }
 
     function onIntroSceneComplete() {
+        revealShellMainContent(mainRef.value);
         showIntro.value = false;
         themeStore?.syncThemeColorFromCanvas?.();
         shellStore.completeIntro();
@@ -99,8 +100,9 @@ export function useShellIntroDockTimeline({ themeStore, onDockReveal } = {}) {
         }
         dockFailsafeTimer = setTimeout(() => {
             dockFailsafeTimer = null;
+            // Всегда раскрываем main: intro мог завершиться, а opacity остаться 0 (iOS PWA / GSAP).
+            revealShellMainContent(mainRef.value);
             if (showIntro.value) {
-                revealShellMainContent(mainRef.value);
                 showIntro.value = false;
                 themeStore?.syncThemeColorFromCanvas?.();
                 shellStore.completeIntro();

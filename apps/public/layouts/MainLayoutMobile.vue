@@ -132,7 +132,11 @@ onUnmounted(() => {
         <AppNavbarMobile />
         <MobileMenu />
         <main :class="sh.shared.mainGrow">
-            <div ref="mainRef" :class="sh.mobile.mainContainer">
+            <div
+                ref="mainRef"
+                :class="sh.mobile.mainContainer"
+                data-shell-main-pending
+            >
                 <router-view v-slot="{ Component, route: viewRoute }">
                     <Transition
                         mode="out-in"
@@ -157,6 +161,10 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+[data-shell-main-pending] {
+    opacity: 0;
+}
+
 .intro-radial-glow {
     --intro-radial-x: 65%;
     --intro-radial-y: 47.5%;
