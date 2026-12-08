@@ -141,6 +141,7 @@ return [
 
         // clients — саппорт: профиль и адреса
         ['method' => 'POST', 'path' => 'clients/ensure', 'roles' => ['administrator']],
+        ['method' => 'POST', 'path' => 'clients/*/password', 'roles' => ['owner', 'administrator']],
         ['method' => 'POST', 'path' => 'clients/*/addresses/*/default', 'roles' => ['owner', 'administrator']],
         ['method' => 'PUT', 'path' => 'clients/*/addresses/*', 'roles' => ['owner', 'administrator']],
         ['method' => 'DELETE', 'path' => 'clients/*/addresses/*', 'roles' => ['owner', 'administrator']],

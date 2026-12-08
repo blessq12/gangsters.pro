@@ -197,7 +197,7 @@ final class CoreFlowTest extends TestCase
             new AdminOrderPresenter($this->orderPresenter()),
             $this->events,
             $this->transaction,
-        ))->execute($orderId);
+        ))->execute($orderId, 'cash');
 
         $this->assertSame(OrderStatus::Delivered, $this->orders->findById($orderId)->status());
         $this->assertInstanceOf(OrderPickedUp::class, $this->events->events[array_key_last($this->events->events)]);

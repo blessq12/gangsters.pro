@@ -142,9 +142,13 @@ final class CreateOrderUseCase
             ? (int) $payment['change_from_rubles']
             : null;
 
-        return $this->transaction->run(function () use ($order, $paymentMethod, $changeFromRubles): array {
+        $actorEmployeeId = $dto->actorEmployeeId !== null && $dto->actorEmployeeId > 0
+            ? $dto->actorEmployeeId
+            : null;
+
+        return $this->transaction->run(function () use ($order, $paymentMethod, $changeFromRubles, $actorEmployeeId): array {
             $this->orders->save($order);
-            $order->markPlaced($paymentMethod, $changeFromRubles);
+            $order->markPlaced($paymentMethod, $changeFromRubles, $actorEmployeeId);
             $this->orders->save($order);
             $this->events->publish($order);
 

@@ -32,6 +32,7 @@ final class DomainEventToNotificationMapperTest extends TestCase
             branchId: 7,
             status: 'new',
             occurredAt: new DateTimeImmutable('2026-01-01T12:00:00+00:00'),
+            actorEmployeeId: 9,
         ));
 
         $this->assertCount(1, $messages);
@@ -39,6 +40,7 @@ final class DomainEventToNotificationMapperTest extends TestCase
         $this->assertSame('orders', $messages[0]->context);
         $this->assertSame('order.placed', $messages[0]->type);
         $this->assertFalse($messages[0]->silent);
+        $this->assertSame(9, $messages[0]->actorEmployeeId);
         $this->assertSame(['private-branch.7.ops'], $this->channelNames($messages[0]));
     }
 

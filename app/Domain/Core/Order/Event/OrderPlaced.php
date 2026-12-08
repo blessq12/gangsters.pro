@@ -14,5 +14,6 @@ final readonly class OrderPlaced
         public int $branchId,
         public string $status,
         public DateTimeImmutable $occurredAt,
+        public ?int $actorEmployeeId = null,
     ) {}
 }

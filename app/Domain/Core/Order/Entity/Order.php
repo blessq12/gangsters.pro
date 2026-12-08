@@ -215,8 +215,11 @@ final class Order
      * Фиксирует факт оформления после получения id.
      * Условия оплаты запоминаются до OrderConfirmed (Payment создаётся по подтверждению).
      */
-    public function markPlaced(string $paymentMethod, ?int $changeFromRubles = null): void
-    {
+    public function markPlaced(
+        string $paymentMethod,
+        ?int $changeFromRubles = null,
+        ?int $actorEmployeeId = null,
+    ): void {
         if ($this->id === null) {
             throw new \LogicException('Нельзя зафиксировать оформление без id заказа.');
         }
@@ -237,6 +240,9 @@ final class Order
             branchId: $this->branchId,
             status: $this->status->value,
             occurredAt: new DateTimeImmutable,
+            actorEmployeeId: $actorEmployeeId !== null && $actorEmployeeId > 0
+                ? $actorEmployeeId
+                : null,
         ));
     }
 

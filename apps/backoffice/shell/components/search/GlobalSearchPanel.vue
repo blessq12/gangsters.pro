@@ -7,6 +7,11 @@ import UiInput from "../ui/UiInput.vue";
 import ShellIcon from "../ShellIcon.vue";
 import GlobalSearchHitRow from "./GlobalSearchHitRow.vue";
 
+const props = defineProps({
+    /** Shell desktop ≥1024px — dropdown у иконки; иначе fixed inset-x. */
+    isDesktop: { type: Boolean, default: true },
+});
+
 const { role, branchId, ensureContext } = createSearchContext();
 
 const visible = computed(() => roleHasGlobalSearch(role.value));
@@ -18,6 +23,7 @@ const { query, open, loading, error, groups, hasHits, setQuery, openPanel, close
     });
 
 const rootEl = ref(/** @type {HTMLElement|null} */ (null));
+const mobilePanelEl = ref(/** @type {HTMLElement|null} */ (null));
 const inputValue = ref("");
 
 watch(inputValue, (value) => {
@@ -35,13 +41,20 @@ watch(open, async (isOpen) => {
  * @param {MouseEvent} event
  */
 function onDocumentClick(event) {
-    if (!open.value || !rootEl.value) {
+    if (!open.value) {
         return;
     }
     const target = event.target;
-    if (target instanceof Node && !rootEl.value.contains(target)) {
-        closePanel();
+    if (!(target instanceof Node)) {
+        return;
     }
+    if (rootEl.value?.contains(target)) {
+        return;
+    }
+    if (mobilePanelEl.value?.contains(target)) {
+        return;
+    }
+    closePanel();
 }
 
 /**
@@ -85,8 +98,9 @@ function onSelect(hit) {
             <ShellIcon name="search" class="h-5 w-5" />
         </button>
 
+        <!-- Desktop: якорь у иконки (как было). -->
         <div
-            v-if="open"
+            v-if="open && isDesktop"
             class="absolute right-0 z-40 mt-2 w-[min(24rem,calc(100vw-1.5rem-env(safe-area-inset-right,0px)))] max-w-[calc(100vw-1rem)] border border-bo-border bg-bo-elevated shadow-bo-lg"
             style="max-height: min(24rem, calc(100dvh - 5rem - env(safe-area-inset-bottom, 0px)))"
             @click.stop
@@ -94,7 +108,6 @@ function onSelect(hit) {
             <div class="border-b border-bo-border p-3">
                 <UiInput v-model="inputValue" type="search" placeholder="Заказы, клиенты, склад…" />
             </div>
-
             <div class="max-h-[min(20rem,50dvh)] overflow-y-auto">
                 <p v-if="loading" class="px-3 py-4 text-sm text-bo-muted">Ищем…</p>
                 <p v-else-if="error" class="px-3 py-4 text-sm text-red-300">
@@ -127,5 +140,58 @@ function onSelect(hit) {
                 </template>
             </div>
         </div>
+
+        <!-- Mobile: Teleport + fixed inset-x — вне Shell overflow. -->
+        <Teleport to="body">
+            <div
+                v-if="open && !isDesktop"
+                ref="mobilePanelEl"
+                class="fixed inset-x-3 z-[60] border border-bo-border bg-bo-elevated shadow-bo-lg sm:inset-x-4"
+                style="
+                    top: calc(4rem + env(safe-area-inset-top, 0px));
+                    max-height: min(28rem, calc(100dvh - 5.5rem - env(safe-area-inset-bottom, 0px)));
+                "
+                @click.stop
+            >
+                <div class="border-b border-bo-border p-3">
+                    <UiInput
+                        v-model="inputValue"
+                        type="search"
+                        placeholder="Заказы, клиенты, склад…"
+                    />
+                </div>
+                <div class="max-h-[min(20rem,50dvh)] overflow-y-auto">
+                    <p v-if="loading" class="px-3 py-4 text-sm text-bo-muted">Ищем…</p>
+                    <p v-else-if="error" class="px-3 py-4 text-sm text-red-300">
+                        {{ error }}
+                    </p>
+                    <p v-else-if="!query.trim()" class="px-3 py-4 text-sm text-bo-muted">
+                        Начни вводить запрос
+                    </p>
+                    <p v-else-if="!hasHits" class="px-3 py-4 text-sm text-bo-muted">
+                        Ничего не найдено
+                    </p>
+                    <template v-else>
+                        <section
+                            v-for="group in groups"
+                            :key="group.type"
+                            class="border-b border-bo-border last:border-b-0"
+                        >
+                            <p
+                                class="px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-bo-muted"
+                            >
+                                {{ group.label }}
+                            </p>
+                            <GlobalSearchHitRow
+                                v-for="hit in group.hits"
+                                :key="hit.id"
+                                :hit="hit"
+                                @select="onSelect"
+                            />
+                        </section>
+                    </template>
+                </div>
+            </div>
+        </Teleport>
     </div>
 </template>

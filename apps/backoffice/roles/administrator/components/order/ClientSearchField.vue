@@ -269,16 +269,16 @@ function linesPreview(lines) {
 </script>
 
 <template>
-    <form class="space-y-3" autocomplete="off" @submit.prevent>
+    <form class="min-w-0 space-y-3" autocomplete="off" @submit.prevent>
         <div
             v-if="selected"
-            class="flex flex-wrap items-center justify-between gap-2 border border-bo-border bg-bo-field px-3 py-2 text-sm"
+            class="flex min-w-0 flex-wrap items-center justify-between gap-2 border border-bo-border bg-bo-field px-3 py-2 text-sm"
         >
-            <div>
-                <div class="text-bo-fg">
+            <div class="min-w-0">
+                <div class="truncate text-bo-fg">
                     {{ name || "Клиент" }}
                 </div>
-                <div class="text-xs text-bo-muted">{{ phone || "—" }} · выбранный клиент</div>
+                <div class="truncate text-xs text-bo-muted">{{ phone || "—" }} · выбранный клиент</div>
             </div>
             <button
                 type="button"
@@ -335,22 +335,24 @@ function linesPreview(lines) {
         <template v-if="selected">
             <p v-if="detailApi.loading" class="text-xs text-bo-muted">Загрузка истории…</p>
 
-            <div v-else class="space-y-3">
-                <div>
+            <div v-else class="min-w-0 space-y-3">
+                <div class="min-w-0">
                     <p class="mb-1.5 text-xs font-medium uppercase tracking-wide text-bo-muted">
                         Адреса
                     </p>
-                    <ul v-if="addresses.length" class="max-h-40 space-y-1 overflow-y-auto">
-                        <li v-for="address in addresses" :key="String(address.id)">
+                    <ul v-if="addresses.length" class="max-h-40 min-w-0 space-y-1 overflow-y-auto">
+                        <li v-for="address in addresses" :key="String(address.id)" class="min-w-0">
                             <button
                                 type="button"
-                                class="w-full border border-bo-border bg-black/20 px-3 py-2 text-left text-sm transition-colors hover:border-bo-accent hover:bg-white/[0.04]"
+                                class="flex w-full min-w-0 items-baseline gap-2 overflow-hidden border border-bo-border bg-black/20 px-3 py-2 text-left text-sm transition-colors hover:border-bo-accent hover:bg-white/[0.04]"
                                 @click="onPickAddress(address)"
                             >
-                                <span class="text-bo-fg">{{ addressLabel(address) }}</span>
+                                <span class="min-w-0 flex-1 truncate text-bo-fg">{{
+                                    addressLabel(address)
+                                }}</span>
                                 <span
                                     v-if="address.is_default"
-                                    class="ml-2 text-xs text-emerald-300"
+                                    class="shrink-0 text-xs text-emerald-300"
                                 >
                                     основной
                                 </span>
@@ -360,28 +362,28 @@ function linesPreview(lines) {
                     <p v-else class="text-xs text-bo-muted">Сохранённых адресов нет</p>
                 </div>
 
-                <div>
+                <div class="min-w-0">
                     <p class="mb-1.5 text-xs font-medium uppercase tracking-wide text-bo-muted">
                         Прошлые заказы
                     </p>
-                    <ul v-if="orders.length" class="max-h-48 space-y-1 overflow-y-auto">
-                        <li v-for="order in orders" :key="String(order.id)">
+                    <ul v-if="orders.length" class="max-h-48 min-w-0 space-y-1 overflow-y-auto">
+                        <li v-for="order in orders" :key="String(order.id)" class="min-w-0">
                             <button
                                 type="button"
-                                class="flex w-full flex-col gap-1.5 border border-bo-border bg-black/20 px-3 py-2 text-left text-sm transition-colors hover:border-bo-accent hover:bg-white/[0.04] disabled:opacity-50"
+                                class="flex w-full min-w-0 flex-col gap-1.5 overflow-hidden border border-bo-border bg-black/20 px-3 py-2 text-left text-sm transition-colors hover:border-bo-accent hover:bg-white/[0.04] disabled:opacity-50"
                                 :disabled="orderApi.loading"
                                 @click="onPickOrder(order)"
                             >
                                 <span
-                                    class="flex w-full flex-wrap items-center justify-between gap-2"
+                                    class="flex w-full min-w-0 flex-wrap items-center justify-between gap-2"
                                 >
-                                    <span class="min-w-0">
+                                    <span class="min-w-0 truncate">
                                         <span class="text-bo-fg">{{ order.number }}</span>
                                         <span class="ml-2 text-xs text-bo-muted">
                                             {{ formatOrderDate(order.created_at) }}
                                         </span>
                                     </span>
-                                    <span class="flex items-center gap-2">
+                                    <span class="flex shrink-0 items-center gap-2">
                                         <span class="text-xs text-bo-muted">{{ order.total }}</span>
                                         <UiBadge
                                             :variant="orderStatusVariant(order.status)"
@@ -391,16 +393,18 @@ function linesPreview(lines) {
                                 </span>
                                 <ul
                                     v-if="order.lines?.length"
-                                    class="space-y-0.5 text-xs text-bo-muted"
+                                    class="min-w-0 space-y-0.5 text-xs text-bo-muted"
                                 >
                                     <li
                                         v-for="(line, idx) in order.lines"
                                         :key="`${order.id}-${idx}`"
+                                        class="truncate"
+                                        :title="`${line.name || 'Позиция'} × ${line.quantity ?? 1}`"
                                     >
                                         {{ line.name || "Позиция" }} × {{ line.quantity ?? 1 }}
                                     </li>
                                 </ul>
-                                <p v-else class="text-xs text-bo-muted">
+                                <p v-else class="truncate text-xs text-bo-muted">
                                     {{ linesPreview(order.lines) }}
                                 </p>
                             </button>

@@ -1,5 +1,5 @@
 <script setup>
-import { watch } from "vue";
+import { computed, watch } from "vue";
 import UiModal from "../ui/UiModal.vue";
 import { useBranchMenu } from "../../composables/useBranchMenu.js";
 import BranchMenuBrowser from "./BranchMenuBrowser.vue";
@@ -7,11 +7,15 @@ import BranchMenuBrowser from "./BranchMenuBrowser.vue";
 const props = defineProps({
     open: { type: Boolean, default: false },
     branchId: { type: Number, default: null },
+    /** Shell desktop ≥1024px — sidebar; phone/tablet — chips. */
+    isDesktop: { type: Boolean, default: true },
 });
 
 const emit = defineEmits(["update:open", "select"]);
 
 const { menuApi, categories, loadMenu, clearMenu } = useBranchMenu();
+
+const browserLayout = computed(() => (props.isDesktop ? "sidebar" : "chips"));
 
 watch(
     () => [props.open, props.branchId],
@@ -46,7 +50,7 @@ function onSelect(item) {
             class="h-full min-h-0"
             :categories="categories"
             :loading="menuApi.loading"
-            layout="sidebar"
+            :layout="browserLayout"
             @select="onSelect"
         />
     </UiModal>

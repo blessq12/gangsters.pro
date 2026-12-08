@@ -74,9 +74,12 @@ export function cancelOrder(id) {
     });
 }
 
-/** @param {number|string} id */
-export function completePickup(id) {
-    return request("POST", `/orders/${id}/complete-pickup`);
+/**
+ * @param {number|string} id
+ * @param {{ payment_method: string }} data
+ */
+export function completePickup(id, data) {
+    return request("POST", `/orders/${id}/complete-pickup`, data);
 }
 
 /** @param {Record<string, unknown>} data */

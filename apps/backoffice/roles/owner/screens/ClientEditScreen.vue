@@ -5,6 +5,7 @@ import {
     addClientAddress,
     deleteClientAddress,
     getClient,
+    setClientPassword,
     setDefaultClientAddress,
     updateClientAddress,
     updateClientProfile,
@@ -25,6 +26,7 @@ const router = useRouter();
 const toast = useToast();
 const loadApi = useApi();
 const profileApi = useApi();
+const passwordApi = useApi();
 const addressApi = useApi();
 
 const clientId = computed(() => Number(route.params.id));
@@ -52,6 +54,12 @@ const addressForm = reactive({
 });
 const addressErrors = reactive(/** @type {Record<string, string>} */ ({}));
 const deleteAddressTarget = ref(/** @type {{ id: string, label: string }|null} */ (null));
+
+const passwordForm = reactive({
+    password: "",
+    password_confirmation: "",
+});
+const passwordError = ref("");
 
 const orderColumns = [
     { key: "number", label: "Заказ", width: "140px" },
@@ -130,6 +138,33 @@ async function load() {
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить клиента");
         router.push({ name: "owner-clients" });
+    }
+}
+
+async function savePassword() {
+    passwordError.value = "";
+    const password = String(passwordForm.password ?? "");
+    const confirmation = String(passwordForm.password_confirmation ?? "");
+    if (password.length < 6) {
+        passwordError.value = "Пароль не короче 6 символов";
+        return;
+    }
+    if (password !== confirmation) {
+        passwordError.value = "Пароли не совпадают";
+        return;
+    }
+    try {
+        await passwordApi.run(() =>
+            setClientPassword(clientId.value, {
+                password,
+                password_confirmation: confirmation,
+            }),
+        );
+        passwordForm.password = "";
+        passwordForm.password_confirmation = "";
+        toast.success("Пароль клиента обновлён");
+    } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Не удалось задать пароль");
     }
 }
 
@@ -332,6 +367,37 @@ onMounted(load);
                     <UiFormField label="Дата рождения" class="min-w-0">
                         <UiInput v-model="profile.birth_date" type="date" />
                     </UiFormField>
+                </div>
+            </UiCard>
+
+            <UiCard title="Пароль">
+                <div class="grid min-w-0 gap-3 sm:max-w-md">
+                    <p class="text-xs text-bo-muted">
+                        Задать новый пароль для входа клиента на сайте. Старый перестанет
+                        действовать сразу.
+                    </p>
+                    <UiFormField label="Новый пароль" class="min-w-0" :error="passwordError">
+                        <UiInput
+                            v-model="passwordForm.password"
+                            type="password"
+                            autocomplete="new-password"
+                            placeholder="минимум 6 символов"
+                        />
+                    </UiFormField>
+                    <UiFormField label="Повтор пароля" class="min-w-0">
+                        <UiInput
+                            v-model="passwordForm.password_confirmation"
+                            type="password"
+                            autocomplete="new-password"
+                        />
+                    </UiFormField>
+                    <UiButton
+                        class="!h-10 w-fit"
+                        :disabled="passwordApi.loading || loadApi.loading"
+                        @click="savePassword"
+                    >
+                        Задать пароль
+                    </UiButton>
                 </div>
             </UiCard>
 

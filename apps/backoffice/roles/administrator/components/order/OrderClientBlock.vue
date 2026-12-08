@@ -23,33 +23,35 @@ defineEmits([
 
 <template>
     <UiCard title="Клиент">
-        <dl v-if="readonly" class="grid gap-3">
-            <div>
-                <dt class="text-xs uppercase tracking-wide text-bo-muted">Имя</dt>
-                <dd class="mt-1 text-sm text-bo-fg">
-                    {{ name || "—" }}
-                </dd>
-            </div>
-            <div>
-                <dt class="text-xs uppercase tracking-wide text-bo-muted">Телефон</dt>
-                <dd class="mt-1 text-sm text-bo-fg">
-                    {{ phone || "—" }}
-                </dd>
-            </div>
-        </dl>
-        <ClientSearchField
-            v-else
-            :name="name"
-            :phone="phone"
-            :client-id="clientId"
-            :name-error="nameError"
-            :phone-error="phoneError"
-            @update:name="$emit('update:name', $event)"
-            @update:phone="$emit('update:phone', $event)"
-            @select-client="$emit('select-client', $event)"
-            @clear-client="$emit('clear-client')"
-            @apply-address="$emit('apply-address', $event)"
-            @apply-order="$emit('apply-order', $event)"
-        />
+        <div class="min-w-0">
+            <dl v-if="readonly" class="grid min-w-0 gap-3">
+                <div class="min-w-0">
+                    <dt class="text-xs uppercase tracking-wide text-bo-muted">Имя</dt>
+                    <dd class="mt-1 truncate text-sm text-bo-fg">
+                        {{ name || "—" }}
+                    </dd>
+                </div>
+                <div class="min-w-0">
+                    <dt class="text-xs uppercase tracking-wide text-bo-muted">Телефон</dt>
+                    <dd class="mt-1 truncate text-sm text-bo-fg">
+                        {{ phone || "—" }}
+                    </dd>
+                </div>
+            </dl>
+            <ClientSearchField
+                v-else
+                :name="name"
+                :phone="phone"
+                :client-id="clientId"
+                :name-error="nameError"
+                :phone-error="phoneError"
+                @update:name="$emit('update:name', $event)"
+                @update:phone="$emit('update:phone', $event)"
+                @select-client="$emit('select-client', $event)"
+                @clear-client="$emit('clear-client')"
+                @apply-address="$emit('apply-address', $event)"
+                @apply-order="$emit('apply-order', $event)"
+            />
+        </div>
     </UiCard>
 </template>

@@ -8,6 +8,16 @@ use App\Infrastructure\Staff\Model\EmployeeModel;
 use Illuminate\Support\Facades\Broadcast;
 
 /**
+ * Staff private-каналы branch.{id}.{kind}.
+ *
+ * Целевая матрица (active role / X-Backoffice-Role) — зеркало FE channelKindsForRole:
+ * - ops:      administrator, owner   (order.placed и прочий admin/ops; packing screens)
+ * - kitchen:  kitchen only           (order.confirmed.kitchen и kitchen-only)
+ * - delivery: courier only
+ * - notes:    administrator, owner, kitchen, courier
+ *
+ * Без кросс-допуска admin→kitchen / kitchen→ops / owner→kitchen|delivery.
+ *
  * @param  list<string>  $allowedRoles
  */
 function backofficeCanJoinOpsChannel(
@@ -64,14 +74,12 @@ Broadcast::channel('branch.{branchId}.ops', function (EmployeeModel $user, int $
 Broadcast::channel('branch.{branchId}.kitchen', function (EmployeeModel $user, int $branchId) {
     return backofficeCanJoinOpsChannel($user, $branchId, [
         StaffRole::Kitchen->value,
-        StaffRole::Administrator->value,
     ]);
 });
 
 Broadcast::channel('branch.{branchId}.delivery', function (EmployeeModel $user, int $branchId) {
     return backofficeCanJoinOpsChannel($user, $branchId, [
         StaffRole::Courier->value,
-        StaffRole::Administrator->value,
     ]);
 });
 

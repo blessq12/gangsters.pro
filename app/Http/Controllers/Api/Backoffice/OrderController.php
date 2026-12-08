@@ -89,10 +89,14 @@ final class OrderController extends Controller
             ],
         )->validate();
 
+        $user = $request->user('sanctum');
+        $actorId = $user instanceof EmployeeModel ? (int) $user->id : null;
+
         try {
             $result = $useCase->execute(new CreateOrderDto(
                 clientRequestId: $validated['client_request_id'],
                 checkout: CheckoutPayload::toDto($validated),
+                actorEmployeeId: $actorId !== null && $actorId > 0 ? $actorId : null,
             ));
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
@@ -206,10 +210,14 @@ final class OrderController extends Controller
         return response()->json($result);
     }
 
-    public function completePickup(int $id, CompletePickupOrderUseCase $useCase): JsonResponse
+    public function completePickup(Request $request, int $id, CompletePickupOrderUseCase $useCase): JsonResponse
     {
+        $validated = $request->validate([
+            'payment_method' => ['required', 'string', 'in:cash,card_courier,card_online'],
+        ]);
+
         try {
-            return response()->json($useCase->execute($id));
+            return response()->json($useCase->execute($id, (string) $validated['payment_method']));
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }

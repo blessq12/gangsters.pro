@@ -7,23 +7,13 @@ import {
 } from "./opsToastPolicy.js";
 
 describe("channelKindsForRole", () => {
-    it("admin/owner слушают ops+kitchen+delivery+notes", () => {
-        assert.deepEqual(channelKindsForRole("administrator"), [
-            "ops",
-            "kitchen",
-            "delivery",
-            "notes",
-        ]);
-        assert.deepEqual(channelKindsForRole("owner"), [
-            "ops",
-            "kitchen",
-            "delivery",
-            "notes",
-        ]);
+    it("admin/owner — только ops+notes (без kitchen/delivery)", () => {
+        assert.deepEqual(channelKindsForRole("administrator"), ["ops", "notes"]);
+        assert.deepEqual(channelKindsForRole("owner"), ["ops", "notes"]);
     });
 
-    it("kitchen слушает kitchen+ops+notes", () => {
-        assert.deepEqual(channelKindsForRole("kitchen"), ["kitchen", "ops", "notes"]);
+    it("kitchen — только kitchen+notes (без ops)", () => {
+        assert.deepEqual(channelKindsForRole("kitchen"), ["kitchen", "notes"]);
     });
 
     it("courier слушает delivery+notes", () => {

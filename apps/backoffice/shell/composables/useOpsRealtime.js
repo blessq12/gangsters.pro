@@ -21,6 +21,7 @@ const SUBSCRIBE_DEBOUNCE_MS = 80;
 
 /**
  * Подписка на private-branch.*.* после auth bootstrap.
+ * Каналы = channelKindsForRole (без кросс-subscribe kitchen↔ops).
  * Sync всегда через шину; toast — только по audience/silent/actor/recipient.
  */
 export function useOpsRealtime() {

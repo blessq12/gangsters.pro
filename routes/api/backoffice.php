@@ -58,6 +58,7 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
             Route::post('clients/ensure', [ClientController::class, 'ensure']);
             Route::get('clients/{id}', [ClientController::class, 'show'])->whereNumber('id');
             Route::patch('clients/{id}', [ClientController::class, 'updateProfile'])->whereNumber('id');
+            Route::post('clients/{id}/password', [ClientController::class, 'setPassword'])->whereNumber('id');
             Route::post('clients/{id}/addresses', [ClientController::class, 'addAddress'])->whereNumber('id');
             Route::put('clients/{id}/addresses/{addressId}', [ClientController::class, 'updateAddress'])
                 ->whereNumber('id');

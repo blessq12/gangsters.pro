@@ -87,8 +87,8 @@ self.addEventListener("push", (event) => {
             });
             const visible = clientsList.some((c) => c.visibilityState === "visible");
 
-            // Visible: postMessage для toast/sound в SPA; notification всё равно —
-            // иначе в standalone PWA «пуши не приходят», если клиент не отрисовал UI.
+            // Visible: SPA уже рисует toast через Echo/ops.push — OS Notification = дубль.
+            // Background: только system notification (push жив).
             if (visible) {
                 for (const client of clientsList) {
                     client.postMessage({
@@ -96,6 +96,7 @@ self.addEventListener("push", (event) => {
                         payload: data,
                     });
                 }
+                return;
             }
 
             await self.registration.showNotification(title, {

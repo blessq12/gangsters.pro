@@ -6,10 +6,11 @@ use App\Application\Order\Presenter\AdminOrderPresenter;
 use App\Application\Shared\DomainEventPublisher;
 use App\Domain\Core\Order\Entity\Order;
 use App\Domain\Core\Order\Repository\OrderRepository;
+use App\Shared\Enum\PaymentMethod;
 use App\Shared\Transaction\TransactionManager;
 
 /**
- * Выдача самовывоза. Оплату закрывает слушатель OrderPickedUp.
+ * Выдача самовывоза. Факт оплаты — как у courier settle; paid закрывает слушатель OrderPickedUp.
  */
 final class CompletePickupOrderUseCase
 {
@@ -23,16 +24,29 @@ final class CompletePickupOrderUseCase
     /**
      * @return array<string, mixed>
      */
-    public function execute(int $orderId): array
+    public function execute(int $orderId, string $paymentMethod): array
     {
-        return $this->transaction->run(function () use ($orderId): array {
+        return $this->transaction->run(function () use ($orderId, $paymentMethod): array {
+            $method = $this->normalizePaymentMethod($paymentMethod);
             $order = $this->requireOrder($orderId);
+            $changeFrom = $method === PaymentMethod::Cash->value ? $order->changeFromRubles() : null;
+            $order->replacePaymentTerms($method, $changeFrom);
             $order->markDeliveredPickup();
             $this->orders->save($order);
             $this->events->publish($order);
 
             return $this->presenter->present($this->requireOrder($order->id()));
         });
+    }
+
+    private function normalizePaymentMethod(string $paymentMethod): string
+    {
+        $method = trim($paymentMethod);
+        if ($method === '' || ! in_array($method, PaymentMethod::placementValues(), true)) {
+            throw new \InvalidArgumentException('Укажи способ оплаты при выдаче.');
+        }
+
+        return $method;
     }
 
     private function requireOrder(int $orderId): Order

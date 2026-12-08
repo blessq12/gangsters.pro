@@ -36,6 +36,15 @@ export function updateClientProfile(id, data) {
 }
 
 /**
+ * Задать пароль клиента (admin/owner). Тело: password + password_confirmation.
+ * @param {number|string} id
+ * @param {{ password: string, password_confirmation: string }} data
+ */
+export function setClientPassword(id, data) {
+    return request("POST", `/clients/${id}/password`, data);
+}
+
+/**
  * @param {number|string} clientId
  * @param {Record<string, unknown>} data
  */

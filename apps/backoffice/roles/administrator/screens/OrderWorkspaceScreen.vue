@@ -23,8 +23,11 @@ import OrderPaymentBlock from "../components/order/OrderPaymentBlock.vue";
 import OrderQuoteTotals from "../components/order/OrderQuoteTotals.vue";
 import OrderWorkspaceHeader from "../components/order/OrderWorkspaceHeader.vue";
 import { OrderNotesTrigger } from "../../../shell/modules/orderNotes/index.js";
+import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
 import UiConfirmDialog from "../../../shell/components/ui/UiConfirmDialog.vue";
+import UiFormField from "../../../shell/components/ui/UiFormField.vue";
+import UiModal from "../../../shell/components/ui/UiModal.vue";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useBranchMenu } from "../../../shell/composables/useBranchMenu.js";
 import { mapQuoteLinesToUpdate, useOrderQuote } from "../../../shell/composables/useOrderQuote.js";
@@ -83,9 +86,16 @@ const ticket = ref(null);
 const giftModalOpen = ref(false);
 /** После выбора подарка на submit — продолжить create/save без mid-edit цикла. */
 const awaitingGiftSubmit = ref(false);
+const PICKUP_PAYMENT_OPTIONS = [
+    { value: "cash", label: "Наличные" },
+    { value: "card_courier", label: "Карта курьеру" },
+    { value: "card_online", label: "Карта онлайн" },
+];
+
 const confirmOpen = ref(false);
 const cancelOpen = ref(false);
 const pickupOpen = ref(false);
+const pickupPaymentMethod = ref("cash");
 const fieldErrors = reactive(/** @type {Record<string, string>} */ ({}));
 let suppressWatchers = false;
 const audits = computed(() => {
@@ -734,6 +744,10 @@ function onCommand(id) {
         return;
     }
     if (id === "pickup") {
+        const current = String(form.value.payment_method ?? "cash");
+        pickupPaymentMethod.value = PICKUP_PAYMENT_OPTIONS.some((option) => option.value === current)
+            ? current
+            : "cash";
         pickupOpen.value = true;
         return;
     }
@@ -769,9 +783,18 @@ async function submitCancel() {
 }
 
 async function submitPickup() {
+    if (!pickupPaymentMethod.value) {
+        toast.error("Выбери способ оплаты", { context: "orders" });
+        return;
+    }
+    const method = pickupPaymentMethod.value;
     pickupOpen.value = false;
     try {
-        const updated = await actionApi.run(() => completePickup(orderId.value));
+        const updated = await actionApi.run(() =>
+            completePickup(orderId.value, {
+                payment_method: method,
+            }),
+        );
         workspace.hydrateFromOrder(updated, "view");
         ticket.value = null;
     } catch (err) {
@@ -1070,13 +1093,37 @@ onMounted(bootstrap);
             @confirm="submitConfirm"
             @cancel="confirmOpen = false"
         />
-        <UiConfirmDialog
-            :open="pickupOpen"
-            title="Выдать самовывоз?"
-            message="Заказ станет выданным, платёж — оплаченным."
-            @confirm="submitPickup"
-            @cancel="pickupOpen = false"
-        />
+        <UiModal :open="pickupOpen" title="Способ оплаты" @close="pickupOpen = false">
+            <p class="mb-3 text-sm text-bo-muted">
+                Заказ станет выданным, платёж — оплаченным.
+            </p>
+            <UiFormField label="Факт оплаты" required>
+                <select
+                    v-model="pickupPaymentMethod"
+                    class="mt-1 h-11 w-full border border-bo-border bg-bo-field px-4 text-sm focus:border-bo-accent focus:outline-none"
+                >
+                    <option
+                        v-for="option in PICKUP_PAYMENT_OPTIONS"
+                        :key="option.value"
+                        :value="option.value"
+                    >
+                        {{ option.label }}
+                    </option>
+                </select>
+            </UiFormField>
+            <template #footer>
+                <UiButton class="!h-11 !bg-white/10 !text-bo-fg" @click="pickupOpen = false">
+                    Закрыть
+                </UiButton>
+                <UiButton
+                    class="!h-11 !bg-emerald-600"
+                    :disabled="actionApi.loading"
+                    @click="submitPickup"
+                >
+                    Выдать
+                </UiButton>
+            </template>
+        </UiModal>
         <UiConfirmDialog
             :open="cancelOpen"
             title="Отменить заказ?"

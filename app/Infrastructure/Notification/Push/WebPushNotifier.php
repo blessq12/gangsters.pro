@@ -13,7 +13,15 @@ use Minishlink\WebPush\WebPush;
 use Throwable;
 
 /**
- * Adapter: NotificationMessage → Web Push (та же матрица, без второй).
+ * Adapter: NotificationMessage → Web Push.
+ *
+ * Аудитория → роли (employee roles, не active UI role):
+ * - administrator → Administrator + Owner
+ * - kitchen → Kitchen only (admin без роли kitchen не получает kitchen-push)
+ * - courier → recipient_employee_id
+ * - notes → Administrator + Owner + Kitchen + Courier
+ *
+ * Зеркало FE channelKinds / routes/channels.php; silent → no-op.
  */
 final class WebPushNotifier implements PushNotifierPort
 {

@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api\Backoffice;
 use App\Application\Client\Command\AddClientAddressUseCase;
 use App\Application\Client\Command\DeleteClientAddressUseCase;
 use App\Application\Client\Command\EnsureClientByPhoneUseCase;
+use App\Application\Client\Command\SetClientPasswordUseCase;
 use App\Application\Client\Command\SetDefaultClientAddressUseCase;
 use App\Application\Client\Command\UpdateClientAddressUseCase;
 use App\Application\Client\Command\UpdateClientProfileUseCase;
 use App\Application\Client\DTO\AddClientAddressDto;
+use App\Application\Client\DTO\SetClientPasswordDto;
 use App\Application\Client\DTO\UpdateClientAddressDto;
 use App\Application\Client\DTO\UpdateClientProfileDto;
 use App\Application\Client\Query\GetAdminClientUseCase;
@@ -87,6 +89,28 @@ final class ClientController extends Controller
         }
 
         return response()->json(['client' => $result]);
+    }
+
+    public function setPassword(
+        Request $request,
+        int $id,
+        SetClientPasswordUseCase $useCase,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'min:6', 'max:255', 'confirmed'],
+        ]);
+
+        try {
+            $useCase->execute($id, new SetClientPasswordDto(
+                password: (string) $validated['password'],
+            ));
+        } catch (InvalidArgumentException $exception) {
+            $status = $exception->getMessage() === 'Клиент не найден.' ? 404 : 422;
+
+            return response()->json(['message' => $exception->getMessage()], $status);
+        }
+
+        return response()->json(['ok' => true]);
     }
 
     public function addAddress(

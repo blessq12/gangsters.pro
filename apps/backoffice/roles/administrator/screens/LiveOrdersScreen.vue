@@ -13,6 +13,8 @@ import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
 import UiConfirmDialog from "../../../shell/components/ui/UiConfirmDialog.vue";
+import UiFormField from "../../../shell/components/ui/UiFormField.vue";
+import UiModal from "../../../shell/components/ui/UiModal.vue";
 import UiPagination from "../../../shell/components/ui/UiPagination.vue";
 import UiTable from "../../../shell/components/ui/UiTable.vue";
 import {
@@ -72,10 +74,17 @@ function statusFromQuery() {
     return ORDER_STATUSES.includes(value) ? value : "";
 }
 
+const PICKUP_PAYMENT_OPTIONS = [
+    { value: "cash", label: "Наличные" },
+    { value: "card_courier", label: "Карта курьеру" },
+    { value: "card_online", label: "Карта онлайн" },
+];
+
 /** @type {import('vue').Ref<'confirm'|'pickup'|null>} */
 const pendingAction = ref(null);
 /** @type {import('vue').Ref<number|string|null>} */
 const pendingOrderId = ref(null);
+const pickupPaymentMethod = ref("cash");
 
 const columns = [
     { key: "number", label: "Заказ", width: "132px" },
@@ -410,13 +419,19 @@ function openCreate() {
 
 /**
  * @param {MouseEvent} event
- * @param {{ id: number|string }} row
+ * @param {{ id: number|string, payment_method?: string, payment?: { method?: string } }} row
  * @param {'confirm'|'pickup'} actionId
  */
 function askQuickAction(event, row, actionId) {
     event.stopPropagation();
     pendingOrderId.value = row.id;
     pendingAction.value = actionId;
+    if (actionId === "pickup") {
+        const current = String(row.payment_method ?? row.payment?.method ?? "cash");
+        pickupPaymentMethod.value = PICKUP_PAYMENT_OPTIONS.some((option) => option.value === current)
+            ? current
+            : "cash";
+    }
 }
 
 function closePending() {
@@ -424,27 +439,46 @@ function closePending() {
     pendingOrderId.value = null;
 }
 
-async function submitPending() {
+async function submitConfirmPending() {
     const orderId = pendingOrderId.value;
-    const action = pendingAction.value;
     closePending();
-    if (!orderId || !action) {
+    if (!orderId) {
         return;
     }
     try {
-        if (action === "confirm") {
-            await actionApi.run(() => acceptOrder(orderId));
-        } else if (action === "pickup") {
-            await actionApi.run(() => completePickup(orderId));
-        } else {
-            const _exhaustive = action;
-            void _exhaustive;
-            return;
-        }
+        await actionApi.run(() => acceptOrder(orderId));
         await patchOrderById(Number(orderId), "");
         scheduleCountsRefresh();
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось выполнить действие", { context: "orders" });
+        toast.error(err instanceof Error ? err.message : "Не удалось выполнить действие", {
+            context: "orders",
+        });
+    }
+}
+
+async function submitPickupPending() {
+    const orderId = pendingOrderId.value;
+    if (!orderId) {
+        return;
+    }
+    if (!pickupPaymentMethod.value) {
+        toast.error("Выбери способ оплаты", { context: "orders" });
+        return;
+    }
+    const method = pickupPaymentMethod.value;
+    closePending();
+    try {
+        await actionApi.run(() =>
+            completePickup(orderId, {
+                payment_method: method,
+            }),
+        );
+        await patchOrderById(Number(orderId), "");
+        scheduleCountsRefresh();
+    } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Не удалось выдать самовывоз", {
+            context: "orders",
+        });
     }
 }
 
@@ -651,16 +685,44 @@ onUnmounted(() => {
             :open="pendingAction === 'confirm'"
             title="Подтвердить заказ?"
             message="Филиал уже на заказе. Появятся тикет в очереди и платёж в ожидании."
-            @confirm="submitPending"
+            @confirm="submitConfirmPending"
             @cancel="closePending"
         />
 
-        <UiConfirmDialog
+        <UiModal
             :open="pendingAction === 'pickup'"
-            title="Выдать самовывоз?"
-            message="Заказ станет выданным, платёж — оплаченным. В маршрутный лист он не попадёт."
-            @confirm="submitPending"
-            @cancel="closePending"
-        />
+            title="Способ оплаты"
+            @close="closePending"
+        >
+            <p class="mb-3 text-sm text-bo-muted">
+                Заказ станет выданным, платёж — оплаченным. В маршрутный лист он не попадёт.
+            </p>
+            <UiFormField label="Факт оплаты" required>
+                <select
+                    v-model="pickupPaymentMethod"
+                    class="mt-1 h-11 w-full border border-bo-border bg-bo-field px-4 text-sm focus:border-bo-accent focus:outline-none"
+                >
+                    <option
+                        v-for="option in PICKUP_PAYMENT_OPTIONS"
+                        :key="option.value"
+                        :value="option.value"
+                    >
+                        {{ option.label }}
+                    </option>
+                </select>
+            </UiFormField>
+            <template #footer>
+                <UiButton class="!h-11 !bg-white/10 !text-bo-fg" @click="closePending">
+                    Закрыть
+                </UiButton>
+                <UiButton
+                    class="!h-11 !bg-emerald-600"
+                    :disabled="actionApi.loading"
+                    @click="submitPickupPending"
+                >
+                    Выдать
+                </UiButton>
+            </template>
+        </UiModal>
     </div>
 </template>

@@ -175,7 +175,7 @@ watch(
         </div>
 
         <div class="ml-auto flex min-w-0 items-center gap-3 overflow-visible sm:gap-4">
-            <GlobalSearchPanel v-if="showGlobalSearch" />
+            <GlobalSearchPanel v-if="showGlobalSearch" :is-desktop="isDesktop" />
             <button
                 v-if="showPacking"
                 type="button"
@@ -211,5 +211,10 @@ watch(
         </div>
     </header>
 
-    <BranchMenuModal v-if="showBranchMenu" v-model:open="menuOpen" :branch-id="branchId" />
+    <BranchMenuModal
+        v-if="showBranchMenu"
+        v-model:open="menuOpen"
+        :branch-id="branchId"
+        :is-desktop="isDesktop"
+    />
 </template>

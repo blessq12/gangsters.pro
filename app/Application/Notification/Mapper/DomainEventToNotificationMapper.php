@@ -71,6 +71,7 @@ final class DomainEventToNotificationMapper
                 branchId: $event->branchId,
                 orderId: $event->orderId,
                 occurredAt: $event->occurredAt,
+                actorEmployeeId: $event->actorEmployeeId,
             ),
         ];
     }

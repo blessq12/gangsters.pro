@@ -6,6 +6,7 @@ import {
     addClientAddress,
     deleteClientAddress,
     getClient,
+    setClientPassword,
     setDefaultClientAddress,
     updateClientAddress,
     updateClientProfile,
@@ -41,6 +42,7 @@ const { employee } = storeToRefs(auth);
 const workspace = useOrderWorkspaceStore();
 const loadApi = useApi();
 const profileApi = useApi();
+const passwordApi = useApi();
 const addressApi = useApi();
 const repeatApi = useApi();
 
@@ -83,11 +85,17 @@ const deleteAddressTarget = ref(/** @type {{ id: string, label: string }|null} *
 /** Сброс DaData-поиска при каждом открытии модалки. */
 const addressFieldsKey = ref(0);
 
+const passwordForm = reactive({
+    password: "",
+    password_confirmation: "",
+});
+const passwordError = ref("");
+
 const orderColumns = [
-    { key: "number", label: "Заказ", width: "140px" },
+    { key: "number", label: "Заказ", width: "140px", truncate: true },
     { key: "status", label: "Статус", width: "130px" },
     { key: "total", label: "Сумма", width: "100px", align: "right" },
-    { key: "created_at", label: "Создан", width: "170px" },
+    { key: "created_at", label: "Создан", width: "170px", truncate: true },
     { key: "actions", label: "", width: "56px", align: "center" },
 ];
 
@@ -246,6 +254,33 @@ async function load() {
 
 function goBack() {
     router.push({ name: "administrator-clients" });
+}
+
+async function savePassword() {
+    passwordError.value = "";
+    const password = String(passwordForm.password ?? "");
+    const confirmation = String(passwordForm.password_confirmation ?? "");
+    if (password.length < 6) {
+        passwordError.value = "Пароль не короче 6 символов";
+        return;
+    }
+    if (password !== confirmation) {
+        passwordError.value = "Пароли не совпадают";
+        return;
+    }
+    try {
+        await passwordApi.run(() =>
+            setClientPassword(clientId.value, {
+                password,
+                password_confirmation: confirmation,
+            }),
+        );
+        passwordForm.password = "";
+        passwordForm.password_confirmation = "";
+        toast.success("Пароль клиента обновлён");
+    } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Не удалось задать пароль");
+    }
 }
 
 async function saveProfile() {
@@ -436,11 +471,11 @@ onMounted(() => {
 </script>
 
 <template>
-    <div class="mx-auto w-full max-w-7xl space-y-4 px-4 py-5 sm:px-6 lg:px-10 lg:py-7">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-3">
+    <div class="mx-auto w-full min-w-0 max-w-7xl space-y-4 px-4 py-5 sm:px-6 lg:px-10 lg:py-7">
+        <div class="flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <div class="flex min-w-0 flex-wrap items-center gap-3">
                 <UiButton class="!bg-white/10 !text-bo-fg" @click="goBack">К клиентам</UiButton>
-                <h1 class="text-lg font-semibold tracking-tight text-bo-fg">
+                <h1 class="min-w-0 truncate text-lg font-semibold tracking-tight text-bo-fg">
                     {{ title }}
                 </h1>
             </div>
@@ -464,8 +499,8 @@ onMounted(() => {
         <p v-if="loadApi.loading && !loaded" class="text-sm text-bo-muted">Загрузка…</p>
 
         <template v-else-if="loaded">
-            <div class="grid gap-4 lg:grid-cols-3">
-                <div class="space-y-4 lg:col-span-1">
+            <div class="grid min-w-0 gap-4 lg:grid-cols-3">
+                <div class="min-w-0 space-y-4 lg:col-span-1">
                     <UiCard title="Данные клиента">
                         <div class="grid min-w-0 gap-3">
                             <UiFormField label="Имя" class="min-w-0">
@@ -483,6 +518,37 @@ onMounted(() => {
                             <p class="text-xs text-bo-muted">
                                 Создан: {{ formatDate(profile.created_at) }}
                             </p>
+                        </div>
+                    </UiCard>
+
+                    <UiCard title="Пароль">
+                        <div class="grid min-w-0 gap-3">
+                            <p class="text-xs text-bo-muted">
+                                Задать новый пароль для входа клиента на сайте. Старый перестанет
+                                действовать сразу.
+                            </p>
+                            <UiFormField label="Новый пароль" class="min-w-0" :error="passwordError">
+                                <UiInput
+                                    v-model="passwordForm.password"
+                                    type="password"
+                                    autocomplete="new-password"
+                                    placeholder="минимум 6 символов"
+                                />
+                            </UiFormField>
+                            <UiFormField label="Повтор пароля" class="min-w-0">
+                                <UiInput
+                                    v-model="passwordForm.password_confirmation"
+                                    type="password"
+                                    autocomplete="new-password"
+                                />
+                            </UiFormField>
+                            <UiButton
+                                class="!h-10"
+                                :disabled="passwordApi.loading || !loaded"
+                                @click="savePassword"
+                            >
+                                Задать пароль
+                            </UiButton>
                         </div>
                     </UiCard>
 
@@ -551,8 +617,9 @@ onMounted(() => {
                     </UiCard>
                 </div>
 
-                <div class="lg:col-span-2">
+                <div class="min-w-0 overflow-hidden lg:col-span-2">
                     <UiCard title="История заказов">
+                        <div class="min-w-0 max-w-full overflow-hidden">
                         <UiTable
                             :columns="orderColumns"
                             :rows="orders"
@@ -580,6 +647,7 @@ onMounted(() => {
                                 <span v-else class="text-bo-muted">—</span>
                             </template>
                         </UiTable>
+                        </div>
                     </UiCard>
                 </div>
             </div>
