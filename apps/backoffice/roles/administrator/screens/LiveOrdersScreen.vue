@@ -1,7 +1,13 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { acceptOrder, completePickup, getOrder, listOrders } from "../../../api/orders.js";
+import {
+    acceptOrder,
+    completePickup,
+    getOrder,
+    listOrders,
+    verifyPreorder,
+} from "../../../api/orders.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
@@ -21,7 +27,6 @@ import {
     ORDER_STATUSES,
     administratorCommands,
     deliveryMethodLabel,
-    formatPreorderRemaining,
     formatRubles,
     orderNumberOf,
     orderStatusLabel,
@@ -30,6 +35,7 @@ import {
     paymentStatusVariant,
     shortStage,
 } from "../../../shell/domain/orderStage.js";
+import { formatSlaRemaining, slaUrgencyClass } from "../../../shell/domain/slaClock.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -84,7 +90,19 @@ const PICKUP_PAYMENT_OPTIONS = [
 const pendingAction = ref(null);
 /** @type {import('vue').Ref<number|string|null>} */
 const pendingOrderId = ref(null);
+/** @type {import('vue').Ref<string>} */
+const pendingOrderStatus = ref("");
 const pickupPaymentMethod = ref("cash");
+
+const confirmDialogTitle = computed(() =>
+    pendingOrderStatus.value === "preorder" ? "Верифицировать предзаказ?" : "Подтвердить заказ?",
+);
+
+const confirmDialogMessage = computed(() =>
+    pendingOrderStatus.value === "preorder"
+        ? "После звонка клиенту заказ станет подтверждённым предзаказом. На кухню он уйдёт автоматически по расписанию."
+        : "Филиал уже на заказе. Появятся тикет в очереди и платёж в ожидании.",
+);
 
 const columns = [
     { key: "number", label: "Заказ", width: "132px" },
@@ -137,25 +155,91 @@ function quickActionsFor(row) {
 }
 
 /**
+ * @param {number|null|undefined} baseSeconds
+ * @param {number} anchorMs
+ * @param {number} nowMs
+ */
+function liveOrderRemainingSeconds(baseSeconds, anchorMs, nowMs) {
+    if (baseSeconds === null || baseSeconds === undefined) {
+        return null;
+    }
+    const base = Number(baseSeconds);
+    if (!Number.isFinite(base)) {
+        return null;
+    }
+    const elapsed = Math.floor((nowMs - anchorMs) / 1000);
+    return base - elapsed;
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ * @param {number} nowMs
+ */
+function applyOrderSlaFields(row, nowMs) {
+    const remaining = liveOrderRemainingSeconds(row.order_sla_base_seconds, row.order_sla_anchor, nowMs);
+    if (remaining === null) {
+        row.order_sla_text = "";
+        row.order_sla_class = "";
+        row.order_sla_sort = null;
+        return;
+    }
+    const overdue = remaining < 0;
+    row.order_sla_text = formatSlaRemaining(remaining);
+    row.order_sla_class = slaUrgencyClass(remaining, overdue);
+    row.order_sla_sort = remaining;
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} list
+ * @param {number} nowMs
+ */
+function sortRowsByOrderSla(list, nowMs) {
+    for (const row of list) {
+        applyOrderSlaFields(row, nowMs);
+    }
+    list.sort((a, b) => {
+        const ra = a.order_sla_sort;
+        const rb = b.order_sla_sort;
+        if (ra == null && rb == null) {
+            return 0;
+        }
+        if (ra == null) {
+            return 1;
+        }
+        if (rb == null) {
+            return -1;
+        }
+        return ra - rb;
+    });
+}
+
+/**
  * @param {Record<string, unknown>} order
  */
 function mapListRow(order) {
     const scheduledAt = order.scheduled_at ?? null;
-    const remaining =
-        order.status === "preorder" ? formatPreorderRemaining(scheduledAt, nowTick.value) : "";
-    return {
+    const sla = /** @type {{ order_remaining_seconds?: number|null }} */ (order.sla ?? {});
+    const anchor = Date.now();
+    const baseSeconds = sla.order_remaining_seconds ?? null;
+    /** @type {Record<string, unknown>} */
+    const row = {
         id: order.id,
         number: orderNumberOf(order),
         status: order.status,
         scheduled_at: scheduledAt,
-        preorder_remaining: remaining,
-        preorder_overdue: remaining.startsWith("просрочен") || remaining === "слот наступил",
+        order_sla_anchor: anchor,
+        order_sla_base_seconds: baseSeconds,
+        order_sla_text: "",
+        order_sla_class: "",
+        order_sla_sort: null,
         next: shortStage(order, nowTick.value),
         client: clientLine(order),
         delivery_method: order.delivery?.method ?? "",
         payment: order.payment?.status ?? "",
         total: formatRubles(order),
     };
+    applyOrderSlaFields(row, anchor);
+    return row;
 }
 
 function pad(n) {
@@ -192,6 +276,7 @@ async function load() {
         const counts = payload?.status_counts;
         statusCounts.value = counts && typeof counts === "object" ? counts : {};
         applyPayload(payload, mapListRow);
+        sortRowsByOrderSla(rows.value, nowTick.value);
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить заказы", { context: "orders" });
     }
@@ -273,8 +358,11 @@ function mergeRowsFromList(payload) {
     });
     const sameRefs =
         merged.length === rows.value.length && merged.every((row, index) => row === rows.value[index]);
+    sortRowsByOrderSla(merged, nowTick.value);
     if (!sameRefs) {
         rows.value = merged;
+    } else {
+        rows.value = [...merged];
     }
     total.value = Number(payload?.total ?? 0);
 }
@@ -299,6 +387,7 @@ function applyMappedOrder(mapped, type = "") {
                 total.value = Math.max(0, total.value - 1);
             }
         }
+        sortRowsByOrderSla(rows.value, nowTick.value);
         return;
     }
 
@@ -315,6 +404,7 @@ function applyMappedOrder(mapped, type = "") {
         }
         total.value += 1;
     }
+    sortRowsByOrderSla(rows.value, nowTick.value);
 }
 
 /**
@@ -386,27 +476,24 @@ async function softSync(payload) {
     scheduleCountsRefresh();
 }
 
-function refreshPreorderLabels() {
-    nowTick.value = Date.now();
-    rows.value = rows.value.map((row) => {
-        if (row.status !== "preorder") {
-            return row;
-        }
-        const remaining = formatPreorderRemaining(row.scheduled_at, nowTick.value);
-        return {
-            ...row,
-            preorder_remaining: remaining,
-            preorder_overdue: remaining.startsWith("просрочен") || remaining === "слот наступил",
-            next: shortStage(
-                {
-                    status: row.status,
-                    scheduled_at: row.scheduled_at,
-                    delivery: { method: row.delivery_method },
-                },
-                nowTick.value,
-            ),
-        };
+function refreshSlaLabels() {
+    const nowMs = Date.now();
+    nowTick.value = nowMs;
+    const nextRows = rows.value.map((row) => {
+        const copy = { ...row };
+        applyOrderSlaFields(copy, nowMs);
+        copy.next = shortStage(
+            {
+                status: copy.status,
+                scheduled_at: copy.scheduled_at,
+                delivery: { method: copy.delivery_method },
+            },
+            nowMs,
+        );
+        return copy;
     });
+    sortRowsByOrderSla(nextRows, nowMs);
+    rows.value = nextRows;
 }
 
 function openFull(row) {
@@ -425,6 +512,7 @@ function openCreate() {
 function askQuickAction(event, row, actionId) {
     event.stopPropagation();
     pendingOrderId.value = row.id;
+    pendingOrderStatus.value = String(row.status ?? "");
     pendingAction.value = actionId;
     if (actionId === "pickup") {
         const current = String(row.payment_method ?? row.payment?.method ?? "cash");
@@ -437,16 +525,22 @@ function askQuickAction(event, row, actionId) {
 function closePending() {
     pendingAction.value = null;
     pendingOrderId.value = null;
+    pendingOrderStatus.value = "";
 }
 
 async function submitConfirmPending() {
     const orderId = pendingOrderId.value;
+    const status = pendingOrderStatus.value;
     closePending();
     if (!orderId) {
         return;
     }
     try {
-        await actionApi.run(() => acceptOrder(orderId));
+        const run =
+            status === "preorder"
+                ? () => verifyPreorder(orderId)
+                : () => acceptOrder(orderId);
+        await actionApi.run(run);
         await patchOrderById(Number(orderId), "");
         scheduleCountsRefresh();
     } catch (err) {
@@ -529,7 +623,7 @@ onMounted(() => {
     if (statusFilter.value !== next) {
         statusFilter.value = next;
     }
-    tickTimer = setInterval(refreshPreorderLabels, 30000);
+    tickTimer = setInterval(refreshSlaLabels, 30000);
 });
 onUnmounted(() => {
     if (tickTimer) {
@@ -625,11 +719,11 @@ onUnmounted(() => {
                                 :text="orderStatusLabel(value)"
                             />
                             <span
-                                v-if="row.preorder_remaining"
+                                v-if="row.order_sla_text"
                                 class="text-xs tabular-nums"
-                                :class="row.preorder_overdue ? 'text-red-300' : 'text-bo-muted'"
+                                :class="row.order_sla_class || 'text-bo-muted'"
                             >
-                                {{ row.preorder_remaining }}
+                                {{ row.order_sla_text }}
                             </span>
                         </div>
                     </template>
@@ -683,8 +777,8 @@ onUnmounted(() => {
 
         <UiConfirmDialog
             :open="pendingAction === 'confirm'"
-            title="Подтвердить заказ?"
-            message="Филиал уже на заказе. Появятся тикет в очереди и платёж в ожидании."
+            :title="confirmDialogTitle"
+            :message="confirmDialogMessage"
             @confirm="submitConfirmPending"
             @cancel="closePending"
         />

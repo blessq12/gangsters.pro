@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { ensureClient } from "../../../api/clients.js";
@@ -11,6 +11,7 @@ import {
     getOrder,
     storeOrder,
     updateOrder,
+    verifyPreorder,
 } from "../../../api/orders.js";
 import { getTicket, markTicketLinePacked } from "../../../api/production.js";
 import GiftPickModal from "../components/order/GiftPickModal.vue";
@@ -40,6 +41,7 @@ import {
     orderStatusLabel,
     orderStatusVariant,
 } from "../../../shell/domain/orderStage.js";
+import { formatSlaRemaining, slaUrgencyClass } from "../../../shell/domain/slaClock.js";
 import { suggestAddressFromDaData } from "../../../shell/geo/dadataSuggest.js";
 import { isRuPhoneComplete } from "../../../shell/phone/ruPhone.js";
 import { useAuthStore } from "../../../shell/store/authStore.js";
@@ -93,6 +95,12 @@ const PICKUP_PAYMENT_OPTIONS = [
 ];
 
 const confirmOpen = ref(false);
+/** Тик для SLA-счётчика заказа в шапке. */
+const nowTick = ref(Date.now());
+/** @type {ReturnType<typeof setInterval> | null} */
+let slaTickTimer = null;
+const orderSlaAnchor = ref(Date.now());
+const orderSlaBaseSeconds = ref(/** @type {number|null} */ (null));
 const cancelOpen = ref(false);
 const pickupOpen = ref(false);
 const pickupPaymentMethod = ref("cash");
@@ -212,6 +220,38 @@ const preorderOverdue = computed(() => {
     const text = preorderRemaining.value;
     return text.startsWith("просрочен") || text === "слот наступил";
 });
+
+const confirmDialogTitle = computed(() =>
+    sourceOrder.value?.status === "preorder" ? "Верифицировать предзаказ?" : "Подтвердить заказ?",
+);
+
+const confirmDialogMessage = computed(() =>
+    sourceOrder.value?.status === "preorder"
+        ? "После звонка клиенту заказ станет подтверждённым предзаказом. На кухню он уйдёт автоматически по расписанию."
+        : "Филиал уже на заказе. Появятся тикет в очереди и платёж в ожидании.",
+);
+
+const orderSlaText = computed(() => {
+    void nowTick.value;
+    const base = orderSlaBaseSeconds.value;
+    if (base === null || base === undefined) {
+        return "";
+    }
+    const elapsed = Math.floor((Date.now() - orderSlaAnchor.value) / 1000);
+    return formatSlaRemaining(base - elapsed);
+});
+
+const orderSlaClass = computed(() => {
+    void nowTick.value;
+    const base = orderSlaBaseSeconds.value;
+    if (base === null || base === undefined) {
+        return "";
+    }
+    const elapsed = Math.floor((Date.now() - orderSlaAnchor.value) / 1000);
+    const remaining = base - elapsed;
+    return slaUrgencyClass(remaining, remaining < 0);
+});
+
 const initialNotes = computed(() => {
     const list = sourceOrder.value?.notes;
     return Array.isArray(list) ? list : [];
@@ -762,12 +802,26 @@ function onCommand(id) {
 
 async function submitConfirm() {
     confirmOpen.value = false;
+    const verify = sourceOrder.value?.status === "preorder";
     try {
-        const updated = await actionApi.run(() => acceptOrder(orderId.value));
+        const updated = await actionApi.run(() =>
+            verify ? verifyPreorder(orderId.value) : acceptOrder(orderId.value),
+        );
         workspace.hydrateFromOrder(updated, updated?.status === "delivered" ? "view" : "edit");
-        await loadTicket();
+        if (!verify) {
+            await loadTicket();
+        } else {
+            ticket.value = null;
+        }
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось подтвердить", { context: "orders" });
+        toast.error(
+            err instanceof Error
+                ? err.message
+                : verify
+                  ? "Не удалось верифицировать"
+                  : "Не удалось подтвердить",
+            { context: "orders" },
+        );
     }
 }
 
@@ -929,7 +983,31 @@ watch(
     },
 );
 
-onMounted(bootstrap);
+watch(
+    sourceOrder,
+    (order) => {
+        const sla = /** @type {{ order_remaining_seconds?: number|null }} */ (order?.sla ?? {});
+        const secs = sla.order_remaining_seconds ?? null;
+        orderSlaBaseSeconds.value =
+            secs === null || secs === undefined ? null : Number(secs);
+        orderSlaAnchor.value = Date.now();
+        nowTick.value = Date.now();
+    },
+    { immediate: true },
+);
+
+onMounted(() => {
+    bootstrap();
+    slaTickTimer = setInterval(() => {
+        nowTick.value = Date.now();
+    }, 30000);
+});
+onUnmounted(() => {
+    if (slaTickTimer) {
+        clearInterval(slaTickTimer);
+        slaTickTimer = null;
+    }
+});
 </script>
 
 <template>
@@ -942,6 +1020,8 @@ onMounted(bootstrap);
             :preorder-time="preorderTime"
             :preorder-remaining="preorderRemaining"
             :preorder-overdue="preorderOverdue"
+            :order-sla-text="orderSlaText"
+            :order-sla-class="orderSlaClass"
             back-label="К списку"
             :primary-label="primaryLabel"
             :primary-disabled="saveApi.loading || quoteApi.loading || ensureApi.loading"
@@ -1088,8 +1168,8 @@ onMounted(bootstrap);
 
         <UiConfirmDialog
             :open="confirmOpen"
-            title="Подтвердить заказ?"
-            message="Филиал уже на заказе. Появятся тикет в очереди и платёж в ожидании."
+            :title="confirmDialogTitle"
+            :message="confirmDialogMessage"
             @confirm="submitConfirm"
             @cancel="confirmOpen = false"
         />

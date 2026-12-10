@@ -16,6 +16,9 @@ defineProps({
     /** «через …» / «просрочен …» — только status===preorder; inline после времени */
     preorderRemaining: { type: String, default: "" },
     preorderOverdue: { type: Boolean, default: false },
+    /** MM:SS / H:MM:SS до дедлайна заказа (90 мин), из API sla */
+    orderSlaText: { type: String, default: "" },
+    orderSlaClass: { type: String, default: "" },
     backLabel: { type: String, default: "Назад" },
     primaryLabel: { type: String, default: "" },
     primaryDisabled: { type: Boolean, default: false },
@@ -37,6 +40,13 @@ defineEmits(["back", "primary", "secondary", "command"]);
                 {{ title }}
             </h1>
             <UiBadge v-if="statusLabel" :variant="statusVariant" :text="statusLabel" />
+            <span
+                v-if="orderSlaText"
+                class="text-sm font-medium tabular-nums"
+                :class="orderSlaClass || 'text-bo-fg'"
+            >
+                {{ orderSlaText }}
+            </span>
             <UiBadge v-if="preorderLabel" variant="warning" :text="preorderLabel" />
             <span
                 v-if="preorderTime || preorderRemaining"

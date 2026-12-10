@@ -64,6 +64,11 @@ export function acceptOrder(id) {
     return request("POST", `/orders/${id}/accept`, {});
 }
 
+/** @param {number|string} id */
+export function verifyPreorder(id) {
+    return request("POST", `/orders/${id}/verify-preorder`, {});
+}
+
 /**
  * Отмена публикует OrderCancelled. Другие статусы этой командой не ставятся.
  * @param {number|string} id
