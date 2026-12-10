@@ -91,4 +91,23 @@ final class InMemoryOrderTransitionFactRepository implements OrderTransitionFact
             'source' => $source,
         ];
     }
+
+    public function findReleasedAtByOrderIds(array $orderIds): array
+    {
+        $map = [];
+        foreach ($this->rows as $row) {
+            if ($row['to_status'] !== 'confirmed') {
+                continue;
+            }
+            $orderId = $row['order_id'];
+            if (
+                in_array($orderId, $orderIds, true)
+                && (! isset($map[$orderId]) || $row['occurred_at'] < $map[$orderId])
+            ) {
+                $map[$orderId] = $row['occurred_at'];
+            }
+        }
+
+        return $map;
+    }
 }

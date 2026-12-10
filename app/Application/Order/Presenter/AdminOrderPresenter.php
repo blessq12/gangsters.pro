@@ -2,12 +2,14 @@
 
 namespace App\Application\Order\Presenter;
 
+use App\Application\Analytics\SlaPresenter;
 use App\Domain\Core\Order\Entity\Order;
 
 final class AdminOrderPresenter
 {
     public function __construct(
         private readonly OrderPresenter $orderPresenter,
+        private readonly SlaPresenter $slaPresenter,
     ) {}
 
     /**
@@ -19,6 +21,7 @@ final class AdminOrderPresenter
         $payload['source'] = $order->source();
         $payload['partner_code'] = $order->partnerCode();
         $payload['external_order_id'] = $order->externalOrderId();
+        $payload['sla'] = $this->slaPresenter->forOrder($order);
 
         return $payload;
     }
@@ -29,9 +32,23 @@ final class AdminOrderPresenter
      */
     public function presentList(array $orders): array
     {
+        $orderIds = [];
+        foreach ($orders as $order) {
+            if ($order->hasId()) {
+                $orderIds[] = $order->id();
+            }
+        }
+        $releasedAtByOrderId = $this->slaPresenter->preloadReleasedAt($orderIds);
+
         $result = [];
         foreach ($orders as $order) {
-            $result[] = $this->present($order);
+            $payload = $this->orderPresenter->present($order);
+            $payload['source'] = $order->source();
+            $payload['partner_code'] = $order->partnerCode();
+            $payload['external_order_id'] = $order->externalOrderId();
+            $releasedAt = $order->hasId() ? ($releasedAtByOrderId[$order->id()] ?? null) : null;
+            $payload['sla'] = $this->slaPresenter->forOrder($order, $releasedAt);
+            $result[] = $payload;
         }
 
         return $result;

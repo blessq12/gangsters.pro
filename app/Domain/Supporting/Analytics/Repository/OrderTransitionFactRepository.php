@@ -14,4 +14,10 @@ interface OrderTransitionFactRepository
         ?int $actorEmployeeId = null,
         ?string $source = null,
     ): void;
+
+    /**
+     * @param  list<int>  $orderIds
+     * @return array<int, DateTimeImmutable> map orderId → occurred_at of transition to `confirmed`
+     */
+    public function findReleasedAtByOrderIds(array $orderIds): array;
 }

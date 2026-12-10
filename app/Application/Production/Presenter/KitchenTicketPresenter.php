@@ -2,10 +2,14 @@
 
 namespace App\Application\Production\Presenter;
 
+use App\Application\Analytics\SlaPresenter;
 use App\Domain\Core\Production\Entity\KitchenTicket;
 
 final class KitchenTicketPresenter
 {
+    public function __construct(
+        private readonly SlaPresenter $slaPresenter,
+    ) {}
     /**
      * @param  array{
      *     id: int,
@@ -43,6 +47,14 @@ final class KitchenTicketPresenter
             ];
         }
 
+        $sla = $this->slaPresenter->emptyPayload();
+        if ($order !== null && isset($order['status']) && is_string($order['status']) && $order['status'] !== '') {
+            $sla = $this->slaPresenter->forOrderContext(
+                orderId: (int) ($order['id'] ?? 0),
+                status: $order['status'],
+            );
+        }
+
         return [
             'id' => $ticket->hasId() ? $ticket->id() : null,
             'order_id' => $ticket->orderId(),
@@ -53,6 +65,7 @@ final class KitchenTicketPresenter
             'lines' => $ticketLines,
             'started_at' => $ticket->startedAt()?->format(DATE_ATOM),
             'completed_at' => $ticket->completedAt()?->format(DATE_ATOM),
+            'sla' => $sla,
             'order' => $order,
         ];
     }

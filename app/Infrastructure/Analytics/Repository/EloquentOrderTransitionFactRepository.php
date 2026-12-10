@@ -28,6 +28,38 @@ final class EloquentOrderTransitionFactRepository implements OrderTransitionFact
         ]);
     }
 
+    public function findReleasedAtByOrderIds(array $orderIds): array
+    {
+        $ids = [];
+        foreach ($orderIds as $orderId) {
+            $id = (int) $orderId;
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+        $ids = array_values(array_unique($ids));
+        if ($ids === []) {
+            return [];
+        }
+
+        $rows = OrderTransitionFactModel::query()
+            ->whereIn('order_id', $ids)
+            ->where('to_status', 'confirmed')
+            ->orderBy('occurred_at')
+            ->get(['order_id', 'occurred_at']);
+
+        $map = [];
+        foreach ($rows as $row) {
+            $orderId = (int) $row->order_id;
+            if (isset($map[$orderId])) {
+                continue;
+            }
+            $map[$orderId] = new DateTimeImmutable((string) $row->occurred_at);
+        }
+
+        return $map;
+    }
+
     private function normalizeTimestamp(DateTimeImmutable $occurredAt): string
     {
         return $occurredAt->format('Y-m-d H:i:s');

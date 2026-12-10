@@ -28,6 +28,7 @@ use Tests\Application\Core\Support\InMemoryOrderPaymentSnapshotPort;
 use Tests\Application\Core\Support\InMemoryOrderRepository;
 use Tests\Application\Core\Support\InMemoryPaymentRepository;
 use Tests\Application\Core\Support\RecordingDomainEventPublisher;
+use Tests\Application\Support\TestSlaPresenter;
 
 final class VerifyPreorderUseCaseTest extends TestCase
 {
@@ -129,6 +130,7 @@ final class VerifyPreorderUseCaseTest extends TestCase
     {
         return new AdminOrderPresenter(
             new OrderPresenter(new InMemoryOrderPaymentSnapshotPort(new InMemoryPaymentRepository)),
+            TestSlaPresenter::empty(),
         );
     }
 

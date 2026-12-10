@@ -79,6 +79,7 @@ use Tests\Application\Core\Support\InMemoryPaymentRepository;
 use Tests\Application\Core\Support\InMemoryProductionOrderSnapshotPort;
 use Tests\Application\Core\Support\InMemoryRouteSheetRepository;
 use Tests\Application\Core\Support\RecordingDomainEventPublisher;
+use Tests\Application\Support\TestSlaPresenter;
 
 final class CoreFlowTest extends TestCase
 {
@@ -194,7 +195,7 @@ final class CoreFlowTest extends TestCase
 
         (new CompletePickupOrderUseCase(
             $this->orders,
-            new AdminOrderPresenter($this->orderPresenter()),
+            $this->adminOrderPresenter(),
             $this->events,
             $this->transaction,
         ))->execute($orderId, 'cash');
@@ -210,7 +211,7 @@ final class CoreFlowTest extends TestCase
 
         (new CancelOrderUseCase(
             $this->orders,
-            new AdminOrderPresenter($this->orderPresenter()),
+            $this->adminOrderPresenter(),
             $this->events,
             $this->transaction,
         ))->execute($orderId);
@@ -230,7 +231,7 @@ final class CoreFlowTest extends TestCase
 
         (new CancelOrderUseCase(
             $this->orders,
-            new AdminOrderPresenter($this->orderPresenter()),
+            $this->adminOrderPresenter(),
             $this->events,
             $this->transaction,
         ))->execute($orderId);
@@ -425,7 +426,7 @@ final class CoreFlowTest extends TestCase
     {
         (new AcceptOrderUseCase(
             $this->orders,
-            new AdminOrderPresenter($this->orderPresenter()),
+            $this->adminOrderPresenter(),
             $this->events,
             $this->transaction,
         ))->execute(new AcceptOrderDto($orderId));
@@ -441,7 +442,7 @@ final class CoreFlowTest extends TestCase
         (new StartWorkUseCase(
             $this->tickets,
             $this->productionOrders(),
-            new KitchenTicketPresenter,
+            $this->kitchenTicketPresenter(),
             $this->events,
             $this->transaction,
         ))->execute(new StartWorkDto(orderId: $orderId, employeeId: 1));
@@ -455,14 +456,14 @@ final class CoreFlowTest extends TestCase
         $startUseCase = new MarkTicketLineStartWorkUseCase(
             $this->tickets,
             $this->productionOrders(),
-            new KitchenTicketPresenter,
+            $this->kitchenTicketPresenter(),
             $this->events,
             $this->transaction,
         );
         $doneUseCase = new MarkTicketLineDoneUseCase(
             $this->tickets,
             $this->productionOrders(),
-            new KitchenTicketPresenter,
+            $this->kitchenTicketPresenter(),
             $this->events,
             $this->transaction,
         );
@@ -493,7 +494,7 @@ final class CoreFlowTest extends TestCase
         $useCase = new MarkTicketLinePackedUseCase(
             $this->tickets,
             $this->productionOrders(),
-            new KitchenTicketPresenter,
+            $this->kitchenTicketPresenter(),
             $this->events,
             $this->transaction,
         );
@@ -515,7 +516,7 @@ final class CoreFlowTest extends TestCase
         $result = (new CreateRouteSheetUseCase(
             $this->sheets,
             new InMemoryDeliveryRouteOrderEligibilityPort($this->orders),
-            new RouteSheetPresenter(new InMemoryDeliveryOrderStopSnapshotPort($this->orders)),
+            $this->routeSheetPresenter(),
             $this->events,
             $this->transaction,
         ))->execute(new CreateRouteSheetDto($orderIds));
@@ -528,7 +529,7 @@ final class CoreFlowTest extends TestCase
         (new TakeRouteSheetUseCase(
             $this->sheets,
             new InMemoryDeliveryCourierLookupPort($this->employees),
-            new RouteSheetPresenter(new InMemoryDeliveryOrderStopSnapshotPort($this->orders)),
+            $this->routeSheetPresenter(),
             $this->events,
             $this->transaction,
         ))->execute(new TakeRouteSheetDto($sheetId, $courierId));
@@ -538,7 +539,7 @@ final class CoreFlowTest extends TestCase
     {
         (new SettleStopUseCase(
             $this->sheets,
-            new RouteSheetPresenter(new InMemoryDeliveryOrderStopSnapshotPort($this->orders)),
+            $this->routeSheetPresenter(),
             $this->events,
             $this->transaction,
         ))->execute(new SettleStopDto(
@@ -570,6 +571,24 @@ final class CoreFlowTest extends TestCase
     private function orderPresenter(): OrderPresenter
     {
         return new OrderPresenter(new InMemoryOrderPaymentSnapshotPort(new InMemoryPaymentRepository));
+    }
+
+    private function adminOrderPresenter(): AdminOrderPresenter
+    {
+        return new AdminOrderPresenter($this->orderPresenter(), TestSlaPresenter::empty());
+    }
+
+    private function kitchenTicketPresenter(): KitchenTicketPresenter
+    {
+        return new KitchenTicketPresenter(TestSlaPresenter::empty());
+    }
+
+    private function routeSheetPresenter(): RouteSheetPresenter
+    {
+        return new RouteSheetPresenter(
+            new InMemoryDeliveryOrderStopSnapshotPort($this->orders),
+            TestSlaPresenter::empty(),
+        );
     }
 
     private function react(object $event): void
