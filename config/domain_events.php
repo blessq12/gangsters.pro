@@ -8,12 +8,17 @@ use App\Domain\Core\Order\Event\OrderConfirmed;
 use App\Domain\Core\Order\Event\OrderLinesChanged;
 use App\Domain\Core\Order\Event\OrderPickedUp;
 use App\Domain\Core\Order\Event\OrderStatusChanged;
-use App\Infrastructure\Client\Listener\BroadcastClientOrderStatusOnChanged;
-use App\Infrastructure\Client\Listener\PushClientOrderStatusOnChanged;
 use App\Domain\Core\Production\Event\KitchenTicketCompleted;
+use App\Domain\Core\Production\Event\KitchenTicketLineDone;
 use App\Domain\Core\Production\Event\KitchenTicketLinePacked;
 use App\Domain\Core\Production\Event\KitchenTicketStarted;
 use App\Domain\Supporting\Payment\Event\PaymentInitiated;
+use App\Infrastructure\Analytics\Listener\RecordOrderTransitionOnStatusChanged;
+use App\Infrastructure\Analytics\Listener\RecordTicketLineTimingOnLineDone;
+use App\Infrastructure\Analytics\Listener\RecordTicketLineTimingOnLinePacked;
+use App\Infrastructure\Analytics\Listener\RecordTicketLineTimingOnTicketStarted;
+use App\Infrastructure\Client\Listener\BroadcastClientOrderStatusOnChanged;
+use App\Infrastructure\Client\Listener\PushClientOrderStatusOnChanged;
 use App\Infrastructure\Delivery\Listener\CancelRouteStopOnOrderCancelled;
 use App\Infrastructure\Order\Listener\AttachPaymentOnPaymentInitiated;
 use App\Infrastructure\Order\Listener\MarkOrderAssignedToRouteOnOrderAddedToRoute;
@@ -56,6 +61,7 @@ return [
 
         KitchenTicketStarted::class => [
             MarkOrderPreparingOnKitchenTicketStarted::class,
+            RecordTicketLineTimingOnTicketStarted::class,
         ],
 
         KitchenTicketCompleted::class => [
@@ -65,6 +71,11 @@ return [
 
         KitchenTicketLinePacked::class => [
             MarkOrderPackedOnKitchenTicketFullyPacked::class,
+            RecordTicketLineTimingOnLinePacked::class,
+        ],
+
+        KitchenTicketLineDone::class => [
+            RecordTicketLineTimingOnLineDone::class,
         ],
 
         OrderAddedToRoute::class => [
@@ -83,6 +94,7 @@ return [
         OrderStatusChanged::class => [
             BroadcastClientOrderStatusOnChanged::class,
             PushClientOrderStatusOnChanged::class,
+            RecordOrderTransitionOnStatusChanged::class,
         ],
 
         OrderCancelled::class => [

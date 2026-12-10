@@ -1,5 +1,6 @@
 <?php
 
+use App\Infrastructure\Analytics\Provider\AnalyticsServiceProvider;
 use App\Infrastructure\Branch\Provider\BranchServiceProvider;
 use App\Infrastructure\Catalog\Provider\CatalogServiceProvider;
 use App\Infrastructure\Client\Provider\ClientServiceProvider;
@@ -195,6 +196,7 @@ return [
         BroadcastServiceProvider::class,
         RouteServiceProvider::class,
         SharedProvider::class,
+        AnalyticsServiceProvider::class,
         NotificationProvider::class,
         CatalogServiceProvider::class,
         CompanyServiceProvider::class,
