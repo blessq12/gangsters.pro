@@ -26,6 +26,7 @@ import {
     stopOutcomeLabel,
     stopOutcomeVariant,
 } from "../../../shell/domain/orderStage.js";
+import { formatSlaRemaining, slaUrgencyClass } from "../../../shell/domain/slaClock.js";
 
 const PAYMENT_OPTIONS = [
     { value: "cash", label: "Наличные" },
@@ -61,6 +62,13 @@ const mapSelectedIds = ref(/** @type {number[]} */ ([]));
 const focusedOrderId = ref(/** @type {number|null} */ (null));
 /** Какое меню «Маршрут» открыто: 'sheet' | order_id | null */
 const routeMenuKey = ref(/** @type {string|null} */ (null));
+/** Якоря SLA заказа на остановках (order_id → base + anchor). */
+const stopSlaAnchors = ref(
+    /** @type {Map<number, { baseSeconds: number|null, anchorMs: number }>} */ (new Map()),
+);
+const nowTick = ref(Date.now());
+/** @type {ReturnType<typeof setInterval>|null} */
+let slaTickTimer = null;
 
 const sheetId = computed(() => {
     const id = Number(route.params.id);
@@ -81,8 +89,118 @@ const sheetStops = computed(() =>
     Array.isArray(sheet.value?.stops) ? sheet.value.stops : [],
 );
 
+/**
+ * @param {number|null|undefined} baseSeconds
+ * @param {number} anchorMs
+ * @param {number} nowMs
+ */
+function liveOrderRemainingSeconds(baseSeconds, anchorMs, nowMs) {
+    if (baseSeconds === null || baseSeconds === undefined) {
+        return null;
+    }
+    const base = Number(baseSeconds);
+    if (!Number.isFinite(base)) {
+        return null;
+    }
+    const elapsed = Math.floor((nowMs - anchorMs) / 1000);
+    return base - elapsed;
+}
+
+/**
+ * @param {Record<string, unknown>|null|undefined} stop
+ * @param {number} nowMs
+ */
+function stopLiveOrderRemaining(stop, nowMs) {
+    const orderId = Number(stop?.order_id);
+    const entry = stopSlaAnchors.value.get(orderId);
+    if (!entry) {
+        return null;
+    }
+    return liveOrderRemainingSeconds(entry.baseSeconds, entry.anchorMs, nowMs);
+}
+
+/** Остановки для списка: сортировка по order SLA (asc), без PATCH домена. */
+const displayStops = computed(() => {
+    void nowTick.value;
+    const nowMs = Date.now();
+    const stops = [...sheetStops.value];
+    stops.sort((a, b) => {
+        const ra = stopLiveOrderRemaining(a, nowMs);
+        const rb = stopLiveOrderRemaining(b, nowMs);
+        if (ra == null && rb == null) {
+            return Number(a.position) - Number(b.position);
+        }
+        if (ra == null) {
+            return 1;
+        }
+        if (rb == null) {
+            return -1;
+        }
+        if (ra !== rb) {
+            return ra - rb;
+        }
+        return Number(a.position) - Number(b.position);
+    });
+    return stops;
+});
+
+/**
+ * @param {Record<string, unknown>|null|undefined} stop
+ */
+function stopOrderSlaText(stop) {
+    void nowTick.value;
+    const remaining = stopLiveOrderRemaining(stop, Date.now());
+    if (remaining === null) {
+        return "";
+    }
+    return formatSlaRemaining(remaining);
+}
+
+/**
+ * @param {Record<string, unknown>|null|undefined} stop
+ */
+function stopOrderSlaClass(stop) {
+    void nowTick.value;
+    const remaining = stopLiveOrderRemaining(stop, Date.now());
+    if (remaining === null) {
+        return "";
+    }
+    return slaUrgencyClass(remaining, remaining < 0);
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} stops
+ */
+function syncStopSlaAnchors(stops) {
+    const now = Date.now();
+    /** @type {Map<number, { baseSeconds: number|null, anchorMs: number }>} */
+    const next = new Map();
+    for (const stop of stops) {
+        const orderId = Number(stop.order_id);
+        if (!Number.isFinite(orderId) || orderId < 1) {
+            continue;
+        }
+        const sla = /** @type {{ order_remaining_seconds?: number|null }} */ (
+            stop?.order?.sla ?? {}
+        );
+        const raw = sla.order_remaining_seconds ?? null;
+        const baseSeconds =
+            raw === null || raw === undefined ? null : Number(raw);
+        next.set(orderId, {
+            baseSeconds: Number.isFinite(baseSeconds) ? baseSeconds : null,
+            anchorMs: now,
+        });
+    }
+    stopSlaAnchors.value = next;
+    nowTick.value = now;
+}
+
 const openStops = computed(() =>
     sheetStops.value.filter((stop) => stopIsOpen(stop?.outcome)),
+);
+
+const openDisplayStops = computed(() =>
+    displayStops.value.filter((stop) => stopIsOpen(stop?.outcome)),
 );
 
 const openCount = computed(() => openStops.value.length);
@@ -105,9 +223,9 @@ const startRouteHint = computed(() =>
         : "",
 );
 
-/** Первая открытая — текущая по умолчанию. */
+/** Первая открытая по SLA — текущая по умолчанию. */
 const defaultCurrentOrderId = computed(() => {
-    const first = openStops.value[0];
+    const first = openDisplayStops.value[0];
     const id = Number(first?.order_id);
     return Number.isFinite(id) && id > 0 ? id : null;
 });
@@ -348,6 +466,7 @@ function mergeSheet(next) {
     });
     Object.assign(sheet.value, next);
     sheet.value.stops = mergedStops;
+    syncStopSlaAnchors(mergedStops);
 }
 
 async function load() {
@@ -358,6 +477,7 @@ async function load() {
     }
     try {
         sheet.value = await detailApi.run(() => getRouteSheet(sheetId.value));
+        syncStopSlaAnchors(sheetStops.value);
         if (focusedOrderId.value == null && defaultCurrentOrderId.value != null) {
             focusedOrderId.value = defaultCurrentOrderId.value;
             mapSelectedIds.value = [defaultCurrentOrderId.value];
@@ -564,7 +684,12 @@ useOpsListSync({
     },
 });
 
+function refreshSlaTick() {
+    nowTick.value = Date.now();
+}
+
 onMounted(async () => {
+    slaTickTimer = setInterval(refreshSlaTick, 30_000);
     fullscreenSupported.value = Boolean(
         document.documentElement.requestFullscreen ||
             document.documentElement.webkitRequestFullscreen,
@@ -580,6 +705,10 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
+    if (slaTickTimer) {
+        clearInterval(slaTickTimer);
+        slaTickTimer = null;
+    }
     document.removeEventListener("fullscreenchange", syncFullscreenState);
     document.removeEventListener("webkitfullscreenchange", syncFullscreenState);
     document.removeEventListener("pointerdown", onDocumentPointerDown, true);
@@ -706,7 +835,7 @@ onBeforeUnmount(() => {
                     <h2 class="text-sm font-medium text-bo-muted">Остановки</h2>
 
                     <article
-                        v-for="stop in sheetStops"
+                        v-for="stop in displayStops"
                         :key="`${stop.order_id}-${stop.position}`"
                         class="border border-bo-border transition-colors"
                         :class="[
@@ -724,13 +853,22 @@ onBeforeUnmount(() => {
                             @click="selectStop(stop.order_id)"
                         >
                             <div class="min-w-0 flex-1">
-                                <p
-                                    class="text-base font-semibold tracking-tight"
-                                    :class="isStopDone(stop) ? 'text-bo-muted' : 'text-bo-fg'"
-                                >
-                                    {{ stop.position }}.
-                                    {{ stop.order?.number || `Заказ #${stop.order_id}` }}
-                                </p>
+                                <div class="flex flex-wrap items-baseline gap-2">
+                                    <p
+                                        class="text-base font-semibold tracking-tight"
+                                        :class="isStopDone(stop) ? 'text-bo-muted' : 'text-bo-fg'"
+                                    >
+                                        {{ stop.position }}.
+                                        {{ stop.order?.number || `Заказ #${stop.order_id}` }}
+                                    </p>
+                                    <span
+                                        v-if="stopOrderSlaText(stop)"
+                                        class="text-xs tabular-nums"
+                                        :class="stopOrderSlaClass(stop) || 'text-bo-muted'"
+                                    >
+                                        {{ stopOrderSlaText(stop) }}
+                                    </span>
+                                </div>
                                 <div class="mt-1.5">
                                     <UiBadge
                                         :variant="stopOutcomeVariant(stop.outcome)"
