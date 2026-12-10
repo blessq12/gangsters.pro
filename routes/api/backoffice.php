@@ -73,6 +73,10 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
             Route::get('orders/{id}', [OrderController::class, 'show'])->whereNumber('id');
             Route::put('orders/{id}', [OrderController::class, 'update'])->whereNumber('id');
             Route::post('orders/{id}/accept', [OrderController::class, 'accept'])->whereNumber('id');
+            Route::post('orders/{id}/verify-preorder', [OrderController::class, 'verifyPreorder'])
+                ->whereNumber('id');
+            Route::post('orders/{id}/release-to-kitchen', [OrderController::class, 'releaseToKitchen'])
+                ->whereNumber('id');
             Route::post('orders/{id}/status', [OrderController::class, 'changeStatus'])->whereNumber('id');
             Route::post('orders/{id}/complete-pickup', [OrderController::class, 'completePickup'])
                 ->whereNumber('id');

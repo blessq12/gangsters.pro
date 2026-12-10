@@ -11,8 +11,12 @@ use App\Application\Order\Command\AddOrderNoteUseCase;
 use App\Application\Order\Command\CancelOrderUseCase;
 use App\Application\Order\Command\CompletePickupOrderUseCase;
 use App\Application\Order\Command\CreateOrderUseCase;
+use App\Application\Order\Command\ReleaseToKitchenUseCase;
 use App\Application\Order\Command\UpdateAdminOrderUseCase;
+use App\Application\Order\Command\VerifyPreorderUseCase;
 use App\Application\Order\DTO\AcceptOrderDto;
+use App\Application\Order\DTO\ReleaseToKitchenDto;
+use App\Application\Order\DTO\VerifyPreorderDto;
 use App\Application\Order\DTO\CreateOrderDto;
 use App\Application\Order\DTO\UpdateAdminOrderDto;
 use App\Application\Order\Query\GetAdminOrderUseCase;
@@ -177,6 +181,36 @@ final class OrderController extends Controller
 
         try {
             return response()->json($useCase->execute(new AcceptOrderDto(
+                orderId: $id,
+                actorEmployeeId: $actorId,
+            )));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function verifyPreorder(Request $request, int $id, VerifyPreorderUseCase $useCase): JsonResponse
+    {
+        $user = $request->user();
+        $actorId = $user instanceof EmployeeModel ? (int) $user->id : null;
+
+        try {
+            return response()->json($useCase->execute(new VerifyPreorderDto(
+                orderId: $id,
+                actorEmployeeId: $actorId,
+            )));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function releaseToKitchen(Request $request, int $id, ReleaseToKitchenUseCase $useCase): JsonResponse
+    {
+        $user = $request->user();
+        $actorId = $user instanceof EmployeeModel ? (int) $user->id : null;
+
+        try {
+            return response()->json($useCase->execute(new ReleaseToKitchenDto(
                 orderId: $id,
                 actorEmployeeId: $actorId,
             )));

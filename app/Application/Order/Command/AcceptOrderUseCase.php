@@ -6,6 +6,7 @@ use App\Application\Order\DTO\AcceptOrderDto;
 use App\Application\Order\Presenter\AdminOrderPresenter;
 use App\Application\Shared\DomainEventPublisher;
 use App\Domain\Core\Order\Entity\Order;
+use App\Domain\Core\Order\Enum\OrderStatus;
 use App\Domain\Core\Order\Repository\OrderRepository;
 use App\Shared\Transaction\TransactionManager;
 
@@ -32,6 +33,12 @@ final class AcceptOrderUseCase
 
             if ($order->branchId() === null || $order->branchId() < 1) {
                 throw new \InvalidArgumentException('У заказа нет филиала — нельзя подтвердить.');
+            }
+
+            if ($order->status() === OrderStatus::Preorder) {
+                throw new \InvalidArgumentException(
+                    'Предзаказ нельзя подтвердить через accept — используйте verify-preorder.',
+                );
             }
 
             $order->accept();
