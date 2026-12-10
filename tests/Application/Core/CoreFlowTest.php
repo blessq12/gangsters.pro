@@ -14,9 +14,13 @@ use App\Application\Order\Command\AcceptOrderUseCase;
 use App\Application\Order\Command\CancelOrderUseCase;
 use App\Application\Order\Command\CompletePickupOrderUseCase;
 use App\Application\Order\Command\CreateOrderUseCase;
+use App\Application\Order\Command\ReleaseToKitchenUseCase;
+use App\Application\Order\Command\VerifyPreorderUseCase;
 use App\Application\Order\DTO\AcceptOrderDto;
 use App\Application\Order\DTO\CreateOrderDto;
 use App\Application\Order\DTO\QuoteOrderDto;
+use App\Application\Order\DTO\ReleaseToKitchenDto;
+use App\Application\Order\DTO\VerifyPreorderDto;
 use App\Application\Order\Presenter\AdminOrderPresenter;
 use App\Application\Order\Presenter\OrderPresenter;
 use App\Application\Order\Query\GetCheckoutContextUseCase;
@@ -59,8 +63,10 @@ use App\Infrastructure\Order\Listener\MarkOrderReadyOnKitchenTicketCompleted;
 use App\Infrastructure\Order\Listener\MarkOrdersInTransitOnRouteSheetTaken;
 use App\Infrastructure\Order\Listener\SettleOrderOnRouteStopSettled;
 use App\Infrastructure\Production\Listener\CancelKitchenTicketOnOrderCancelled;
+use App\Console\Commands\ReleaseDuePreordersCommand;
 use App\Infrastructure\Production\Listener\CreateKitchenTicketOnOrderConfirmed;
 use DateTimeImmutable;
+use InvalidArgumentException;
 use Illuminate\Container\Container;
 use Illuminate\Events\Dispatcher;
 use PHPUnit\Framework\TestCase;
@@ -254,7 +260,61 @@ final class CoreFlowTest extends TestCase
         $this->assertSame(OrderStatus::WrittenOff, $this->orders->findById($orderId)->status());
     }
 
-    private function place(string $requestId, string $method, int $feeKopecks): int
+    public function test_preorder_verify_then_release_command_reaches_kitchen_without_accept(): void
+    {
+        $scheduled = (new DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify('+3 days')->setTime(14, 0, 0);
+        $orderId = $this->place('preorder-flow-1', 'pickup', 0, $scheduled);
+
+        $this->assertSame(OrderStatus::Preorder, $this->orders->findById($orderId)->status());
+        $this->assertNull($this->tickets->findByOrderId($orderId));
+        $this->assertFalse($this->hasOrderConfirmedFor($orderId));
+
+        try {
+            $this->accept($orderId, 2);
+            $this->fail('accept на preorder должен быть запрещён');
+        } catch (InvalidArgumentException) {
+        }
+
+        $this->verifyPreorder($orderId, 7);
+        $this->assertSame(OrderStatus::ConfirmedPreorder, $this->orders->findById($orderId)->status());
+        $this->assertNull($this->tickets->findByOrderId($orderId));
+        $this->assertFalse($this->hasOrderConfirmedFor($orderId));
+
+        $releaseAt = $scheduled->modify('-85 minutes');
+        (new ReleaseDuePreordersCommand(
+            $this->orders,
+            $this->releaseToKitchenUseCase(),
+            $releaseAt,
+        ))->handle();
+
+        $this->assertSame(OrderStatus::Confirmed, $this->orders->findById($orderId)->status());
+        $this->assertNotNull($this->tickets->findByOrderId($orderId));
+        $this->assertTrue($this->hasOrderConfirmedFor($orderId));
+
+        $this->complete($orderId);
+        $this->assertSame(OrderStatus::Ready, $this->orders->findById($orderId)->status());
+
+        $this->pack($orderId);
+        $this->assertSame(OrderStatus::Packed, $this->orders->findById($orderId)->status());
+
+        $classes = array_map(static fn (object $event): string => $event::class, $this->events->events);
+        $this->assertContains(OrderConfirmed::class, $classes);
+        $this->assertContains(KitchenTicketCompleted::class, $classes);
+    }
+
+    public function test_preorder_verify_then_manual_release_same_as_command(): void
+    {
+        $scheduled = (new DateTimeImmutable('now', new \DateTimeZone('UTC')))->modify('+5 days')->setTime(18, 0, 0);
+        $orderId = $this->place('preorder-manual-release', 'pickup', 0, $scheduled);
+
+        $this->verifyPreorder($orderId, 7);
+        $this->releaseToKitchen($orderId, 3);
+
+        $this->assertSame(OrderStatus::Confirmed, $this->orders->findById($orderId)->status());
+        $this->assertNotNull($this->tickets->findByOrderId($orderId));
+    }
+
+    private function place(string $requestId, string $method, int $feeKopecks, ?DateTimeImmutable $scheduledAt = null): int
     {
         $snapshot = [
             'branch_id' => 2,
@@ -269,7 +329,11 @@ final class CoreFlowTest extends TestCase
             ],
             'client' => ['name' => 'Анна', 'phone' => '+79990000000'],
             'delivery' => $method === 'pickup'
-                ? ['method' => 'pickup', 'branch_id' => 2]
+                ? array_filter([
+                    'method' => 'pickup',
+                    'branch_id' => 2,
+                    'scheduled_at' => $scheduledAt?->format(DATE_ATOM),
+                ], static fn (mixed $v): bool => $v !== null)
                 : [
                     'method' => 'courier',
                     'branch_id' => 2,
@@ -411,7 +475,7 @@ final class CoreFlowTest extends TestCase
                     'lat' => 56.49771,
                     'lng' => 84.97437,
                 ],
-                scheduledAt: null,
+                scheduledAt: $scheduledAt?->format(DATE_ATOM),
                 paymentMethod: 'cash',
                 changeFrom: null,
                 giftProductId: null,
@@ -430,6 +494,53 @@ final class CoreFlowTest extends TestCase
             $this->events,
             $this->transaction,
         ))->execute(new AcceptOrderDto($orderId));
+    }
+
+    private function verifyPreorder(int $orderId, int $actorEmployeeId): void
+    {
+        (new VerifyPreorderUseCase(
+            $this->orders,
+            $this->adminOrderPresenter(),
+            $this->events,
+            $this->transaction,
+        ))->execute(new VerifyPreorderDto(
+            orderId: $orderId,
+            actorEmployeeId: $actorEmployeeId,
+        ));
+    }
+
+    private function releaseToKitchen(int $orderId, int $actorEmployeeId): void
+    {
+        (new ReleaseToKitchenUseCase(
+            $this->orders,
+            $this->adminOrderPresenter(),
+            $this->events,
+            $this->transaction,
+        ))->execute(new ReleaseToKitchenDto(
+            orderId: $orderId,
+            actorEmployeeId: $actorEmployeeId,
+        ));
+    }
+
+    private function releaseToKitchenUseCase(): ReleaseToKitchenUseCase
+    {
+        return new ReleaseToKitchenUseCase(
+            $this->orders,
+            $this->adminOrderPresenter(),
+            $this->events,
+            $this->transaction,
+        );
+    }
+
+    private function hasOrderConfirmedFor(int $orderId): bool
+    {
+        foreach ($this->events->events as $event) {
+            if ($event instanceof OrderConfirmed && $event->orderId === $orderId) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function productionOrders(): InMemoryProductionOrderSnapshotPort

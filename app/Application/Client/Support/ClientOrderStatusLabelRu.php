@@ -11,6 +11,7 @@ final class ClientOrderStatusLabelRu
     private const LABELS = [
         'new' => 'Новый',
         'preorder' => 'Предзаказ',
+        'confirmed_preorder' => 'Подтверждённый предзаказ',
         'confirmed' => 'Подтверждён',
         'preparing' => 'В производстве',
         'ready' => 'Готов',
