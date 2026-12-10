@@ -41,7 +41,12 @@ Route::get('/favicon/{asset}', function (string $asset) {
 Route::get('/backoffice/{any?}', static function () {
     abort_unless((bool) config('backoffice.enabled'), 404);
 
-    return view('backoffice');
+    // HTML shell нельзя кешировать: hashed chunk URLs должны обновляться после каждой сборки.
+    return response()
+        ->view('backoffice')
+        ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+        ->header('Pragma', 'no-cache')
+        ->header('Expires', '0');
 })->where('any', '.*');
 
 Route::view('/{any?}', 'app')->where('any', '.*');

@@ -51,6 +51,13 @@ setUnauthorizedHandler(() => {
 app.mount("#app");
 registerPwa();
 
+// Успешный boot — можно снова reload при следующем битом чанке после deploy.
+try {
+    sessionStorage.removeItem("bo.vite.chunk.reload");
+} catch {
+    /* private / blocked storage */
+}
+
 /** SW notificationclick → router (когда Client.navigate недоступен). */
 if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (event) => {

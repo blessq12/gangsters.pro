@@ -1,4 +1,5 @@
 /* Backoffice SPA service worker + Web Push. */
+/* cache-bust: 2026-12-10 — после deploy браузер подтянет новый SW. */
 
 self.addEventListener("install", (event) => {
     self.skipWaiting();
