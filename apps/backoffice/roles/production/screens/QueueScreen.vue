@@ -22,6 +22,7 @@ import {
     ticketStatusLabel,
     ticketStatusVariant,
 } from "../../../shell/domain/orderStage.js";
+import { formatSlaRemaining, slaUrgencyClass } from "../../../shell/domain/slaClock.js";
 
 const router = useRouter();
 const toast = useToast();
@@ -56,6 +57,7 @@ const isOrdersTab = computed(() => tab.value === "orders");
 
 const orderColumns = [
     { key: "order_number", label: "Заказ", width: "150px" },
+    { key: "cook_sla", label: "Готовка", width: "88px" },
     { key: "order_status", label: "Заказ · этап", width: "140px" },
     { key: "status", label: "Тикет", width: "140px" },
     { key: "lines_preview", label: "Позиции", truncate: true },
@@ -72,6 +74,9 @@ const lineColumns = [
 
 /** @type {ReturnType<typeof setInterval>|null} */
 let pollTimer = null;
+/** @type {ReturnType<typeof setInterval>|null} */
+let slaTickTimer = null;
+const nowTick = ref(Date.now());
 /** Safety-net: realtime primary; poll реже. */
 /** Fallback, если realtime временно молчит. */
 const POLL_MS = 90_000;
@@ -100,18 +105,88 @@ function lineStatusVariant(status) {
 }
 
 /**
+ * @param {number|null|undefined} baseSeconds
+ * @param {number} anchorMs
+ * @param {number} nowMs
+ */
+function liveTicketRemainingSeconds(baseSeconds, anchorMs, nowMs) {
+    if (baseSeconds === null || baseSeconds === undefined) {
+        return null;
+    }
+    const base = Number(baseSeconds);
+    if (!Number.isFinite(base)) {
+        return null;
+    }
+    const elapsed = Math.floor((nowMs - anchorMs) / 1000);
+    return base - elapsed;
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ * @param {number} nowMs
+ */
+function applyTicketSlaFields(row, nowMs) {
+    const remaining = liveTicketRemainingSeconds(row.ticket_sla_base_seconds, row.ticket_sla_anchor, nowMs);
+    if (remaining === null) {
+        row.cook_sla_text = "";
+        row.cook_sla_class = "";
+        row.ticket_sla_sort = null;
+        return;
+    }
+    const overdue = remaining < 0;
+    row.cook_sla_text = formatSlaRemaining(remaining);
+    row.cook_sla_class = slaUrgencyClass(remaining, overdue);
+    row.ticket_sla_sort = remaining;
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} list
+ * @param {number} nowMs
+ */
+function sortRowsByTicketSla(list, nowMs) {
+    for (const row of list) {
+        applyTicketSlaFields(row, nowMs);
+    }
+    list.sort((a, b) => {
+        const ra = a.ticket_sla_sort;
+        const rb = b.ticket_sla_sort;
+        if (ra == null && rb == null) {
+            return 0;
+        }
+        if (ra == null) {
+            return 1;
+        }
+        if (rb == null) {
+            return -1;
+        }
+        return ra - rb;
+    });
+}
+
+/**
  * @param {Record<string, unknown>} ticket
  */
 function mapOrdersRow(ticket) {
-    return {
+    const sla = /** @type {{ ticket_remaining_seconds?: number|null }} */ (ticket.sla ?? {});
+    const anchor = Date.now();
+    const baseSeconds = sla.ticket_remaining_seconds ?? null;
+    /** @type {Record<string, unknown>} */
+    const row = {
         order_id: ticket.order_id,
         order_number: ticket.order_number || ticket.order?.number || `#${ticket.order_id}`,
         order_status: String(ticket.order?.status || "").trim(),
         status: ticket.status,
+        ticket_sla_anchor: anchor,
+        ticket_sla_base_seconds: baseSeconds,
+        cook_sla_text: "",
+        cook_sla_class: "",
+        ticket_sla_sort: null,
         lines_preview: formatTicketLinesPreview(ticket.lines),
         next: ticketHint(ticket.status),
         _raw: ticket,
     };
+    applyTicketSlaFields(row, anchor);
+    return row;
 }
 
 /**
@@ -177,8 +252,13 @@ function mergeByKey(pagePayload, keyField) {
     });
     const sameRefs =
         merged.length === rows.value.length && merged.every((row, index) => row === rows.value[index]);
+    if (tab.value === "orders") {
+        sortRowsByTicketSla(merged, nowTick.value);
+    }
     if (!sameRefs) {
         rows.value = merged;
+    } else if (tab.value === "orders") {
+        rows.value = [...merged];
     }
     total.value = Number(pagePayload?.total ?? 0);
 }
@@ -214,6 +294,9 @@ async function load() {
             }),
         );
         applyPayload(pageFromQueuePayload(payload), mapQueueItem);
+        if (tab.value === "orders") {
+            sortRowsByTicketSla(rows.value, nowTick.value);
+        }
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить очередь", { context: "kitchen" });
     }
@@ -310,6 +393,28 @@ function restartPoll() {
     }, POLL_MS);
 }
 
+function refreshTicketSlaLabels() {
+    if (tab.value !== "orders") {
+        return;
+    }
+    const nowMs = Date.now();
+    nowTick.value = nowMs;
+    const nextRows = rows.value.map((row) => {
+        const copy = { ...row };
+        applyTicketSlaFields(copy, nowMs);
+        return copy;
+    });
+    sortRowsByTicketSla(nextRows, nowMs);
+    rows.value = nextRows;
+}
+
+function restartSlaTick() {
+    if (slaTickTimer) {
+        clearInterval(slaTickTimer);
+    }
+    slaTickTimer = setInterval(refreshTicketSlaLabels, 30_000);
+}
+
 watch(page, () => {
     load();
 });
@@ -338,12 +443,17 @@ onMounted(async () => {
     }
     await load();
     restartPoll();
+    restartSlaTick();
 });
 
 onUnmounted(() => {
     if (pollTimer) {
         clearInterval(pollTimer);
         pollTimer = null;
+    }
+    if (slaTickTimer) {
+        clearInterval(slaTickTimer);
+        slaTickTimer = null;
     }
 });
 </script>
@@ -391,6 +501,16 @@ onUnmounted(() => {
                     row-key="order_id"
                     @row-click="goTicket"
                 >
+                    <template #cell-cook_sla="{ row }">
+                        <span
+                            v-if="row.cook_sla_text"
+                            class="text-xs tabular-nums"
+                            :class="row.cook_sla_class || 'text-bo-muted'"
+                        >
+                            {{ row.cook_sla_text }}
+                        </span>
+                        <span v-else class="text-bo-muted">—</span>
+                    </template>
                     <template #cell-order_status="{ value }">
                         <UiBadge
                             v-if="value"

@@ -4,6 +4,7 @@ namespace App\Application\Production\Presenter;
 
 use App\Application\Analytics\SlaPresenter;
 use App\Domain\Core\Production\Entity\KitchenTicket;
+use DateTimeImmutable;
 
 final class KitchenTicketPresenter
 {
@@ -21,7 +22,7 @@ final class KitchenTicketPresenter
      * }|null  $order
      * @return array<string, mixed>
      */
-    public function present(KitchenTicket $ticket, ?array $order = null): array
+    public function present(KitchenTicket $ticket, ?array $order = null, ?DateTimeImmutable $releasedAt = null): array
     {
         $ticketLines = [];
         foreach ($ticket->lines() as $line) {
@@ -52,6 +53,7 @@ final class KitchenTicketPresenter
             $sla = $this->slaPresenter->forOrderContext(
                 orderId: (int) ($order['id'] ?? 0),
                 status: $order['status'],
+                releasedAt: $releasedAt,
             );
         }
 

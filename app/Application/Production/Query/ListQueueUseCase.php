@@ -2,6 +2,7 @@
 
 namespace App\Application\Production\Query;
 
+use App\Application\Analytics\SlaPresenter;
 use App\Application\Production\Presenter\KitchenTicketPresenter;
 use App\Application\Shared\PageParams;
 use App\Domain\Core\Production\Port\ProductionOrderSnapshotPort;
@@ -13,6 +14,7 @@ final class ListQueueUseCase
         private readonly KitchenTicketRepository $tickets,
         private readonly ProductionOrderSnapshotPort $orders,
         private readonly KitchenTicketPresenter $presenter,
+        private readonly SlaPresenter $slaPresenter,
     ) {}
 
     /**
@@ -45,16 +47,28 @@ final class ListQueueUseCase
         foreach ($mineTickets as $ticket) {
             $orderIds[] = $ticket->orderId();
         }
-        $snapshots = $this->orders->findMany(array_values(array_unique($orderIds)));
+        $uniqueOrderIds = array_values(array_unique($orderIds));
+        $snapshots = $this->orders->findMany($uniqueOrderIds);
+        $releasedAtByOrderId = $this->slaPresenter->preloadReleasedAt($uniqueOrderIds);
 
         $poolItems = [];
         foreach ($poolTickets as $ticket) {
-            $poolItems[] = $this->presenter->present($ticket, $snapshots[$ticket->orderId()] ?? null);
+            $orderId = $ticket->orderId();
+            $poolItems[] = $this->presenter->present(
+                $ticket,
+                $snapshots[$orderId] ?? null,
+                $releasedAtByOrderId[$orderId] ?? null,
+            );
         }
 
         $mineItems = [];
         foreach ($mineTickets as $ticket) {
-            $mineItems[] = $this->presenter->present($ticket, $snapshots[$ticket->orderId()] ?? null);
+            $orderId = $ticket->orderId();
+            $mineItems[] = $this->presenter->present(
+                $ticket,
+                $snapshots[$orderId] ?? null,
+                $releasedAtByOrderId[$orderId] ?? null,
+            );
         }
 
         return [

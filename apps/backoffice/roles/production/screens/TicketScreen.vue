@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { storeToRefs } from "pinia";
 import { getTicket, markTicketLineDone, startTicketLine } from "../../../api/production.js";
@@ -20,6 +20,7 @@ import {
     ticketStatusLabel,
     ticketStatusVariant,
 } from "../../../shell/domain/orderStage.js";
+import { formatSlaRemaining, slaUrgencyClass } from "../../../shell/domain/slaClock.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -30,6 +31,12 @@ const detailApi = useApi();
 const actionApi = useApi();
 
 const ticket = ref(null);
+/** @type {import('vue').Ref<number|null>} */
+const ticketSlaBaseSeconds = ref(null);
+const ticketSlaAnchor = ref(Date.now());
+const nowTick = ref(Date.now());
+/** @type {ReturnType<typeof setInterval>|null} */
+let slaTickTimer = null;
 
 const orderId = computed(() => route.params.orderId);
 const lines = computed(() => ticket.value?.lines ?? []);
@@ -47,6 +54,38 @@ const employeeId = computed(() => {
     return Number.isFinite(id) && id > 0 ? id : null;
 });
 
+const ticketSlaText = computed(() => {
+    void nowTick.value;
+    const base = ticketSlaBaseSeconds.value;
+    if (base === null || base === undefined) {
+        return "";
+    }
+    const elapsed = Math.floor((Date.now() - ticketSlaAnchor.value) / 1000);
+    return formatSlaRemaining(base - elapsed);
+});
+
+const ticketSlaClass = computed(() => {
+    void nowTick.value;
+    const base = ticketSlaBaseSeconds.value;
+    if (base === null || base === undefined) {
+        return "";
+    }
+    const elapsed = Math.floor((Date.now() - ticketSlaAnchor.value) / 1000);
+    const remaining = base - elapsed;
+    return slaUrgencyClass(remaining, remaining < 0);
+});
+
+/**
+ * @param {Record<string, unknown>|null|undefined} next
+ */
+function syncTicketSlaAnchor(next) {
+    const sla = /** @type {{ ticket_remaining_seconds?: number|null }} */ (next?.sla ?? {});
+    const secs = sla.ticket_remaining_seconds ?? null;
+    ticketSlaBaseSeconds.value = secs === null || secs === undefined ? null : Number(secs);
+    ticketSlaAnchor.value = Date.now();
+    nowTick.value = Date.now();
+}
+
 /**
  * Soft Echo: без detailApi.loading, merge lines по id.
  * @param {Record<string, unknown>} next
@@ -54,6 +93,7 @@ const employeeId = computed(() => {
 function mergeTicket(next) {
     if (!ticket.value) {
         ticket.value = next;
+        syncTicketSlaAnchor(next);
         return;
     }
     const prevLines = Array.isArray(ticket.value.lines) ? ticket.value.lines : [];
@@ -72,6 +112,7 @@ function mergeTicket(next) {
     });
     Object.assign(ticket.value, next);
     ticket.value.lines = mergedLines;
+    syncTicketSlaAnchor(ticket.value);
 }
 
 async function load() {
@@ -79,7 +120,9 @@ async function load() {
         return;
     }
     try {
-        ticket.value = await detailApi.run(() => getTicket(orderId.value));
+        const next = await detailApi.run(() => getTicket(orderId.value));
+        ticket.value = next;
+        syncTicketSlaAnchor(next);
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось открыть тикет", { context: "kitchen" });
         ticket.value = null;
@@ -141,7 +184,9 @@ async function onLineStart(line) {
         return;
     }
     try {
-        ticket.value = await actionApi.run(() => startTicketLine(orderId.value, line.id));
+        const next = await actionApi.run(() => startTicketLine(orderId.value, line.id));
+        ticket.value = next;
+        syncTicketSlaAnchor(next);
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось взять в работу", { context: "kitchen" });
     }
@@ -155,7 +200,9 @@ async function onLineDone(line) {
         return;
     }
     try {
-        ticket.value = await actionApi.run(() => markTicketLineDone(orderId.value, line.id));
+        const next = await actionApi.run(() => markTicketLineDone(orderId.value, line.id));
+        ticket.value = next;
+        syncTicketSlaAnchor(next);
         if (ticket.value?.status === "completed") {
             goQueue();
         }
@@ -178,6 +225,16 @@ onMounted(async () => {
         await auth.bootstrap();
     }
     await load();
+    slaTickTimer = setInterval(() => {
+        nowTick.value = Date.now();
+    }, 30_000);
+});
+
+onUnmounted(() => {
+    if (slaTickTimer) {
+        clearInterval(slaTickTimer);
+        slaTickTimer = null;
+    }
 });
 </script>
 
@@ -198,6 +255,14 @@ onMounted(async () => {
 
         <UiCard v-else-if="ticket" :title="String(orderNumber)">
             <template #actions>
+                <span
+                    v-if="ticketSlaText"
+                    class="text-sm tabular-nums"
+                    :class="ticketSlaClass || 'text-bo-muted'"
+                    title="Осталось на готовку тикета"
+                >
+                    {{ ticketSlaText }}
+                </span>
                 <UiBadge
                     v-if="orderStatus"
                     :variant="orderStatusVariant(orderStatus)"
