@@ -26,7 +26,8 @@ import {
     stopOutcomeLabel,
     stopOutcomeVariant,
 } from "../../../shell/domain/orderStage.js";
-import { formatSlaRemaining, slaUrgencyClass, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
+import SlaCountdownChip from "../../../shell/components/SlaCountdownChip.vue";
+import { formatSlaRemaining, slaCountdownTone, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
 
 const PAYMENT_OPTIONS = [
     { value: "cash", label: "Наличные" },
@@ -159,13 +160,13 @@ function stopOrderSlaText(stop) {
 /**
  * @param {Record<string, unknown>|null|undefined} stop
  */
-function stopOrderSlaClass(stop) {
+function stopOrderSlaTone(stop) {
     void nowTick.value;
     const remaining = stopLiveOrderRemaining(stop, Date.now());
     if (remaining === null) {
-        return "";
+        return "ok";
     }
-    return slaUrgencyClass(remaining, remaining < 0);
+    return slaCountdownTone(remaining, remaining < 0);
 }
 
 /**
@@ -853,21 +854,21 @@ onBeforeUnmount(() => {
                             @click="selectStop(stop.order_id)"
                         >
                             <div class="min-w-0 flex-1">
-                                <div class="flex flex-wrap items-baseline gap-2">
+                                <div class="flex flex-wrap items-center gap-2">
                                     <p
-                                        class="text-base font-semibold tracking-tight"
+                                        class="min-w-0 flex-1 text-base font-semibold tracking-tight"
                                         :class="isStopDone(stop) ? 'text-bo-muted' : 'text-bo-fg'"
                                     >
                                         {{ stop.position }}.
                                         {{ stop.order?.number || `Заказ #${stop.order_id}` }}
                                     </p>
-                                    <span
+                                    <SlaCountdownChip
                                         v-if="stopOrderSlaText(stop)"
-                                        class="text-xs tabular-nums"
-                                        :class="stopOrderSlaClass(stop) || 'text-bo-muted'"
-                                    >
-                                        {{ stopOrderSlaText(stop) }}
-                                    </span>
+                                        class="ml-auto shrink-0"
+                                        :text="stopOrderSlaText(stop)"
+                                        :tone="stopOrderSlaTone(stop)"
+                                        title="Осталось по заказу"
+                                    />
                                 </div>
                                 <div class="mt-1.5">
                                     <UiBadge

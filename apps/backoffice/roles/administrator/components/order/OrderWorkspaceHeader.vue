@@ -1,4 +1,5 @@
 <script setup>
+import SlaCountdownChip from "../../../../shell/components/SlaCountdownChip.vue";
 import UiBadge from "../../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../../shell/components/ui/UiButton.vue";
 
@@ -16,9 +17,10 @@ defineProps({
     /** «через …» / «просрочен …» — только status===preorder; inline после времени */
     preorderRemaining: { type: String, default: "" },
     preorderOverdue: { type: Boolean, default: false },
-    /** MM:SS / H:MM:SS до дедлайна заказа (90 мин), из API sla */
+    /** M:SS / MM:SS до дедлайна заказа (90 мин), из API sla */
     orderSlaText: { type: String, default: "" },
-    orderSlaClass: { type: String, default: "" },
+    /** @type {'ok'|'warn'|'danger'} */
+    orderSlaTone: { type: String, default: "ok" },
     backLabel: { type: String, default: "Назад" },
     primaryLabel: { type: String, default: "" },
     primaryDisabled: { type: Boolean, default: false },
@@ -40,13 +42,13 @@ defineEmits(["back", "primary", "secondary", "command"]);
                 {{ title }}
             </h1>
             <UiBadge v-if="statusLabel" :variant="statusVariant" :text="statusLabel" />
-            <span
+            <SlaCountdownChip
                 v-if="orderSlaText"
-                class="text-sm font-medium tabular-nums"
-                :class="orderSlaClass || 'text-bo-fg'"
-            >
-                {{ orderSlaText }}
-            </span>
+                :text="orderSlaText"
+                :tone="orderSlaTone"
+                size="lg"
+                title="Осталось по заказу"
+            />
             <UiBadge v-if="preorderLabel" variant="warning" :text="preorderLabel" />
             <span
                 v-if="preorderTime || preorderRemaining"

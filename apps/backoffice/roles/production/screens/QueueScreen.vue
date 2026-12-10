@@ -22,7 +22,8 @@ import {
     ticketStatusLabel,
     ticketStatusVariant,
 } from "../../../shell/domain/orderStage.js";
-import { formatSlaRemaining, slaUrgencyClass, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
+import SlaCountdownChip from "../../../shell/components/SlaCountdownChip.vue";
+import { formatSlaRemaining, slaCountdownTone, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
 
 const router = useRouter();
 const toast = useToast();
@@ -57,7 +58,7 @@ const isOrdersTab = computed(() => tab.value === "orders");
 
 const orderColumns = [
     { key: "order_number", label: "Заказ", width: "150px" },
-    { key: "cook_sla", label: "Готовка", width: "88px" },
+    { key: "cook_sla", label: "Готовка", width: "110px" },
     { key: "order_status", label: "Заказ · этап", width: "140px" },
     { key: "status", label: "Тикет", width: "140px" },
     { key: "lines_preview", label: "Позиции", truncate: true },
@@ -129,13 +130,13 @@ function applyTicketSlaFields(row, nowMs) {
     const remaining = liveTicketRemainingSeconds(row.ticket_sla_base_seconds, row.ticket_sla_anchor, nowMs);
     if (remaining === null) {
         row.cook_sla_text = "";
-        row.cook_sla_class = "";
+        row.cook_sla_tone = "ok";
         row.ticket_sla_sort = null;
         return;
     }
     const overdue = remaining < 0;
     row.cook_sla_text = formatSlaRemaining(remaining);
-    row.cook_sla_class = slaUrgencyClass(remaining, overdue);
+    row.cook_sla_tone = slaCountdownTone(remaining, overdue);
     row.ticket_sla_sort = remaining;
 }
 
@@ -179,7 +180,7 @@ function mapOrdersRow(ticket) {
         ticket_sla_anchor: anchor,
         ticket_sla_base_seconds: baseSeconds,
         cook_sla_text: "",
-        cook_sla_class: "",
+        cook_sla_tone: "ok",
         ticket_sla_sort: null,
         lines_preview: formatTicketLinesPreview(ticket.lines),
         next: ticketHint(ticket.status),
@@ -502,13 +503,12 @@ onUnmounted(() => {
                     @row-click="goTicket"
                 >
                     <template #cell-cook_sla="{ row }">
-                        <span
+                        <SlaCountdownChip
                             v-if="row.cook_sla_text"
-                            class="text-xs tabular-nums"
-                            :class="row.cook_sla_class || 'text-bo-muted'"
-                        >
-                            {{ row.cook_sla_text }}
-                        </span>
+                            :text="row.cook_sla_text"
+                            :tone="row.cook_sla_tone || 'ok'"
+                            title="Осталось на готовку"
+                        />
                         <span v-else class="text-bo-muted">—</span>
                     </template>
                     <template #cell-order_status="{ value }">

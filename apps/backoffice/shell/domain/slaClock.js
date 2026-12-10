@@ -5,19 +5,21 @@
 /** Интервал живого отсчёта (мс). */
 export const SLA_TICK_MS = 1000;
 
+/** Порог warn/danger в секундах (10 мин). */
+const URGENCY_SECONDS = 10 * 60;
+
 /**
- * Целые минуты вверх по модулю (минимум 1, если есть ненулевые секунды).
- * @param {number} totalSeconds
+ * @param {number} value
+ * @returns {string}
  */
-function absoluteMinutes(totalSeconds) {
-    const abs = Math.abs(Math.trunc(totalSeconds));
-    if (abs === 0) {
-        return 0;
-    }
-    return Math.max(1, Math.ceil(abs / 60));
+function pad2(value) {
+    return String(value).padStart(2, "0");
 }
 
-/** @param {number|null|undefined} seconds */
+/**
+ * Минуты:секунды с обратным ходом. Просрочка — префикс −.
+ * @param {number|null|undefined} seconds
+ */
 export function formatSlaRemaining(seconds) {
     if (seconds === null || seconds === undefined) {
         return "";
@@ -27,22 +29,47 @@ export function formatSlaRemaining(seconds) {
         return "";
     }
     const overdue = n < 0;
-    const minutes = absoluteMinutes(n);
-    const body = `${minutes} мин`;
+    const abs = Math.abs(Math.trunc(n));
+    const minutes = Math.floor(abs / 60);
+    const secs = abs % 60;
+    const body = `${minutes}:${pad2(secs)}`;
     return overdue ? `−${body}` : body;
 }
 
 /**
+ * Тон countdown-chip: ok | warn | danger.
+ * @param {number|null|undefined} remainingSeconds
+ * @param {boolean} overdue
+ * @returns {'ok'|'warn'|'danger'}
+ */
+export function slaCountdownTone(remainingSeconds, overdue) {
+    if (overdue) {
+        return "danger";
+    }
+    if (remainingSeconds != null && remainingSeconds <= URGENCY_SECONDS) {
+        return remainingSeconds <= 0 ? "danger" : "warn";
+    }
+    return "ok";
+}
+
+/**
+ * @deprecated Используй slaCountdownTone + SlaCountdownChip.
  * Tailwind-класс срочности: ≤10 мин или overdue — как прочий красный акцент в BO.
  * @param {number|null|undefined} remainingSeconds
  * @param {boolean} overdue
  */
 export function slaUrgencyClass(remainingSeconds, overdue) {
-    if (overdue) {
-        return "text-red-300";
+    const tone = slaCountdownTone(remainingSeconds, overdue);
+    switch (tone) {
+        case "danger":
+            return "text-red-300";
+        case "warn":
+            return "text-amber-200";
+        case "ok":
+            return "";
+        default: {
+            const _exhaustive = /** @type {never} */ (tone);
+            return _exhaustive;
+        }
     }
-    if (remainingSeconds != null && remainingSeconds <= 10 * 60) {
-        return "text-red-300";
-    }
-    return "";
 }

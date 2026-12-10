@@ -41,7 +41,7 @@ import {
     orderStatusLabel,
     orderStatusVariant,
 } from "../../../shell/domain/orderStage.js";
-import { formatSlaRemaining, slaUrgencyClass, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
+import { formatSlaRemaining, slaCountdownTone, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
 import { suggestAddressFromDaData } from "../../../shell/geo/dadataSuggest.js";
 import { isRuPhoneComplete } from "../../../shell/phone/ruPhone.js";
 import { useAuthStore } from "../../../shell/store/authStore.js";
@@ -241,15 +241,15 @@ const orderSlaText = computed(() => {
     return formatSlaRemaining(base - elapsed);
 });
 
-const orderSlaClass = computed(() => {
+const orderSlaTone = computed(() => {
     void nowTick.value;
     const base = orderSlaBaseSeconds.value;
     if (base === null || base === undefined) {
-        return "";
+        return "ok";
     }
     const elapsed = Math.floor((Date.now() - orderSlaAnchor.value) / 1000);
     const remaining = base - elapsed;
-    return slaUrgencyClass(remaining, remaining < 0);
+    return slaCountdownTone(remaining, remaining < 0);
 });
 
 const initialNotes = computed(() => {
@@ -1021,7 +1021,7 @@ onUnmounted(() => {
             :preorder-remaining="preorderRemaining"
             :preorder-overdue="preorderOverdue"
             :order-sla-text="orderSlaText"
-            :order-sla-class="orderSlaClass"
+            :order-sla-tone="orderSlaTone"
             back-label="К списку"
             :primary-label="primaryLabel"
             :primary-disabled="saveApi.loading || quoteApi.loading || ensureApi.loading"

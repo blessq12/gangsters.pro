@@ -20,7 +20,8 @@ import {
     ticketStatusLabel,
     ticketStatusVariant,
 } from "../../../shell/domain/orderStage.js";
-import { formatSlaRemaining, slaUrgencyClass, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
+import SlaCountdownChip from "../../../shell/components/SlaCountdownChip.vue";
+import { formatSlaRemaining, slaCountdownTone, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -64,15 +65,15 @@ const ticketSlaText = computed(() => {
     return formatSlaRemaining(base - elapsed);
 });
 
-const ticketSlaClass = computed(() => {
+const ticketSlaTone = computed(() => {
     void nowTick.value;
     const base = ticketSlaBaseSeconds.value;
     if (base === null || base === undefined) {
-        return "";
+        return "ok";
     }
     const elapsed = Math.floor((Date.now() - ticketSlaAnchor.value) / 1000);
     const remaining = base - elapsed;
-    return slaUrgencyClass(remaining, remaining < 0);
+    return slaCountdownTone(remaining, remaining < 0);
 });
 
 /**
@@ -255,14 +256,12 @@ onUnmounted(() => {
 
         <UiCard v-else-if="ticket" :title="String(orderNumber)">
             <template #actions>
-                <span
+                <SlaCountdownChip
                     v-if="ticketSlaText"
-                    class="text-sm tabular-nums"
-                    :class="ticketSlaClass || 'text-bo-muted'"
+                    :text="ticketSlaText"
+                    :tone="ticketSlaTone"
                     title="Осталось на готовку тикета"
-                >
-                    {{ ticketSlaText }}
-                </span>
+                />
                 <UiBadge
                     v-if="orderStatus"
                     :variant="orderStatusVariant(orderStatus)"

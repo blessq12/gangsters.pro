@@ -35,7 +35,8 @@ import {
     paymentStatusVariant,
     shortStage,
 } from "../../../shell/domain/orderStage.js";
-import { formatSlaRemaining, slaUrgencyClass, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
+import SlaCountdownChip from "../../../shell/components/SlaCountdownChip.vue";
+import { formatSlaRemaining, slaCountdownTone, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -106,6 +107,7 @@ const confirmDialogMessage = computed(() =>
 
 const columns = [
     { key: "number", label: "Заказ", width: "132px" },
+    { key: "order_sla", label: "Осталось", width: "110px" },
     { key: "status", label: "Этап", width: "148px" },
     { key: "next", label: "Дальше", truncate: true },
     { key: "client", label: "Клиент", truncate: true },
@@ -179,13 +181,13 @@ function applyOrderSlaFields(row, nowMs) {
     const remaining = liveOrderRemainingSeconds(row.order_sla_base_seconds, row.order_sla_anchor, nowMs);
     if (remaining === null) {
         row.order_sla_text = "";
-        row.order_sla_class = "";
+        row.order_sla_tone = "ok";
         row.order_sla_sort = null;
         return;
     }
     const overdue = remaining < 0;
     row.order_sla_text = formatSlaRemaining(remaining);
-    row.order_sla_class = slaUrgencyClass(remaining, overdue);
+    row.order_sla_tone = slaCountdownTone(remaining, overdue);
     row.order_sla_sort = remaining;
 }
 
@@ -230,7 +232,7 @@ function mapListRow(order) {
         order_sla_anchor: anchor,
         order_sla_base_seconds: baseSeconds,
         order_sla_text: "",
-        order_sla_class: "",
+        order_sla_tone: "ok",
         order_sla_sort: null,
         next: shortStage(order, nowTick.value),
         client: clientLine(order),
@@ -712,20 +714,20 @@ onUnmounted(() => {
                     empty-text="Заказов нет"
                     @row-click="openFull"
                 >
-                    <template #cell-status="{ row, value }">
-                        <div class="flex min-w-0 flex-col gap-1">
-                            <UiBadge
-                                :variant="orderStatusVariant(value)"
-                                :text="orderStatusLabel(value)"
-                            />
-                            <span
-                                v-if="row.order_sla_text"
-                                class="text-xs tabular-nums"
-                                :class="row.order_sla_class || 'text-bo-muted'"
-                            >
-                                {{ row.order_sla_text }}
-                            </span>
-                        </div>
+                    <template #cell-order_sla="{ row }">
+                        <SlaCountdownChip
+                            v-if="row.order_sla_text"
+                            :text="row.order_sla_text"
+                            :tone="row.order_sla_tone || 'ok'"
+                            title="Осталось по заказу"
+                        />
+                        <span v-else class="text-bo-muted">—</span>
+                    </template>
+                    <template #cell-status="{ value }">
+                        <UiBadge
+                            :variant="orderStatusVariant(value)"
+                            :text="orderStatusLabel(value)"
+                        />
                     </template>
                     <template #cell-delivery_method="{ value }">
                         <span
