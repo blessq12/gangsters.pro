@@ -2,13 +2,15 @@
 
 namespace App\Infrastructure\Order\Repository;
 
-use App\Domain\Core\Order\Entity\Order;
 use App\Application\Shared\DomainEventPublisher;
+use App\Domain\Core\Order\Entity\Order;
+use App\Domain\Core\Order\Enum\OrderStatus;
 use App\Domain\Core\Order\Repository\OrderRepository;
 use App\Domain\Core\Order\ValueObject\OrderNumber;
 use App\Infrastructure\Order\Mapper\OrderMapper;
 use App\Infrastructure\Order\Model\OrderLineModel;
 use App\Infrastructure\Order\Model\OrderModel;
+use App\Shared\Sla\OrderFulfillmentMinutes;
 use DateTimeImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -128,6 +130,25 @@ final class EloquentOrderRepository implements OrderRepository
             ->orderByDesc('id')
             ->offset(max(0, $offset))
             ->limit(max(1, $limit))
+            ->get();
+
+        return $rows
+            ->map(fn (OrderModel $row): Order => $this->mapper->toDomain($row))
+            ->all();
+    }
+
+    public function listConfirmedPreordersDueForRelease(DateTimeImmutable $now): array
+    {
+        $minutes = OrderFulfillmentMinutes::resolve();
+        $threshold = $now->modify('+'.$minutes.' minutes');
+
+        /** @var Collection<int, OrderModel> $rows */
+        $rows = OrderModel::query()
+            ->with('lines')
+            ->where('status', OrderStatus::ConfirmedPreorder->value)
+            ->whereNotNull('scheduled_at')
+            ->where('scheduled_at', '<=', $threshold->format('Y-m-d H:i:s'))
+            ->orderBy('id')
             ->get();
 
         return $rows

@@ -52,6 +52,8 @@ class Kernel extends ConsoleKernel
                 ]);
             }
         })->everyThreeHours();
+
+        $schedule->command('orders:release-due-preorders')->everyMinute();
     }
 
     /**

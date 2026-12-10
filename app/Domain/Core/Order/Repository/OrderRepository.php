@@ -79,5 +79,12 @@ interface OrderRepository
      */
     public function listPage(int $offset, int $limit, array $filters = []): array;
 
+    /**
+     * Подтверждённые предзаказы, которых пора выпускать на кухню (окно SLA от scheduled_at).
+     *
+     * @return list<Order>
+     */
+    public function listConfirmedPreordersDueForRelease(DateTimeImmutable $now): array;
+
     public function save(Order $order): void;
 }

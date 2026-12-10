@@ -3,8 +3,10 @@
 namespace Tests\Application\Core\Support;
 
 use App\Domain\Core\Order\Entity\Order;
+use App\Domain\Core\Order\Enum\OrderStatus;
 use App\Domain\Core\Order\Repository\OrderRepository;
 use App\Domain\Core\Order\ValueObject\OrderNumber;
+use App\Shared\Sla\OrderFulfillmentMinutes;
 use DateTimeImmutable;
 
 final class InMemoryOrderRepository implements OrderRepository
@@ -90,6 +92,27 @@ final class InMemoryOrderRepository implements OrderRepository
         }
 
         return $counts;
+    }
+
+    public function listConfirmedPreordersDueForRelease(DateTimeImmutable $now): array
+    {
+        $minutes = OrderFulfillmentMinutes::resolve();
+        $threshold = $now->modify('+'.$minutes.' minutes');
+
+        return array_values(array_filter(
+            $this->orders,
+            static function (Order $order) use ($threshold): bool {
+                if ($order->status() !== OrderStatus::ConfirmedPreorder) {
+                    return false;
+                }
+                $scheduledAt = $order->scheduledAt();
+                if ($scheduledAt === null) {
+                    return false;
+                }
+
+                return $scheduledAt <= $threshold;
+            },
+        ));
     }
 
     public function listPage(int $offset, int $limit, array $filters = []): array
