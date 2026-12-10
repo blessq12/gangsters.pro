@@ -20,6 +20,22 @@
     @endphp
     <script>
         window.__BACKOFFICE__ = @json($backofficeBoot);
+        // Если module-бандл не дошёл до mount — явный текст вместо тихого белого экрана.
+        window.__BO_HTML_TS = Date.now();
+        window.addEventListener('DOMContentLoaded', function () {
+            window.setTimeout(function () {
+                var root = document.getElementById('app');
+                if (!root || root.childNodes.length > 0) {
+                    return;
+                }
+                root.innerHTML =
+                    '<div style="min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:1.5rem;font-family:system-ui,sans-serif;background:#191919;color:#ececec">' +
+                    '<div style="max-width:28rem">' +
+                    '<p style="margin:0 0 .75rem;font-size:1.125rem;font-weight:600">Бэкофис не загрузился</p>' +
+                    '<p style="margin:0;font-size:.875rem;line-height:1.45;color:#a3a3a3">JS-бандл не смонтировал приложение. Проверь Network: <code style="color:#ececec">/build/backoffice/assets/app-*.js</code> (status 200, type javascript) и что на сервере нет файла <code style="color:#ececec">public/hot-backoffice</code>.</p>' +
+                    '</div></div>';
+            }, 4000);
+        });
     </script>
     @vite(['apps/backoffice/app.js'], 'build/backoffice')
 </head>

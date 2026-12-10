@@ -11,6 +11,9 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Относительные URL ассетов: тот же origin, что и страница (без привязки к APP_URL).
+        Vite::createAssetPathsUsing(static fn (string $path, ?bool $secure = null): string => '/'.ltrim($path, '/'));
+
         // Два Vite-приложения: разные hot-файлы и каталоги артефактов.
         if ($this->app->runningInConsole()) {
             return;
