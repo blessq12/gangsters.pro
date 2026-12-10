@@ -53,6 +53,16 @@ final class OrderPreorderReleaseTest extends TestCase
         $order->accept();
     }
 
+    public function test_cancel_из_confirmed_preorder_разрешён(): void
+    {
+        $order = $this->confirmedPreorderOrder();
+
+        $order->cancel();
+
+        $this->assertSame(OrderStatus::Cancelled, $order->status());
+        $this->assertTrue($this->hasStatusChangedTo($order->pullDomainEvents(), 'cancelled'));
+    }
+
     private function preorderOrder(DateTimeImmutable $scheduledAt): Order
     {
         return Order::restore(

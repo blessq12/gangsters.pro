@@ -696,6 +696,7 @@ final class Order
         $allowed = [
             OrderStatus::New,
             OrderStatus::Preorder,
+            OrderStatus::ConfirmedPreorder,
             OrderStatus::Confirmed,
             OrderStatus::Preparing,
             OrderStatus::Ready,
