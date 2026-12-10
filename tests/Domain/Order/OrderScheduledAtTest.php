@@ -73,16 +73,15 @@ final class OrderScheduledAtTest extends TestCase
         $this->assertEquals($slot, $order->scheduledAt());
     }
 
-    public function test_accept_из_preorder_в_confirmed(): void
+    public function test_accept_из_preorder_запрещён(): void
     {
         $created = new DateTimeImmutable('2026-11-25 12:00:00');
         $slot = new DateTimeImmutable('2026-11-26 18:00:00');
         $order = $this->compose($created, $slot);
         $order->assignId(7);
 
+        $this->expectException(\InvalidArgumentException::class);
         $order->accept();
-        $this->assertSame(OrderStatus::Confirmed, $order->status());
-        $this->assertEquals($slot, $order->scheduledAt());
     }
 
     private function compose(DateTimeImmutable $created, ?DateTimeImmutable $scheduled): Order

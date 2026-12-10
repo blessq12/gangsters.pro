@@ -9,6 +9,7 @@ use App\Domain\Supporting\Client\Port\ClientPushNotifierPort;
 use App\Infrastructure\Client\Listener\DeliverClientPushOnRequested;
 use App\Infrastructure\Client\Listener\PushClientOrderStatusOnChanged;
 use App\Shared\Queue\QueueName;
+use DateTimeImmutable;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Events\CallQueuedListener;
 use Illuminate\Support\Facades\Event;
@@ -40,6 +41,7 @@ final class PushClientOrderStatusOnChangedTest extends TestCase
             status: 'in_transit',
             fromStatus: 'assigned_to_route',
             number: 'ORD-0099-26',
+            occurredAt: new DateTimeImmutable('2026-02-01T10:00:00+00:00'),
         ));
 
         $this->assertCount(1, $published);
@@ -75,6 +77,7 @@ final class PushClientOrderStatusOnChangedTest extends TestCase
             status: 'confirmed',
             fromStatus: 'new',
             number: 'ORD-0001-26',
+            occurredAt: new DateTimeImmutable('2026-02-01T10:00:00+00:00'),
         ));
 
         $this->assertSame([], $published);

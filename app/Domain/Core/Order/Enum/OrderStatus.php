@@ -6,6 +6,7 @@ enum OrderStatus: string
 {
     case New = 'new';
     case Preorder = 'preorder';
+    case ConfirmedPreorder = 'confirmed_preorder';
     case Confirmed = 'confirmed';
     case Preparing = 'preparing';
     case Ready = 'ready';

@@ -511,10 +511,35 @@ final class Order
     public function accept(): void
     {
         $this->transitionFrom(
-            [OrderStatus::New, OrderStatus::Preorder],
+            [OrderStatus::New],
             OrderStatus::Confirmed,
             'accept',
         );
+    }
+
+    public function verifyPreorder(?int $actorEmployeeId = null): void
+    {
+        if ($this->scheduledAt === null) {
+            throw new \InvalidArgumentException(
+                'Подтверждение предзаказа требует запланированного времени (scheduledAt).',
+            );
+        }
+
+        $this->transition(
+            OrderStatus::Preorder,
+            OrderStatus::ConfirmedPreorder,
+            'verifyPreorder',
+        );
+    }
+
+    public function releaseToKitchen(?int $actorEmployeeId = null): void
+    {
+        $this->transitionFrom(
+            [OrderStatus::ConfirmedPreorder],
+            OrderStatus::Confirmed,
+            'releaseToKitchen',
+        );
+        $this->confirm($actorEmployeeId);
     }
 
     /**
@@ -758,6 +783,7 @@ final class Order
             status: $to->value,
             fromStatus: $from->value,
             number: OrderNumber::format($this->id, $this->createdAt),
+            occurredAt: new DateTimeImmutable,
         ));
     }
 

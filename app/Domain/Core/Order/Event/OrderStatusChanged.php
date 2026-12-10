@@ -2,6 +2,8 @@
 
 namespace App\Domain\Core\Order\Event;
 
+use DateTimeImmutable;
+
 /**
  * Факт смены статуса заказа (для client realtime и прочих read-side).
  */
@@ -13,5 +15,6 @@ final readonly class OrderStatusChanged
         public string $status,
         public string $fromStatus,
         public string $number,
+        public DateTimeImmutable $occurredAt,
     ) {}
 }
