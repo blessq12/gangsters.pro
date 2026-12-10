@@ -4,6 +4,7 @@ import { formatMoneyRublesRu } from "../../../platform/moneyFormat";
 const STATUS_LABELS = {
     new: "Новый",
     preorder: "Предзаказ",
+    confirmed_preorder: "Подтверждённый предзаказ",
     confirmed: "Подтверждён",
     preparing: "В производстве",
     ready: "Готов",

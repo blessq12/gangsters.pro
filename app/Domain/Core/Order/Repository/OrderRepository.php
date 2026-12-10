@@ -9,6 +9,11 @@ interface OrderRepository
 {
     public function findById(int $id): ?Order;
 
+    /**
+     * Загрузка заказа с блокировкой строки (внутри транзакции use case).
+     */
+    public function findByIdForUpdate(int $id): ?Order;
+
     public function findByClientRequestId(string $clientRequestId): ?Order;
 
     /**

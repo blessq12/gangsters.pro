@@ -53,7 +53,10 @@ class Kernel extends ConsoleKernel
             }
         })->everyThreeHours();
 
-        $schedule->command('orders:release-due-preorders')->everyMinute();
+        $schedule->command('orders:release-due-preorders')
+            ->everyMinute()
+            ->withoutOverlapping(5)
+            ->expiresAt(10);
     }
 
     /**

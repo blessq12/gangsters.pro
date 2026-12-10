@@ -6,6 +6,7 @@ use App\Application\Order\DTO\ReleaseToKitchenDto;
 use App\Application\Order\Presenter\AdminOrderPresenter;
 use App\Application\Shared\DomainEventPublisher;
 use App\Domain\Core\Order\Entity\Order;
+use App\Domain\Core\Order\Enum\OrderStatus;
 use App\Domain\Core\Order\Repository\OrderRepository;
 use App\Shared\Transaction\TransactionManager;
 
@@ -27,7 +28,11 @@ final class ReleaseToKitchenUseCase
     public function execute(ReleaseToKitchenDto $dto): array
     {
         return $this->transaction->run(function () use ($dto): array {
-            $order = $this->requireOrder($dto->orderId);
+            $order = $this->requireOrderForUpdate($dto->orderId);
+            if ($order->status() === OrderStatus::Confirmed) {
+                return $this->presenter->present($order);
+            }
+
             $order->releaseToKitchen($dto->actorEmployeeId);
             $this->orders->save($order);
             $this->events->publish($order);
@@ -39,6 +44,12 @@ final class ReleaseToKitchenUseCase
     private function requireOrder(int $orderId): Order
     {
         return $this->orders->findById($orderId)
+            ?? throw new \InvalidArgumentException('Заказ не найден.');
+    }
+
+    private function requireOrderForUpdate(int $orderId): Order
+    {
+        return $this->orders->findByIdForUpdate($orderId)
             ?? throw new \InvalidArgumentException('Заказ не найден.');
     }
 }

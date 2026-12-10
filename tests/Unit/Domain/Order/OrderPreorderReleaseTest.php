@@ -44,6 +44,18 @@ final class OrderPreorderReleaseTest extends TestCase
         $this->assertTrue($this->hasStatusChangedTo($events, 'confirmed'));
     }
 
+    public function test_releaseToKitchen_из_confirmed_идемпотентен(): void
+    {
+        $order = $this->confirmedPreorderOrder();
+        $order->releaseToKitchen(null);
+        $order->pullDomainEvents();
+
+        $order->releaseToKitchen(null);
+
+        $this->assertSame(OrderStatus::Confirmed, $order->status());
+        $this->assertFalse($this->hasEvent($order->pullDomainEvents(), OrderConfirmed::class));
+    }
+
     public function test_accept_из_preorder_запрещён(): void
     {
         $scheduled = new DateTimeImmutable('2026-12-20T18:00:00+00:00');

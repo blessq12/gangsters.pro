@@ -53,6 +53,23 @@ final class RecordOrderTransitionListenerTest extends TestCase
 
         $this->assertCount(1, $repo->rows);
     }
+
+    public function test_throwing_repository_не_пробрасывает_исключение(): void
+    {
+        $repo = new ThrowingOrderTransitionFactRepository;
+        $listener = new RecordOrderTransitionOnStatusChanged($repo);
+
+        $listener->handle(new OrderStatusChanged(
+            orderId: 1,
+            clientId: null,
+            status: 'confirmed_preorder',
+            fromStatus: 'preorder',
+            number: 'ORD-0001-26',
+            occurredAt: new DateTimeImmutable('2026-02-01T12:00:00+00:00'),
+        ));
+
+        $this->addToAssertionCount(1);
+    }
 }
 
 /**

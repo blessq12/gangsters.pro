@@ -14,14 +14,16 @@ use App\Domain\Core\Order\Entity\Order;
 use App\Domain\Core\Order\Enum\OrderLineType;
 use App\Domain\Core\Order\Enum\OrderStatus;
 use App\Domain\Core\Order\Event\OrderConfirmed;
+use App\Domain\Core\Order\Event\OrderStatusChanged;
 use App\Domain\Core\Order\ValueObject\OrderClientSnapshot;
+use App\Infrastructure\Analytics\Listener\RecordOrderTransitionOnStatusChanged;
 use App\Domain\Core\Order\ValueObject\OrderDeliveryInfo;
 use App\Domain\Core\Order\ValueObject\OrderLine;
 use App\Infrastructure\Production\Listener\CreateKitchenTicketOnOrderConfirmed;
 use DateTimeImmutable;
 use InvalidArgumentException;
-use PHPUnit\Framework\TestCase;
 use Tests\Application\Core\Support\IdentityKitchenTicketProductionLinesExpander;
+use Tests\TestCase;
 use Tests\Application\Core\Support\ImmediateTransactionManager;
 use Tests\Application\Core\Support\InMemoryKitchenTicketRepository;
 use Tests\Application\Core\Support\InMemoryOrderPaymentSnapshotPort;
@@ -29,6 +31,7 @@ use Tests\Application\Core\Support\InMemoryOrderRepository;
 use Tests\Application\Core\Support\InMemoryPaymentRepository;
 use Tests\Application\Core\Support\RecordingDomainEventPublisher;
 use Tests\Application\Support\TestSlaPresenter;
+use Tests\Infrastructure\Analytics\ThrowingOrderTransitionFactRepository;
 
 final class VerifyPreorderUseCaseTest extends TestCase
 {
@@ -42,6 +45,8 @@ final class VerifyPreorderUseCaseTest extends TestCase
 
     protected function setUp(): void
     {
+        parent::setUp();
+
         $this->orders = new InMemoryOrderRepository;
         $this->tickets = new InMemoryKitchenTicketRepository;
         $this->transaction = new ImmediateTransactionManager;
@@ -94,6 +99,53 @@ final class VerifyPreorderUseCaseTest extends TestCase
         $this->expectExceptionMessage('verify-preorder');
 
         $this->acceptUseCase()->execute(new AcceptOrderDto(orderId: $orderId));
+    }
+
+    public function test_verifyPreorder_завершается_если_analytics_падает(): void
+    {
+        $orderId = $this->seedPreorder()->id();
+        $analytics = new RecordOrderTransitionOnStatusChanged(new ThrowingOrderTransitionFactRepository);
+        $events = new RecordingDomainEventPublisher(
+            onEvent: function (object $event) use ($analytics): void {
+                if ($event instanceof OrderStatusChanged) {
+                    $analytics->handle($event);
+                }
+                if ($event instanceof OrderConfirmed) {
+                    (new CreateKitchenTicketOnOrderConfirmed(
+                        $this->tickets,
+                        new IdentityKitchenTicketProductionLinesExpander,
+                    ))->handle($event);
+                }
+            },
+        );
+
+        $presented = (new VerifyPreorderUseCase(
+            $this->orders,
+            $this->presenter(),
+            $events,
+            $this->transaction,
+        ))->execute(new VerifyPreorderDto(orderId: $orderId, actorEmployeeId: 7));
+
+        $this->assertSame('confirmed_preorder', $presented['status']);
+    }
+
+    public function test_releaseToKitchen_повторный_вызов_идемпотентен_без_второго_OrderConfirmed(): void
+    {
+        $orderId = $this->seedPreorder(paymentMethod: 'cash')->id();
+        $this->verifyUseCase()->execute(new VerifyPreorderDto(orderId: $orderId, actorEmployeeId: 7));
+
+        $release = $this->releaseUseCase();
+        $release->execute(new ReleaseToKitchenDto(orderId: $orderId, actorEmployeeId: 3));
+        $release->execute(new ReleaseToKitchenDto(orderId: $orderId, actorEmployeeId: 3));
+
+        $confirmCount = 0;
+        foreach ($this->events->events as $event) {
+            if ($event instanceof OrderConfirmed && $event->orderId === $orderId) {
+                $confirmCount++;
+            }
+        }
+
+        $this->assertSame(1, $confirmCount);
     }
 
     private function verifyUseCase(): VerifyPreorderUseCase

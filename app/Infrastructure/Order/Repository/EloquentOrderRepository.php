@@ -30,6 +30,13 @@ final class EloquentOrderRepository implements OrderRepository
         return $row instanceof OrderModel ? $this->mapper->toDomain($row) : null;
     }
 
+    public function findByIdForUpdate(int $id): ?Order
+    {
+        $row = OrderModel::query()->with('lines')->lockForUpdate()->find($id);
+
+        return $row instanceof OrderModel ? $this->mapper->toDomain($row) : null;
+    }
+
     public function findByClientRequestId(string $clientRequestId): ?Order
     {
         $row = OrderModel::query()

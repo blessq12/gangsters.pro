@@ -534,6 +534,10 @@ final class Order
 
     public function releaseToKitchen(?int $actorEmployeeId = null): void
     {
+        if ($this->status === OrderStatus::Confirmed) {
+            return;
+        }
+
         $this->transitionFrom(
             [OrderStatus::ConfirmedPreorder],
             OrderStatus::Confirmed,

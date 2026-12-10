@@ -21,6 +21,11 @@ final class InMemoryOrderRepository implements OrderRepository
         return $this->orders[$id] ?? null;
     }
 
+    public function findByIdForUpdate(int $id): ?Order
+    {
+        return $this->findById($id);
+    }
+
     public function findByClientRequestId(string $clientRequestId): ?Order
     {
         foreach ($this->orders as $order) {
