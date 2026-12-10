@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
     ORDER_STATUSES,
     administratorCommands,
+    orderStatusLabel,
     orderStatusVariant,
     shortStage,
     stageHint,
@@ -15,6 +16,26 @@ describe("administratorCommands", () => {
             (command) => command.id,
         );
         assert.deepEqual(ids, ["confirm", "cancel"]);
+    });
+
+    it("preorder: верифицировать, не отправлять на кухню", () => {
+        const commands = administratorCommands({
+            status: "preorder",
+            delivery: { method: "courier" },
+        });
+        assert.deepEqual(
+            commands.map((command) => command.id),
+            ["confirm", "cancel"],
+        );
+        assert.equal(commands[0]?.label, "Верифицировать");
+    });
+
+    it("confirmed_preorder: только отмена, без confirm на кухню", () => {
+        const ids = administratorCommands({
+            status: "confirmed_preorder",
+            delivery: { method: "courier" },
+        }).map((command) => command.id);
+        assert.deepEqual(ids, ["cancel"]);
     });
 
     it("подтверждённый: только отмена, без preparing/ready в обход кухни", () => {
@@ -118,6 +139,13 @@ describe("shortStage / stageHint / ticketHint", () => {
         assert.match(queued, /Подтверждён/);
         assert.equal(queued.includes("уже «Готовится»"), false);
         assert.match(ticketHint("started"), /Готовится/);
+    });
+
+    it("confirmed_preorder: ждать автовыпуска, не accept→kitchen", () => {
+        assert.equal(orderStatusLabel("confirmed_preorder"), "Подтверждённый предзаказ");
+        assert.match(shortStage({ status: "confirmed_preorder" }), /Ждать автовыпуска/);
+        assert.match(stageHint({ status: "confirmed_preorder" }), /автоматически/);
+        assert.equal(stageHint({ status: "confirmed_preorder" }).includes("принять на кухню"), false);
     });
 });
 

@@ -6,6 +6,7 @@
 export const ORDER_STATUSES = [
     "new",
     "preorder",
+    "confirmed_preorder",
     "confirmed",
     "preparing",
     "ready",
@@ -20,6 +21,7 @@ export const ORDER_STATUSES = [
 const ORDER_STATUS_LABEL = {
     new: "Новый",
     preorder: "Предзаказ",
+    confirmed_preorder: "Подтверждённый предзаказ",
     confirmed: "Подтверждён",
     preparing: "Готовится",
     ready: "Готов",
@@ -35,6 +37,7 @@ const ORDER_STATUS_LABEL = {
 const ORDER_STATUS_VARIANT = {
     new: "info",
     preorder: "violet",
+    confirmed_preorder: "neutral",
     confirmed: "orange",
     preparing: "warning",
     ready: "lime",
@@ -109,6 +112,7 @@ const STOP_OUTCOME_VARIANT = {
 const CANCELLABLE = [
     "new",
     "preorder",
+    "confirmed_preorder",
     "confirmed",
     "preparing",
     "ready",
@@ -347,7 +351,11 @@ export function shortStage(order, now = new Date()) {
             return "Подтвердить";
         case "preorder": {
             const remaining = formatPreorderRemaining(order?.scheduled_at, now);
-            return remaining ? `Подтвердить · ${remaining}` : "Подтвердить";
+            return remaining ? `Верифицировать · ${remaining}` : "Верифицировать";
+        }
+        case "confirmed_preorder": {
+            const remaining = formatPreorderRemaining(order?.scheduled_at, now);
+            return remaining ? `Ждать автовыпуска · ${remaining}` : "Ждать автовыпуска";
         }
         case "confirmed":
             return "Ждать старта кухни";
@@ -389,7 +397,9 @@ export function stageHint(order) {
         case "new":
             return "Новый заказ. Следующее действие администратора — подтвердить и назначить филиал. После этого появятся тикет и платёж.";
         case "preorder":
-            return "Предзаказ со слотом выполнения. Тикет не создаётся, пока администратор не подтвердит заказ вручную.";
+            return "Предзаказ со слотом выполнения. После звонка — верификация (без отправки на кухню). Тикет и платёж появятся после автовыпуска.";
+        case "confirmed_preorder":
+            return "Предзаказ верифицирован. Тикет не создан: кухня получит заказ автоматически по расписанию (окно SLA до слота). Ручного выпуска администратором нет.";
         case "confirmed":
             return "Подтверждён. Тикет в очереди кухни; статус «готовится» появится, когда кухня начнёт работу.";
         case "preparing":
@@ -430,8 +440,11 @@ export function administratorCommands(order) {
     /** @type {Array<{ id: "confirm"|"pickup"|"toRoute"|"cancel", label: string }>} */
     const commands = [];
 
-    if (status === "new" || status === "preorder") {
+    if (status === "new") {
         commands.push({ id: "confirm", label: "Подтвердить" });
+    }
+    if (status === "preorder") {
+        commands.push({ id: "confirm", label: "Верифицировать" });
     }
     if (status === "packed" && method === "pickup") {
         commands.push({ id: "pickup", label: "Выдать самовывоз" });
@@ -467,8 +480,11 @@ export function paymentHint(order) {
     const payment = order?.payment;
     const status = order?.status;
     if (!payment) {
-        if (status === "new" || status === "preorder") {
+        if (status === "new") {
             return "Платёж появится после подтверждения.";
+        }
+        if (status === "preorder" || status === "confirmed_preorder") {
+            return "Платёж появится после выпуска на кухню.";
         }
         return "Платёж к заказу не привязан.";
     }
