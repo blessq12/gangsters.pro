@@ -20,4 +20,19 @@ interface OrderTransitionFactRepository
      * @return array<int, DateTimeImmutable> map orderId → occurred_at of transition to `confirmed`
      */
     public function findReleasedAtByOrderIds(array $orderIds): array;
+
+    /**
+     * Выпуски (to_status=confirmed) за период.
+     *
+     * @return list<array{order_id: int, released_at: DateTimeImmutable}>
+     */
+    public function listReleasesBetween(DateTimeImmutable $from, DateTimeImmutable $to): array;
+
+    /**
+     * Первые переходы в status для набора заказов.
+     *
+     * @param  list<int>  $orderIds
+     * @return array<int, DateTimeImmutable>
+     */
+    public function findFirstToStatusByOrderIds(array $orderIds, string $toStatus): array;
 }

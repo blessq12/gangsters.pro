@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { formatSlaRemaining, slaUrgencyClass } from "./slaClock.js";
+import { formatSlaRemaining, slaUrgencyClass, SLA_TICK_MS } from "./slaClock.js";
 
 describe("formatSlaRemaining", () => {
     it("пусто для null/undefined", () => {
@@ -8,20 +8,24 @@ describe("formatSlaRemaining", () => {
         assert.equal(formatSlaRemaining(undefined), "");
     });
 
-    it("MM:SS для минут и секунд", () => {
-        assert.equal(formatSlaRemaining(90), "1:30");
-        assert.equal(formatSlaRemaining(600), "10:00");
-        assert.equal(formatSlaRemaining(45), "0:45");
+    it("минуты, не часы", () => {
+        assert.equal(formatSlaRemaining(90), "2 мин");
+        assert.equal(formatSlaRemaining(600), "10 мин");
+        assert.equal(formatSlaRemaining(45), "1 мин");
+        assert.equal(formatSlaRemaining(90 * 60), "90 мин");
+        assert.equal(formatSlaRemaining(75 * 60 + 30), "76 мин");
+        assert.equal(formatSlaRemaining(0), "0 мин");
     });
 
-    it("H:MM:SS когда больше часа", () => {
-        assert.equal(formatSlaRemaining(90 * 60), "1:30:00");
-        assert.equal(formatSlaRemaining(75 * 60 + 30), "1:15:30");
+    it("просрочка — минус перед минутами", () => {
+        assert.equal(formatSlaRemaining(-125), "−3 мин");
+        assert.equal(formatSlaRemaining(-90 * 60), "−90 мин");
     });
+});
 
-    it("просрочка — минус перед временем", () => {
-        assert.equal(formatSlaRemaining(-125), "−2:05");
-        assert.equal(formatSlaRemaining(-90 * 60), "−1:30:00");
+describe("SLA_TICK_MS", () => {
+    it("живой тик раз в секунду", () => {
+        assert.equal(SLA_TICK_MS, 1000);
     });
 });
 

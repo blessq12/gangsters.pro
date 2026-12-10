@@ -20,7 +20,7 @@ import {
     ticketStatusLabel,
     ticketStatusVariant,
 } from "../../../shell/domain/orderStage.js";
-import { formatSlaRemaining, slaUrgencyClass } from "../../../shell/domain/slaClock.js";
+import { formatSlaRemaining, slaUrgencyClass, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -227,7 +227,7 @@ onMounted(async () => {
     await load();
     slaTickTimer = setInterval(() => {
         nowTick.value = Date.now();
-    }, 30_000);
+    }, SLA_TICK_MS);
 });
 
 onUnmounted(() => {

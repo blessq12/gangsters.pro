@@ -2,6 +2,21 @@
  * Отображение SLA-счётчиков (order/ticket remaining) в BO UI.
  */
 
+/** Интервал живого отсчёта (мс). */
+export const SLA_TICK_MS = 1000;
+
+/**
+ * Целые минуты вверх по модулю (минимум 1, если есть ненулевые секунды).
+ * @param {number} totalSeconds
+ */
+function absoluteMinutes(totalSeconds) {
+    const abs = Math.abs(Math.trunc(totalSeconds));
+    if (abs === 0) {
+        return 0;
+    }
+    return Math.max(1, Math.ceil(abs / 60));
+}
+
 /** @param {number|null|undefined} seconds */
 export function formatSlaRemaining(seconds) {
     if (seconds === null || seconds === undefined) {
@@ -12,13 +27,8 @@ export function formatSlaRemaining(seconds) {
         return "";
     }
     const overdue = n < 0;
-    const total = Math.abs(Math.trunc(n));
-    const hours = Math.floor(total / 3600);
-    const minutes = Math.floor((total % 3600) / 60);
-    const secs = total % 60;
-    const pad = (value) => String(value).padStart(2, "0");
-    const body =
-        hours > 0 ? `${hours}:${pad(minutes)}:${pad(secs)}` : `${minutes}:${pad(secs)}`;
+    const minutes = absoluteMinutes(n);
+    const body = `${minutes} мин`;
     return overdue ? `−${body}` : body;
 }
 

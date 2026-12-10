@@ -18,6 +18,8 @@ return [
 
         // orders — операции
         ['method' => 'POST', 'path' => 'orders/*/accept', 'roles' => ['administrator']],
+        ['method' => 'POST', 'path' => 'orders/*/verify-preorder', 'roles' => ['administrator']],
+        ['method' => 'POST', 'path' => 'orders/*/release-to-kitchen', 'roles' => ['administrator']],
         ['method' => 'POST', 'path' => 'orders/*/status', 'roles' => ['owner', 'administrator']],
         ['method' => 'POST', 'path' => 'orders/*/complete-pickup', 'roles' => ['administrator']],
         ['method' => 'POST', 'path' => 'orders/*/notes', 'roles' => ['owner', 'administrator', 'kitchen', 'courier']],
@@ -26,6 +28,9 @@ return [
         ['method' => 'POST', 'path' => 'orders', 'roles' => ['administrator']],
         ['method' => 'GET', 'path' => 'orders/*', 'roles' => ['owner', 'administrator', 'kitchen', 'courier']],
         ['method' => 'GET', 'path' => 'orders', 'roles' => ['owner', 'administrator']],
+
+        // analytics
+        ['method' => 'GET', 'path' => 'analytics/sla-summary', 'roles' => ['owner']],
 
         // production ticket
         ['method' => 'POST', 'path' => 'production/tickets/*/lines/*/start', 'roles' => ['kitchen']],

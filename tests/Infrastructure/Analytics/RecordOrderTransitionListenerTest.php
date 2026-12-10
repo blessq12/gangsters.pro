@@ -127,4 +127,48 @@ final class InMemoryOrderTransitionFactRepository implements OrderTransitionFact
 
         return $map;
     }
+
+    public function listReleasesBetween(DateTimeImmutable $from, DateTimeImmutable $to): array
+    {
+        $out = [];
+        $seen = [];
+        foreach ($this->rows as $row) {
+            if ($row['to_status'] !== 'confirmed') {
+                continue;
+            }
+            if ($row['occurred_at'] < $from || $row['occurred_at'] > $to) {
+                continue;
+            }
+            $orderId = $row['order_id'];
+            if (isset($seen[$orderId])) {
+                continue;
+            }
+            $seen[$orderId] = true;
+            $out[] = [
+                'order_id' => $orderId,
+                'released_at' => $row['occurred_at'],
+            ];
+        }
+
+        return $out;
+    }
+
+    public function findFirstToStatusByOrderIds(array $orderIds, string $toStatus): array
+    {
+        $map = [];
+        foreach ($this->rows as $row) {
+            if ($row['to_status'] !== $toStatus) {
+                continue;
+            }
+            $orderId = $row['order_id'];
+            if (
+                in_array($orderId, $orderIds, true)
+                && (! isset($map[$orderId]) || $row['occurred_at'] < $map[$orderId])
+            ) {
+                $map[$orderId] = $row['occurred_at'];
+            }
+        }
+
+        return $map;
+    }
 }

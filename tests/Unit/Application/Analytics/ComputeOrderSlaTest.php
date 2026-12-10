@@ -153,4 +153,14 @@ final class FakeOrderTransitionFactRepository implements OrderTransitionFactRepo
 
         return $map;
     }
+
+    public function listReleasesBetween(DateTimeImmutable $from, DateTimeImmutable $to): array
+    {
+        return [];
+    }
+
+    public function findFirstToStatusByOrderIds(array $orderIds, string $toStatus): array
+    {
+        return [];
+    }
 }

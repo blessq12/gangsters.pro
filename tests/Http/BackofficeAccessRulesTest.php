@@ -18,6 +18,20 @@ final class BackofficeAccessRulesTest extends TestCase
         $this->assertNotContains('owner', $roles);
     }
 
+    public function test_verify_preorder_для_administrator(): void
+    {
+        $roles = $this->matchRoles('POST', 'orders/42/verify-preorder');
+
+        $this->assertSame(['administrator'], $roles);
+    }
+
+    public function test_analytics_sla_summary_для_owner(): void
+    {
+        $roles = $this->matchRoles('GET', 'analytics/sla-summary');
+
+        $this->assertSame(['owner'], $roles);
+    }
+
     public function test_tickets_catch_all_не_перехватывает_line_start(): void
     {
         $path = 'production/tickets/12/lines/34/start';

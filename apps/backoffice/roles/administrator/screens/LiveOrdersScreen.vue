@@ -35,7 +35,7 @@ import {
     paymentStatusVariant,
     shortStage,
 } from "../../../shell/domain/orderStage.js";
-import { formatSlaRemaining, slaUrgencyClass } from "../../../shell/domain/slaClock.js";
+import { formatSlaRemaining, slaUrgencyClass, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
 
 const route = useRoute();
 const router = useRouter();
@@ -623,7 +623,7 @@ onMounted(() => {
     if (statusFilter.value !== next) {
         statusFilter.value = next;
     }
-    tickTimer = setInterval(refreshSlaLabels, 30000);
+    tickTimer = setInterval(refreshSlaLabels, SLA_TICK_MS);
 });
 onUnmounted(() => {
     if (tickTimer) {

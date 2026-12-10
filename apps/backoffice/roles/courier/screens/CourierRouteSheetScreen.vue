@@ -26,7 +26,7 @@ import {
     stopOutcomeLabel,
     stopOutcomeVariant,
 } from "../../../shell/domain/orderStage.js";
-import { formatSlaRemaining, slaUrgencyClass } from "../../../shell/domain/slaClock.js";
+import { formatSlaRemaining, slaUrgencyClass, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
 
 const PAYMENT_OPTIONS = [
     { value: "cash", label: "Наличные" },
@@ -689,7 +689,7 @@ function refreshSlaTick() {
 }
 
 onMounted(async () => {
-    slaTickTimer = setInterval(refreshSlaTick, 30_000);
+    slaTickTimer = setInterval(refreshSlaTick, SLA_TICK_MS);
     fullscreenSupported.value = Boolean(
         document.documentElement.requestFullscreen ||
             document.documentElement.webkitRequestFullscreen,

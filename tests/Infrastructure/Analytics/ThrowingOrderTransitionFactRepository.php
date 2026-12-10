@@ -26,4 +26,14 @@ final class ThrowingOrderTransitionFactRepository implements OrderTransitionFact
     {
         return [];
     }
+
+    public function listReleasesBetween(DateTimeImmutable $from, DateTimeImmutable $to): array
+    {
+        return [];
+    }
+
+    public function findFirstToStatusByOrderIds(array $orderIds, string $toStatus): array
+    {
+        return [];
+    }
 }

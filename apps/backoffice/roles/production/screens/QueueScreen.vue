@@ -22,7 +22,7 @@ import {
     ticketStatusLabel,
     ticketStatusVariant,
 } from "../../../shell/domain/orderStage.js";
-import { formatSlaRemaining, slaUrgencyClass } from "../../../shell/domain/slaClock.js";
+import { formatSlaRemaining, slaUrgencyClass, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
 
 const router = useRouter();
 const toast = useToast();
@@ -412,7 +412,7 @@ function restartSlaTick() {
     if (slaTickTimer) {
         clearInterval(slaTickTimer);
     }
-    slaTickTimer = setInterval(refreshTicketSlaLabels, 30_000);
+    slaTickTimer = setInterval(refreshTicketSlaLabels, SLA_TICK_MS);
 }
 
 watch(page, () => {

@@ -41,7 +41,7 @@ import {
     orderStatusLabel,
     orderStatusVariant,
 } from "../../../shell/domain/orderStage.js";
-import { formatSlaRemaining, slaUrgencyClass } from "../../../shell/domain/slaClock.js";
+import { formatSlaRemaining, slaUrgencyClass, SLA_TICK_MS } from "../../../shell/domain/slaClock.js";
 import { suggestAddressFromDaData } from "../../../shell/geo/dadataSuggest.js";
 import { isRuPhoneComplete } from "../../../shell/phone/ruPhone.js";
 import { useAuthStore } from "../../../shell/store/authStore.js";
@@ -1000,7 +1000,7 @@ onMounted(() => {
     bootstrap();
     slaTickTimer = setInterval(() => {
         nowTick.value = Date.now();
-    }, 30000);
+    }, SLA_TICK_MS);
 });
 onUnmounted(() => {
     if (slaTickTimer) {
