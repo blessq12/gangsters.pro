@@ -23,6 +23,7 @@ return [
         ['method' => 'POST', 'path' => 'orders/*/status', 'roles' => ['owner', 'administrator']],
         ['method' => 'POST', 'path' => 'orders/*/complete-pickup', 'roles' => ['administrator']],
         ['method' => 'POST', 'path' => 'orders/*/notes', 'roles' => ['owner', 'administrator', 'kitchen', 'courier']],
+        ['method' => 'POST', 'path' => 'orders/owner-force-close', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'orders/*', 'roles' => ['owner', 'administrator']],
         ['method' => 'POST', 'path' => 'orders/quote', 'roles' => ['administrator']],
         ['method' => 'POST', 'path' => 'orders', 'roles' => ['administrator']],

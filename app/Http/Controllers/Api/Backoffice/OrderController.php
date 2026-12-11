@@ -11,10 +11,12 @@ use App\Application\Order\Command\AddOrderNoteUseCase;
 use App\Application\Order\Command\CancelOrderUseCase;
 use App\Application\Order\Command\CompletePickupOrderUseCase;
 use App\Application\Order\Command\CreateOrderUseCase;
+use App\Application\Order\Command\OwnerForceCloseOrdersUseCase;
 use App\Application\Order\Command\ReleaseToKitchenUseCase;
 use App\Application\Order\Command\UpdateAdminOrderUseCase;
 use App\Application\Order\Command\VerifyPreorderUseCase;
 use App\Application\Order\DTO\AcceptOrderDto;
+use App\Application\Order\DTO\OwnerForceCloseOrdersDto;
 use App\Application\Order\DTO\ReleaseToKitchenDto;
 use App\Application\Order\DTO\VerifyPreorderDto;
 use App\Application\Order\DTO\CreateOrderDto;
@@ -216,6 +218,32 @@ final class OrderController extends Controller
             return response()->json($useCase->execute(new ReleaseToKitchenDto(
                 orderId: $id,
                 actorEmployeeId: $actorId,
+            )));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function ownerForceClose(
+        Request $request,
+        OwnerForceCloseOrdersUseCase $useCase,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'order_ids' => ['required', 'array', 'min:1', 'max:'.OwnerForceCloseOrdersUseCase::MAX_BATCH],
+            'order_ids.*' => ['integer', 'min:1'],
+            'outcome' => ['required', 'string', 'in:delivered,cancelled'],
+            'reason' => ['required', 'string', 'min:1', 'max:1000'],
+        ]);
+
+        $user = $request->user('sanctum');
+        $actorId = $user instanceof EmployeeModel ? (int) $user->id : null;
+
+        try {
+            return response()->json($useCase->execute(new OwnerForceCloseOrdersDto(
+                orderIds: array_values(array_map('intval', $validated['order_ids'])),
+                outcome: (string) $validated['outcome'],
+                reason: (string) $validated['reason'],
+                actorEmployeeId: $actorId !== null && $actorId > 0 ? $actorId : null,
             )));
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
