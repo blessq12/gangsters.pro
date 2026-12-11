@@ -62,7 +62,7 @@ final class ProductionController extends Controller
             employeeId: $employeeId,
             offset: $offset,
             limit: $limit,
-            scope: (string) ($validated['scope'] ?? 'queued'),
+            scope: (string) ($validated['scope'] ?? 'active'),
         ) + ['type' => 'orders']);
     }
 

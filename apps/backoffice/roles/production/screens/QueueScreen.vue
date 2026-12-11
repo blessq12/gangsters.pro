@@ -273,6 +273,7 @@ async function silentMerge() {
             offset: offset.value,
             limit: perPage,
             type: tab.value,
+            scope: tab.value === "orders" ? "active" : undefined,
         });
         mergeByKey(pageFromQueuePayload(payload), rowKeyField());
     } catch {
@@ -292,6 +293,7 @@ async function load() {
                 offset: offset.value,
                 limit: perPage,
                 type: tab.value,
+                scope: tab.value === "orders" ? "active" : undefined,
             }),
         );
         applyPayload(pageFromQueuePayload(payload), mapQueueItem);
@@ -481,12 +483,14 @@ onUnmounted(() => {
 
             <p class="mb-4 text-sm text-bo-muted">
                 <template v-if="isOrdersTab">
-                    Очередь кухонных тикетов филиала — свободный пул поваров.
+                    Активные тикеты филиала (в очереди и в работе) — пока не закрыты.
                 </template>
                 <template v-else-if="tab === 'hot'">
-                    Горячие позиции в очереди и в работе.
+                    Горячие позиции в очереди и в работе. Номер заказа открывает тикет.
                 </template>
-                <template v-else> Холодные позиции в очереди и в работе. </template>
+                <template v-else>
+                    Холодные позиции в очереди и в работе. Номер заказа открывает тикет.
+                </template>
             </p>
 
             <p v-if="!branchId" class="text-sm text-bo-muted">
@@ -536,6 +540,15 @@ onUnmounted(() => {
                     empty-text="Нет позиций"
                     row-key="id"
                 >
+                    <template #cell-order_number="{ row }">
+                        <button
+                            type="button"
+                            class="text-left font-medium text-bo-accent underline-offset-2 hover:underline"
+                            @click.stop="goTicket(row)"
+                        >
+                            {{ row.order_number }}
+                        </button>
+                    </template>
                     <template #cell-name="{ row }">
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">

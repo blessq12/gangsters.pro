@@ -28,10 +28,11 @@ final class ListQueueUseCase
         int $employeeId,
         int $offset = 0,
         int $limit = PageParams::DEFAULT_LIMIT,
-        string $scope = 'queued',
+        string $scope = 'active',
     ): array {
         ['offset' => $offset, 'limit' => $limit] = PageParams::normalize($offset, $limit);
-        $activeScope = $scope === 'active';
+        // active (default) = queued+started; queued = только ещё не взятые.
+        $activeScope = $scope !== 'queued';
 
         $poolTickets = $activeScope
             ? $this->tickets->listActiveByBranchPage($branchId, $offset, $limit)
