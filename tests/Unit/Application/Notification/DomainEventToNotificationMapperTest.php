@@ -6,10 +6,17 @@ use App\Application\Notification\Mapper\DomainEventToNotificationMapper;
 use App\Domain\Core\Delivery\Event\RouteSheetTaken;
 use App\Domain\Core\Delivery\Routing\Entity\RouteSheet;
 use App\Domain\Core\Delivery\Routing\Repository\RouteSheetRepository;
+use App\Domain\Core\Order\Entity\Order;
+use App\Domain\Core\Order\Enum\OrderLineType;
+use App\Domain\Core\Order\Enum\OrderStatus;
 use App\Domain\Core\Order\Event\OrderConfirmed;
 use App\Domain\Core\Order\Event\OrderNoteAdded;
 use App\Domain\Core\Order\Event\OrderPlaced;
+use App\Domain\Core\Order\Event\OrderStatusChanged;
 use App\Domain\Core\Order\Repository\OrderRepository;
+use App\Domain\Core\Order\ValueObject\OrderClientSnapshot;
+use App\Domain\Core\Order\ValueObject\OrderDeliveryInfo;
+use App\Domain\Core\Order\ValueObject\OrderLine;
 use App\Domain\Core\Production\Entity\KitchenTicket;
 use App\Domain\Core\Production\Event\KitchenTicketCompleted;
 use App\Domain\Core\Production\Event\KitchenTicketLinePacked;
@@ -64,6 +71,51 @@ final class DomainEventToNotificationMapperTest extends TestCase
         $this->assertSame('kitchen', $messages[0]->context);
         $this->assertSame(55, $messages[0]->actorEmployeeId);
         $this->assertSame(['private-branch.3.kitchen'], $this->channelNames($messages[0]));
+    }
+
+    public function test_order_status_changed_silent_на_administrator_ops(): void
+    {
+        $order = Order::restore(
+            id: 44,
+            source: 'site',
+            checkoutId: 'chk-44',
+            partnerCode: null,
+            externalOrderId: null,
+            status: OrderStatus::Confirmed,
+            lines: [new OrderLine(1, 'Ролл', 10000, 1, OrderLineType::Regular)],
+            client: new OrderClientSnapshot(1, 'Клиент', '+79001112233'),
+            delivery: OrderDeliveryInfo::pickup(),
+            createdAt: new DateTimeImmutable('2026-01-01T10:00:00+00:00'),
+            branchId: 7,
+            paymentMethod: 'cash',
+            scheduledAt: new DateTimeImmutable('2026-01-02T18:00:00+00:00'),
+        );
+
+        $orders = $this->createMock(OrderRepository::class);
+        $orders->method('findById')->with(44)->willReturn($order);
+
+        $mapper = new DomainEventToNotificationMapper(
+            $orders,
+            $this->createMock(KitchenTicketRepository::class),
+            $this->createMock(RouteSheetRepository::class),
+        );
+
+        $messages = $mapper->map(new OrderStatusChanged(
+            orderId: 44,
+            clientId: 1,
+            status: 'confirmed',
+            fromStatus: 'confirmed_preorder',
+            number: 'ORD-44',
+            occurredAt: new DateTimeImmutable('2026-01-01T12:00:00+00:00'),
+        ));
+
+        $this->assertCount(1, $messages);
+        $this->assertSame('administrator', $messages[0]->audience);
+        $this->assertSame('orders', $messages[0]->context);
+        $this->assertSame('order.status_changed', $messages[0]->type);
+        $this->assertTrue($messages[0]->silent);
+        $this->assertSame(44, $messages[0]->orderId);
+        $this->assertSame(['private-branch.7.ops'], $this->channelNames($messages[0]));
     }
 
     public function test_ticket_started_и_completed_на_administrator(): void

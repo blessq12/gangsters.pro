@@ -49,8 +49,8 @@ const { page, perPage, total, items: rows, offset, resetPage, applyPayload } = u
 /** @type {import('vue').Ref<ListMode>} */
 const listMode = ref("now");
 const LIST_MODE_CHIPS = [
-    { value: "now", label: "Сейчас" },
-    { value: "day", label: "По дню" },
+    { value: "now", label: "Все" },
+    { value: "day", label: "Текущие" },
 ];
 const statusFilter = ref("");
 const searchOpen = ref(false);
@@ -680,26 +680,32 @@ onUnmounted(() => {
             <template #actions>
                 <UiButton @click="openCreate">+ Заказ</UiButton>
             </template>
-            <div class="bo-chip-scroll mb-3 lg:mb-4">
-                <button
-                    v-for="item in LIST_MODE_CHIPS"
-                    :key="item.value"
-                    type="button"
-                    class="inline-flex h-11 items-center px-4 text-sm font-medium transition-colors duration-150"
-                    :class="
-                        listMode === item.value
-                            ? 'bg-bo-accent text-white'
-                            : 'bg-white/[0.04] text-bo-muted hover:bg-white/[0.08] hover:text-bo-fg'
-                    "
-                    @click="listMode = item.value"
-                >
-                    {{ item.label }}
-                </button>
-            </div>
-
             <div class="mb-3 flex min-w-0 flex-wrap items-center gap-2 lg:mb-4">
-                <div v-if="!isNowMode" class="min-w-0 max-w-full flex-1 sm:max-w-xs sm:flex-none">
-                    <PeriodRangePicker v-model:from="period.from" v-model:to="period.to" />
+                <div class="bo-chip-scroll min-w-0">
+                    <button
+                        v-for="item in LIST_MODE_CHIPS"
+                        :key="item.value"
+                        type="button"
+                        class="inline-flex h-11 items-center px-4 text-sm font-medium transition-colors duration-150"
+                        :class="
+                            listMode === item.value
+                                ? 'bg-bo-accent text-white'
+                                : 'bg-white/[0.04] text-bo-muted hover:bg-white/[0.08] hover:text-bo-fg'
+                        "
+                        @click="listMode = item.value"
+                    >
+                        {{ item.label }}
+                    </button>
+                </div>
+                <div
+                    v-if="!isNowMode"
+                    class="min-w-0 w-full max-w-full sm:w-auto sm:min-w-[14rem] sm:max-w-sm"
+                >
+                    <PeriodRangePicker
+                        v-model:from="period.from"
+                        v-model:to="period.to"
+                        empty-label="Период"
+                    />
                 </div>
                 <div class="ml-auto flex shrink-0 items-center gap-1">
                     <div

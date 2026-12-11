@@ -23,9 +23,10 @@ const timeConfig = {
     enableTimePicker: false,
 };
 
-/** partialRange: false — ждать второй клик (до), иначе auto-apply закрывает после «от». */
+/** Range from–to: partialRange false — ждать второй клик, иначе auto-apply после «от». */
 const rangeConfig = {
     partialRange: false,
+    autoRange: 0,
 };
 
 const formats = {

@@ -11,6 +11,7 @@ use App\Domain\Core\Order\Event\OrderConfirmed;
 use App\Domain\Core\Order\Event\OrderLinesChanged;
 use App\Domain\Core\Order\Event\OrderNoteAdded;
 use App\Domain\Core\Order\Event\OrderPlaced;
+use App\Domain\Core\Order\Event\OrderStatusChanged;
 use App\Domain\Core\Production\Event\KitchenTicketCompleted;
 use App\Domain\Core\Production\Event\KitchenTicketLineDone;
 use App\Domain\Core\Production\Event\KitchenTicketLinePacked;
@@ -49,6 +50,9 @@ return [
             NotifyOnDomainEvent::class,
         ],
         OrderConfirmed::class => [
+            NotifyOnDomainEvent::class,
+        ],
+        OrderStatusChanged::class => [
             NotifyOnDomainEvent::class,
         ],
         OrderLinesChanged::class => [

@@ -12,6 +12,7 @@ use App\Domain\Core\Order\Event\OrderLinesChanged;
 use App\Domain\Core\Order\Event\OrderNoteAdded;
 use App\Domain\Core\Order\Event\OrderPickedUp;
 use App\Domain\Core\Order\Event\OrderPlaced;
+use App\Domain\Core\Order\Event\OrderStatusChanged;
 use App\Domain\Core\Order\Repository\OrderRepository;
 use App\Domain\Core\Production\Event\KitchenTicketCompleted;
 use App\Domain\Core\Production\Event\KitchenTicketLineDone;
@@ -40,6 +41,7 @@ final class DomainEventToNotificationMapper
         return match (true) {
             $event instanceof OrderPlaced => $this->orderPlaced($event),
             $event instanceof OrderConfirmed => $this->orderConfirmed($event),
+            $event instanceof OrderStatusChanged => $this->orderStatusChanged($event),
             $event instanceof OrderLinesChanged => $this->orderLinesChanged($event),
             $event instanceof KitchenTicketStarted => $this->ticketStarted($event),
             $event instanceof KitchenTicketLineDone => $this->lineDone($event),
@@ -92,6 +94,40 @@ final class DomainEventToNotificationMapper
                 branchId: $event->branchId,
                 orderId: $event->orderId,
                 actorEmployeeId: $event->actorEmployeeId,
+            ),
+        ];
+    }
+
+    /**
+     * Silent ops sync для LiveOrders (в т.ч. scheduler release confirmed_preorder → confirmed).
+     * Domain уже пишет OrderStatusChanged; сюда — только BO realtime на канал ops.
+     *
+     * @return list<NotificationMessage>
+     */
+    private function orderStatusChanged(OrderStatusChanged $event): array
+    {
+        $branchId = $this->branchIdForOrder($event->orderId);
+        if ($branchId === null) {
+            return [];
+        }
+
+        return [
+            $this->make(
+                context: 'orders',
+                audience: 'administrator',
+                type: 'order.status_changed',
+                severity: 'info',
+                title: 'Статус заказа',
+                message: "Заказ #{$event->orderId}: {$event->fromStatus} → {$event->status}",
+                branchId: $branchId,
+                orderId: $event->orderId,
+                occurredAt: $event->occurredAt,
+                silent: true,
+                data: [
+                    'from_status' => $event->fromStatus,
+                    'status' => $event->status,
+                    'number' => $event->number,
+                ],
             ),
         ];
     }
