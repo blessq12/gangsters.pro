@@ -215,7 +215,8 @@ final class EloquentOrderRepository implements OrderRepository
      *     branch_id?: int|null,
      *     delivery_method?: string|null,
      *     created_from?: DateTimeImmutable|null,
-     *     created_to?: DateTimeImmutable|null
+     *     created_to?: DateTimeImmutable|null,
+     *     open_only?: bool|null
      * }  $filters
      * @return Builder<OrderModel>
      */
@@ -224,9 +225,13 @@ final class EloquentOrderRepository implements OrderRepository
         /** @var Builder<OrderModel> $query */
         $query = OrderModel::query();
 
+        $openOnly = ! empty($filters['open_only']);
+
         $status = isset($filters['status']) ? trim((string) $filters['status']) : '';
         if ($status !== '') {
             $query->where('status', $status);
+        } elseif ($openOnly) {
+            $query->whereNotIn('status', OrderStatus::terminalValues());
         }
 
         $branchId = isset($filters['branch_id']) ? (int) $filters['branch_id'] : 0;
@@ -260,8 +265,9 @@ final class EloquentOrderRepository implements OrderRepository
             });
         }
 
-        // Operational day: COALESCE(scheduled_at, created_at). Number-search — без интервала.
-        if (! $numberSearch) {
+        // Ops queue (open_only): без day window. Number-search — тоже без интервала.
+        // Operational day: COALESCE(scheduled_at, created_at).
+        if (! $openOnly && ! $numberSearch) {
             $from = $filters['created_from'] ?? null;
             $to = $filters['created_to'] ?? null;
             if ($from instanceof DateTimeImmutable) {

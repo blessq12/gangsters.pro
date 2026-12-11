@@ -124,11 +124,18 @@ final class InMemoryOrderRepository implements OrderRepository
     {
         $rows = array_values($this->orders);
 
+        $openOnly = ! empty($filters['open_only']);
+
         $status = isset($filters['status']) ? trim((string) $filters['status']) : '';
         if ($status !== '') {
             $rows = array_values(array_filter(
                 $rows,
                 static fn (Order $order): bool => $order->status()->value === $status,
+            ));
+        } elseif ($openOnly) {
+            $rows = array_values(array_filter(
+                $rows,
+                static fn (Order $order): bool => ! $order->status()->isTerminal(),
             ));
         }
 
@@ -172,7 +179,7 @@ final class InMemoryOrderRepository implements OrderRepository
             ));
         }
 
-        if (! $numberSearch) {
+        if (! $openOnly && ! $numberSearch) {
             $from = $filters['created_from'] ?? null;
             $to = $filters['created_to'] ?? null;
             if ($from instanceof DateTimeImmutable || $to instanceof DateTimeImmutable) {

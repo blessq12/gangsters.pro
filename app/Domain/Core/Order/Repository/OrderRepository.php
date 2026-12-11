@@ -28,7 +28,8 @@ interface OrderRepository
      *     branch_id?: int|null,
      *     delivery_method?: string|null,
      *     created_from?: DateTimeImmutable|null,
-     *     created_to?: DateTimeImmutable|null
+     *     created_to?: DateTimeImmutable|null,
+     *     open_only?: bool|null
      * }  $filters
      */
     public function count(array $filters = []): int;
@@ -52,7 +53,8 @@ interface OrderRepository
      *     branch_id?: int|null,
      *     delivery_method?: string|null,
      *     created_from?: DateTimeImmutable|null,
-     *     created_to?: DateTimeImmutable|null
+     *     created_to?: DateTimeImmutable|null,
+     *     open_only?: bool|null
      * }  $filters
      * @return array<string, int>
      */
@@ -78,7 +80,8 @@ interface OrderRepository
      *     branch_id?: int|null,
      *     delivery_method?: string|null,
      *     created_from?: DateTimeImmutable|null,
-     *     created_to?: DateTimeImmutable|null
+     *     created_to?: DateTimeImmutable|null,
+     *     open_only?: bool|null
      * }  $filters
      * @return list<Order>
      */

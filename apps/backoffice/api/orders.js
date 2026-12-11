@@ -10,6 +10,7 @@ import { request } from "../http/transport.js";
  *   to?: string,
  *   branch_id?: number|string,
  *   delivery_method?: string,
+ *   scope?: string,
  * }} [query]
  */
 export function listOrders(query = {}) {
@@ -37,6 +38,9 @@ export function listOrders(query = {}) {
     }
     if (query.delivery_method) {
         params.set("delivery_method", query.delivery_method);
+    }
+    if (query.scope) {
+        params.set("scope", query.scope);
     }
     const qs = params.toString();
     return request("GET", `/orders${qs ? `?${qs}` : ""}`);

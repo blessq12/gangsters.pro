@@ -41,6 +41,8 @@ final class OrderController extends Controller
         $deliveryMethod = $request->query('delivery_method');
         $offset = (int) $request->query('offset', 0);
         $limit = (int) $request->query('limit', 20);
+        $scope = $request->query('scope');
+        $openOnly = is_string($scope) && trim($scope) === 'open';
         [$from, $to] = $this->parsePeriod($request);
 
         return response()->json($useCase->execute(
@@ -52,6 +54,7 @@ final class OrderController extends Controller
             deliveryMethod: is_string($deliveryMethod) ? $deliveryMethod : null,
             createdFrom: $from,
             createdTo: $to,
+            openOnly: $openOnly,
         ));
     }
 

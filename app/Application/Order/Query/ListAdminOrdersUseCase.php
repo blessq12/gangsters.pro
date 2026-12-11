@@ -32,6 +32,7 @@ final class ListAdminOrdersUseCase
         ?string $deliveryMethod = null,
         ?DateTimeImmutable $createdFrom = null,
         ?DateTimeImmutable $createdTo = null,
+        bool $openOnly = false,
     ): array {
         ['offset' => $offset, 'limit' => $limit] = PageParams::normalize($offset, $limit);
 
@@ -42,8 +43,9 @@ final class ListAdminOrdersUseCase
             'delivery_method' => $deliveryMethod !== null && trim($deliveryMethod) !== ''
                 ? trim($deliveryMethod)
                 : null,
-            'created_from' => $createdFrom,
-            'created_to' => $createdTo,
+            'created_from' => $openOnly ? null : $createdFrom,
+            'created_to' => $openOnly ? null : $createdTo,
+            'open_only' => $openOnly,
         ];
 
         $page = PageParams::wrap(
@@ -55,7 +57,7 @@ final class ListAdminOrdersUseCase
             $limit,
         );
 
-        // Счётчики в том же scope (без status): interval/branch/q; number-search — без дат на уровне repo.
+        // Счётчики в том же scope (без status): open_only / interval / branch / q.
         $countFilters = $filters;
         unset($countFilters['status']);
         $page['status_counts'] = $this->orders->countByStatusMatching($countFilters);

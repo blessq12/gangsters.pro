@@ -45,6 +45,13 @@ const listApi = useApi();
 const actionApi = useApi();
 const { page, perPage, total, items: rows, offset, resetPage, applyPayload } = usePagedList();
 
+/** @typedef {'now'|'day'} ListMode */
+/** @type {import('vue').Ref<ListMode>} */
+const listMode = ref("now");
+const LIST_MODE_CHIPS = [
+    { value: "now", label: "Сейчас" },
+    { value: "day", label: "По дню" },
+];
 const statusFilter = ref("");
 const searchOpen = ref(false);
 const searchInput = ref("");
@@ -52,6 +59,8 @@ const q = ref("");
 /** @type {import('vue').Ref<HTMLElement | null>} */
 const searchWrapRef = ref(null);
 const period = reactive({ from: "", to: "" });
+const isNowMode = computed(() => listMode.value === "now");
+const TERMINAL_STATUSES = new Set(["delivered", "written_off", "cancelled"]);
 /** @type {import('vue').Ref<Record<string, number>>} */
 const statusCounts = ref({});
 /** Тик для пересчёта «через N» у предзаказов. */
@@ -262,6 +271,15 @@ async function toggleSearch() {
 }
 
 function listQuery() {
+    if (isNowMode.value) {
+        return {
+            offset: offset.value,
+            limit: perPage,
+            status: statusFilter.value || undefined,
+            scope: "open",
+            q: q.value.trim() || undefined,
+        };
+    }
     return {
         offset: offset.value,
         limit: perPage,
@@ -288,10 +306,14 @@ async function load() {
  * @param {string|null|undefined} status
  */
 function matchesStatusFilter(status) {
+    const value = String(status || "");
+    if (isNowMode.value && TERMINAL_STATUSES.has(value)) {
+        return false;
+    }
     if (!statusFilter.value) {
         return true;
     }
-    return String(status || "") === statusFilter.value;
+    return value === statusFilter.value;
 }
 
 /**
@@ -578,6 +600,10 @@ async function submitPickupPending() {
     }
 }
 
+watch(listMode, () => {
+    resetPage();
+    load();
+});
 watch(statusFilter, () => {
     resetPage();
     load();
@@ -586,6 +612,9 @@ watch(page, load);
 watch(
     () => [period.from, period.to],
     () => {
+        if (isNowMode.value) {
+            return;
+        }
         resetPage();
         load();
     },
@@ -621,11 +650,13 @@ onMounted(() => {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     period.from = toDateInput(today);
     period.to = toDateInput(today);
+    listMode.value = "now";
     const next = statusFromQuery();
     if (statusFilter.value !== next) {
         statusFilter.value = next;
     }
     tickTimer = setInterval(refreshSlaLabels, SLA_TICK_MS);
+    void load();
 });
 onUnmounted(() => {
     if (tickTimer) {
@@ -649,8 +680,25 @@ onUnmounted(() => {
             <template #actions>
                 <UiButton @click="openCreate">+ Заказ</UiButton>
             </template>
+            <div class="bo-chip-scroll mb-3 lg:mb-4">
+                <button
+                    v-for="item in LIST_MODE_CHIPS"
+                    :key="item.value"
+                    type="button"
+                    class="inline-flex h-11 items-center px-4 text-sm font-medium transition-colors duration-150"
+                    :class="
+                        listMode === item.value
+                            ? 'bg-bo-accent text-white'
+                            : 'bg-white/[0.04] text-bo-muted hover:bg-white/[0.08] hover:text-bo-fg'
+                    "
+                    @click="listMode = item.value"
+                >
+                    {{ item.label }}
+                </button>
+            </div>
+
             <div class="mb-3 flex min-w-0 flex-wrap items-center gap-2 lg:mb-4">
-                <div class="min-w-0 max-w-full flex-1 sm:max-w-xs sm:flex-none">
+                <div v-if="!isNowMode" class="min-w-0 max-w-full flex-1 sm:max-w-xs sm:flex-none">
                     <PeriodRangePicker v-model:from="period.from" v-model:to="period.to" />
                 </div>
                 <div class="ml-auto flex shrink-0 items-center gap-1">
