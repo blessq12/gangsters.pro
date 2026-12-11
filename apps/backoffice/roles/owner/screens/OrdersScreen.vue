@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { getOrder, listOrders, ownerForceCloseOrders } from "../../../api/orders.js";
+import { getOrder, listOrders } from "../../../api/orders.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useBranchChoice } from "../../../shell/composables/useBranchChoice.js";
 import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
@@ -13,10 +13,7 @@ import PeriodRangePicker from "../../../shell/components/PeriodRangePicker.vue";
 import ShellIcon from "../../../shell/components/ShellIcon.vue";
 import SlaCountdownChip from "../../../shell/components/SlaCountdownChip.vue";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
-import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
-import UiFormField from "../../../shell/components/ui/UiFormField.vue";
-import UiModal from "../../../shell/components/ui/UiModal.vue";
 import UiPagination from "../../../shell/components/ui/UiPagination.vue";
 import UiTable from "../../../shell/components/ui/UiTable.vue";
 import {
@@ -41,7 +38,6 @@ const route = useRoute();
 const router = useRouter();
 const toast = useToast();
 const listApi = useApi();
-const actionApi = useApi();
 const { page, perPage, total, items: rows, offset, resetPage, applyPayload } = usePagedList();
 const { branches, load: loadBranches, branchLabel, labelOf } = useBranchChoice();
 
@@ -63,7 +59,6 @@ const searchWrapRef = ref(null);
 const period = reactive({ from: "", to: "" });
 const isNowMode = computed(() => listMode.value === "now");
 const TERMINAL_STATUSES = new Set(["delivered", "written_off", "cancelled"]);
-const FORCE_CLOSE_STATUSES = new Set(["new", "confirmed"]);
 /** @type {import('vue').Ref<Record<string, number>>} */
 const statusCounts = ref({});
 const nowTick = ref(Date.now());
@@ -73,13 +68,6 @@ let tickTimer = null;
 let searchTimer = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
 let countsTimer = null;
-
-/** @type {import('vue').Ref<Set<number>>} */
-const selectedIds = ref(new Set());
-const forceOpen = ref(false);
-/** @type {import('vue').Ref<'delivered'|'cancelled'>} */
-const forceOutcome = ref("cancelled");
-const forceReason = ref("");
 
 const previewOpen = ref(false);
 const previewOrderId = ref(/** @type {number|string|null} */ (null));
@@ -93,7 +81,6 @@ const STATUS_CHIPS = [
 ];
 
 const columns = [
-    { key: "select", label: "", width: "44px" },
     { key: "number", label: "Заказ", width: "132px" },
     { key: "order_sla", label: "Осталось", width: "110px" },
     { key: "status", label: "Этап", width: "148px" },
@@ -108,18 +95,6 @@ const columns = [
 const allCount = computed(() =>
     Object.values(statusCounts.value).reduce((sum, value) => sum + Number(value || 0), 0),
 );
-
-const selectedCount = computed(() => selectedIds.value.size);
-
-const selectedForceableCount = computed(() => {
-    let n = 0;
-    for (const row of rows.value) {
-        if (selectedIds.value.has(Number(row.id)) && FORCE_CLOSE_STATUSES.has(String(row.status))) {
-            n += 1;
-        }
-    }
-    return n;
-});
 
 function chipCount(value) {
     if (value === "") {
@@ -269,21 +244,9 @@ async function load() {
         statusCounts.value = counts && typeof counts === "object" ? counts : {};
         applyPayload(payload, mapListRow);
         sortRowsByOrderSla(rows.value, nowTick.value);
-        pruneSelection();
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить заказы");
     }
-}
-
-function pruneSelection() {
-    const next = new Set();
-    for (const row of rows.value) {
-        const id = Number(row.id);
-        if (selectedIds.value.has(id)) {
-            next.add(id);
-        }
-    }
-    selectedIds.value = next;
 }
 
 /**
@@ -353,7 +316,6 @@ function mergeRowsFromList(payload) {
     sortRowsByOrderSla(merged, nowTick.value);
     rows.value = merged;
     total.value = Number(payload?.total ?? 0);
-    pruneSelection();
 }
 
 function applyMappedOrder(mapped, type = "") {
@@ -370,8 +332,6 @@ function applyMappedOrder(mapped, type = "") {
             if (idx >= 0) {
                 rows.value.splice(idx, 1);
                 total.value = Math.max(0, total.value - 1);
-                selectedIds.value.delete(Number(mapped.id));
-                selectedIds.value = new Set(selectedIds.value);
             }
         }
         sortRowsByOrderSla(rows.value, nowTick.value);
@@ -473,72 +433,6 @@ async function toggleSearch() {
     if (searchOpen.value) {
         await nextTick();
         searchWrapRef.value?.querySelector("input")?.focus();
-    }
-}
-
-function isSelected(row) {
-    return selectedIds.value.has(Number(row.id));
-}
-
-function toggleSelect(row, event) {
-    event?.stopPropagation?.();
-    const id = Number(row.id);
-    const next = new Set(selectedIds.value);
-    if (next.has(id)) {
-        next.delete(id);
-    } else {
-        next.add(id);
-    }
-    selectedIds.value = next;
-}
-
-function openForceClose(outcome) {
-    if (selectedForceableCount.value < 1) {
-        toast.error("Выбери заказы в статусе «Новый» или «Подтверждён»");
-        return;
-    }
-    forceOutcome.value = outcome;
-    forceReason.value = "";
-    forceOpen.value = true;
-}
-
-function closeForce() {
-    forceOpen.value = false;
-    forceReason.value = "";
-}
-
-async function submitForceClose() {
-    const reason = forceReason.value.trim();
-    if (!reason) {
-        toast.error("Укажи причину");
-        return;
-    }
-    const ids = rows.value
-        .filter(
-            (row) =>
-                selectedIds.value.has(Number(row.id)) && FORCE_CLOSE_STATUSES.has(String(row.status)),
-        )
-        .map((row) => Number(row.id));
-    if (ids.length < 1) {
-        closeForce();
-        return;
-    }
-    try {
-        const result = await actionApi.run(() =>
-            ownerForceCloseOrders({
-                order_ids: ids,
-                outcome: forceOutcome.value,
-                reason,
-            }),
-        );
-        closeForce();
-        selectedIds.value = new Set();
-        const closed = Number(result?.closed_count ?? 0);
-        const skipped = Number(result?.skipped_count ?? 0);
-        toast.success(`Закрыто: ${closed}${skipped ? `, пропущено: ${skipped}` : ""}`);
-        await load();
-    } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось закрыть заказы");
     }
 }
 
@@ -720,29 +614,6 @@ onUnmounted(() => {
                 </div>
             </div>
 
-            <div
-                v-if="selectedCount > 0"
-                class="mb-3 flex flex-wrap items-center gap-2 rounded-sm border border-bo-border bg-white/[0.03] px-3 py-2"
-            >
-                <span class="text-sm text-bo-muted">
-                    Выбрано: {{ selectedCount }} (force-close: {{ selectedForceableCount }})
-                </span>
-                <UiButton
-                    class="!h-9"
-                    :disabled="selectedForceableCount < 1 || actionApi.loading"
-                    @click="openForceClose('cancelled')"
-                >
-                    Отменить
-                </UiButton>
-                <UiButton
-                    class="!h-9"
-                    :disabled="selectedForceableCount < 1 || actionApi.loading"
-                    @click="openForceClose('delivered')"
-                >
-                    Выдать
-                </UiButton>
-            </div>
-
             <div class="bo-chip-scroll mb-4 lg:mb-6">
                 <button
                     v-for="item in STATUS_CHIPS"
@@ -778,14 +649,6 @@ onUnmounted(() => {
                     empty-text="Заказов нет"
                     @row-click="openPreview"
                 >
-                    <template #cell-select="{ row }">
-                        <input
-                            type="checkbox"
-                            class="h-4 w-4 accent-[var(--bo-accent,#c62424)]"
-                            :checked="isSelected(row)"
-                            @click="toggleSelect(row, $event)"
-                        />
-                    </template>
                     <template #cell-order_sla="{ row }">
                         <SlaCountdownChip
                             v-if="row.order_sla_text"
@@ -837,29 +700,5 @@ onUnmounted(() => {
             @close="closePreview"
             @open-full="openFull"
         />
-
-        <UiModal
-            :open="forceOpen"
-            :title="forceOutcome === 'delivered' ? 'Выдать выбранные?' : 'Отменить выбранные?'"
-            @close="closeForce"
-        >
-            <p class="mb-3 text-sm text-bo-muted">
-                Только new/confirmed без kitchen ticket. Будет записана причина.
-            </p>
-            <UiFormField label="Причина">
-                <textarea
-                    v-model="forceReason"
-                    rows="3"
-                    class="w-full border border-bo-border bg-bo-field px-3 py-2 text-sm text-bo-fg"
-                    placeholder="Миграционный leftover / cleanup…"
-                />
-            </UiFormField>
-            <div class="mt-4 flex flex-wrap justify-end gap-2">
-                <UiButton class="!bg-white/10 !text-bo-fg" @click="closeForce">Отмена</UiButton>
-                <UiButton :disabled="actionApi.loading" @click="submitForceClose">
-                    Подтвердить
-                </UiButton>
-            </div>
-        </UiModal>
     </div>
 </template>

@@ -730,51 +730,6 @@ final class Order
     }
 
     /**
-     * Owner migration cleanup: только new|confirmed → delivered|cancelled.
-     * Наличие kitchen ticket проверяет use case (домен тикет не знает).
-     */
-    public function ownerForceClose(string $outcome): void
-    {
-        $allowedFrom = [OrderStatus::New, OrderStatus::Confirmed];
-        if (! in_array($this->status, $allowedFrom, true)) {
-            throw new \InvalidArgumentException(
-                sprintf(
-                    'Owner force-close недоступен из статуса «%s» (ожидался new|confirmed).',
-                    $this->status->value,
-                ),
-            );
-        }
-
-        $normalized = trim($outcome);
-        if ($normalized === OrderStatus::Cancelled->value) {
-            $this->cancel();
-
-            return;
-        }
-
-        if ($normalized === OrderStatus::Delivered->value) {
-            $this->applyStatus(OrderStatus::Delivered);
-            if (
-                $this->id !== null
-                && $this->paymentMethod !== null
-                && trim($this->paymentMethod) !== ''
-            ) {
-                $this->record(new OrderPickedUp(
-                    orderId: $this->id,
-                    amountKopecks: $this->grandTotalKopecks(),
-                    paymentMethod: $this->paymentMethod,
-                ));
-            }
-
-            return;
-        }
-
-        throw new \InvalidArgumentException(
-            'Owner force-close: outcome должен быть delivered или cancelled.',
-        );
-    }
-
-    /**
      * @return list<object>
      */
     public function pullDomainEvents(): array

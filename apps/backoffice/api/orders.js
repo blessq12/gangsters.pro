@@ -84,18 +84,6 @@ export function cancelOrder(id) {
 }
 
 /**
- * Owner bulk force-close (new|confirmed без kitchen ticket).
- * @param {{
- *   order_ids: number[],
- *   outcome: 'delivered'|'cancelled',
- *   reason: string,
- * }} data
- */
-export function ownerForceCloseOrders(data) {
-    return request("POST", "/orders/owner-force-close", data);
-}
-
-/**
  * @param {number|string} id
  * @param {{ payment_method: string }} data
  */
