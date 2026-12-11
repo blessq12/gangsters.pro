@@ -105,28 +105,22 @@ function normalizeCatalogImages(apiImages) {
             variants.find(
                 (v) => v && typeof v === "object" && v.size === size && v.path,
             );
+        // Витрина (карточки): только thumb/medium. Large/original — только в модалке из raw.
         const thumb = bySize("thumb");
         const medium = bySize("medium");
-        const large = bySize("large");
-        const ordered = [thumb, medium, large].filter(Boolean);
+        const cardVariants = [thumb, medium].filter(Boolean);
 
-        if (ordered.length) {
-            const imageSrcset = ordered
+        if (cardVariants.length) {
+            const imageSrcset = cardVariants
                 .map((v) => ({
                     url: toCatalogStorageUrl(v.path),
                     width:
                         Number(v.width) ||
-                        (v.size === "thumb"
-                            ? 300
-                            : v.size === "medium"
-                              ? 800
-                              : 1200),
+                        (v.size === "thumb" ? 240 : 640),
                 }))
                 .filter((entry) => entry.url);
 
-            const imageUrl = toCatalogStorageUrl(
-                ordered[ordered.length - 1].path,
-            );
+            const imageUrl = toCatalogStorageUrl(cardVariants[0].path);
 
             return {
                 imageUrl: imageUrl || null,

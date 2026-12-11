@@ -463,13 +463,17 @@ final class GetCatalogUseCase
                 continue;
             }
 
+            $thumbWidth = (int) config('catalog.image_variants.thumb.width', 240);
+            $mediumWidth = (int) config('catalog.image_variants.medium.width', 640);
+            $largeWidth = (int) config('catalog.image_variants.large.width', 1200);
+
             $mapped[] = [
                 'variants' => $lite
-                    ? [['size' => 'thumb', 'path' => $path, 'width' => 300]]
+                    ? [['size' => 'thumb', 'path' => $image->pathForVariant('thumb'), 'width' => $thumbWidth]]
                     : [
-                        ['size' => 'thumb', 'path' => $path, 'width' => 300],
-                        ['size' => 'medium', 'path' => $path, 'width' => 800],
-                        ['size' => 'large', 'path' => $path, 'width' => 1200],
+                        ['size' => 'thumb', 'path' => $image->pathForVariant('thumb'), 'width' => $thumbWidth],
+                        ['size' => 'medium', 'path' => $image->pathForVariant('medium'), 'width' => $mediumWidth],
+                        ['size' => 'large', 'path' => $image->pathForVariant('large'), 'width' => $largeWidth],
                     ],
                 'focus' => $image->focusPayload(),
             ];

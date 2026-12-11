@@ -5,7 +5,7 @@ namespace App\Domain\Catalog\ValueObject;
 use InvalidArgumentException;
 
 /**
- * Изображение товара в каталоге (storage-relative path + optional CSS focal point).
+ * Изображение товара в каталоге (storage-relative path + optional CSS focal point + variants).
  */
 final class ProductImage
 {
@@ -18,6 +18,8 @@ final class ProductImage
         private readonly int $sortOrder,
         ?float $focusX = null,
         ?float $focusY = null,
+        private readonly ?string $thumbPath = null,
+        private readonly ?string $mediumPath = null,
     ) {
         $this->assertFocusPair($focusX, $focusY);
         $this->focusX = $focusX;
@@ -27,6 +29,33 @@ final class ProductImage
     public function path(): string
     {
         return $this->path;
+    }
+
+    public function thumbPath(): ?string
+    {
+        return $this->thumbPath;
+    }
+
+    public function mediumPath(): ?string
+    {
+        return $this->mediumPath;
+    }
+
+    /**
+     * Path для size с fallback на оригинал (не ломает витрину до backfill).
+     */
+    public function pathForVariant(string $size): string
+    {
+        return match ($size) {
+            'thumb' => ($this->thumbPath !== null && $this->thumbPath !== '')
+                ? $this->thumbPath
+                : $this->path,
+            'medium' => ($this->mediumPath !== null && $this->mediumPath !== '')
+                ? $this->mediumPath
+                : $this->path,
+            'large' => $this->path,
+            default => throw new InvalidArgumentException("Неизвестный size варианта: {$size}"),
+        };
     }
 
     public function sortOrder(): int

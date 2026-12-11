@@ -135,16 +135,27 @@ export const checkoutDesign = {
         emptyState:
             "rounded-none bg-app-accent-soft-bg px-4 py-5 text-base text-app-muted",
         userList: "space-y-2 text-sm text-app-canvas-fg",
-        qtyBar: "inline-flex items-center justify-between rounded-none border border-app-accent/60 bg-neutral-950/88 px-2 py-1.5 text-sm text-app-canvas-fg",
-        qtyBtn: "flex h-7 w-7 items-center justify-center rounded-none bg-neutral-950/88 text-base",
-        qtyLabel: "px-2 font-bold tabular-nums",
+        qtyBar: "inline-flex shrink-0 items-center justify-between rounded-none border border-app-accent/60 bg-neutral-950/88 px-1.5 py-1 text-sm text-app-canvas-fg",
+        personsQtyBar:
+            "flex w-full items-center justify-between rounded-none border border-app-accent/60 bg-neutral-950/88 px-2 py-1.5 text-sm text-app-canvas-fg",
+        qtyBtn: "flex h-7 w-7 items-center justify-center rounded-none text-base leading-none text-app-canvas-fg disabled:opacity-40",
+        qtyLabel: "min-w-[1.25rem] px-1.5 text-center font-bold tabular-nums",
+        personsQtyLabel: "flex-1 text-center font-bold tabular-nums",
         userLineItem:
-            "flex items-center justify-between gap-3 rounded-none bg-app-accent-soft-bg px-3 py-2.5",
+            "flex items-center gap-2 rounded-none bg-app-accent-soft-bg px-2 py-2 sm:gap-3 sm:px-3 sm:py-2.5",
+        /** ~2/3 слева — hit-зона модалки; qty справа вне клика. */
+        lineOpenHit:
+            "flex min-w-0 w-2/3 items-center gap-3 rounded-none text-left transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-app-accent/60",
+        lineQtySlot: "flex w-1/3 shrink-0 items-center justify-end",
+        lineThumb:
+            "h-14 w-14 shrink-0 object-cover bg-black/20",
+        lineThumbPlaceholder:
+            "flex h-14 w-14 shrink-0 items-center justify-center bg-black/20 text-[10px] text-app-muted",
+        lineTextCol: "min-w-0 flex-1",
         lineTitle: "truncate text-sm font-semibold text-app-canvas-fg",
-        lineSub: "mt-0.5 text-xs text-app-muted",
-        lineActions: "flex items-center gap-3",
-        removeLink:
-            "shrink-0 text-xs font-medium text-app-muted transition-colors hover:text-red-400",
+        lineSub: "mt-0.5 text-sm tabular-nums text-app-canvas-fg/80",
+        upsellAddBtn:
+            "shrink-0 rounded-none bg-app-accent px-3 py-1.5 text-xs font-bold text-white transition hover:bg-app-accent-hover",
         systemList:
             "mt-2 rounded-none border border-app-accent/25 bg-app-accent/8 px-2.5 py-2 text-sm text-app-canvas-fg",
         systemLine:
@@ -171,6 +182,21 @@ export const checkoutDesign = {
             "checkout-auth-cta relative inline-flex w-full items-center justify-center overflow-hidden rounded-none bg-app-accent px-4 py-3 text-sm font-bold text-white transition hover:bg-app-accent-hover",
         complementProgressCard:
             "mt-3 space-y-1 rounded-none border border-app-accent/25 bg-app-accent/8 px-3 py-2",
+        /** Комплект под платными линиями — тихий плотный список. */
+        complementTableWrap: "mt-2 space-y-1",
+        complementTableCaption:
+            "px-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-app-muted",
+        complementList: "w-full text-sm text-app-canvas-fg",
+        complementListRow:
+            "flex items-center gap-2 border-b border-app-border-on-surface/40 py-1 last:border-b-0",
+        complementTableName:
+            "min-w-0 flex-1 truncate text-sm font-medium leading-tight text-app-canvas-fg",
+        complementTableFreeMeta:
+            "shrink-0 text-xs tabular-nums text-app-muted",
+        complementTablePaidMeta:
+            "shrink-0 text-xs tabular-nums text-app-muted",
+        complementTableQtyBar:
+            "shrink-0 inline-flex items-center justify-end gap-0.5",
         zoneStatusIn:
             "rounded-none border border-emerald-500/30 bg-emerald-950/20 px-3 py-2 text-[11px] text-emerald-200",
         zoneStatusOut:

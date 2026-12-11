@@ -1,12 +1,20 @@
 import { defineStore } from "pinia";
 import { httpClient } from "../../platform/httpClient";
 import { mapCatalogTreeFromPayload } from "./domain/buildCatalogTree";
+import {
+    CATALOG_DESKTOP_MIN_PX,
+    cardsPerRowOptionsForBand,
+    defaultCardsPerRowForBand,
+    normalizeDesktopCardsPerRow,
+    resolveCatalogGridBand,
+} from "./domain/catalogLayoutBreakpoints";
 import { mapApiError } from "../../platform/mapApiError";
 
 const CATALOG_STORAGE_KEY = "gangsters_catalog";
-const DESKTOP_CARDS_PER_ROW_DEFAULT = 4;
 /** Sync with uiStore / Tailwind `md`. */
-const DESKTOP_MEDIA_QUERY = "(min-width: 768px)";
+const DESKTOP_MEDIA_QUERY = `(min-width: ${CATALOG_DESKTOP_MIN_PX}px)`;
+
+let cardsPerRowViewportListenerAttached = false;
 
 /**
  * Дефолт mobile-вида каталога: на узком экране — горизонтальный список,
@@ -27,10 +35,6 @@ function resolveDefaultMobileCardViewMode() {
     }
 }
 
-function normalizeDesktopCardsPerRow(value) {
-    return value === 3 || value === 4 ? value : DESKTOP_CARDS_PER_ROW_DEFAULT;
-}
-
 function normalizeMobileCardViewMode(value) {
     return value === "grid" || value === "horizontal"
         ? value
@@ -48,7 +52,9 @@ export const useCatalogStore = defineStore("catalog", {
         selectedProduct: null,
         hasLoaded: false,
         selectedTag: null,
-        desktopCardsPerRow: DESKTOP_CARDS_PER_ROW_DEFAULT,
+        /** phone | tabletPortrait | tabletLandscape | desktop — по innerWidth. */
+        catalogGridBand: resolveCatalogGridBand(),
+        desktopCardsPerRow: defaultCardsPerRowForBand(resolveCatalogGridBand()),
         mobileCardViewMode: resolveDefaultMobileCardViewMode(),
     }),
     getters: {
@@ -134,23 +140,36 @@ export const useCatalogStore = defineStore("catalog", {
 
             return Array.from(map.values());
         },
+        cardsPerRowOptions(state) {
+            return cardsPerRowOptionsForBand(state.catalogGridBand);
+        },
     },
     actions: {
         initFromStorage() {
             if (typeof window === "undefined") return;
 
+            this.catalogGridBand = resolveCatalogGridBand();
+
             try {
                 const raw = window.localStorage.getItem(CATALOG_STORAGE_KEY);
                 if (!raw) {
                     this.mobileCardViewMode = resolveDefaultMobileCardViewMode();
+                    this.desktopCardsPerRow = defaultCardsPerRowForBand(
+                        this.catalogGridBand,
+                    );
                     this.persist();
+                    this.initCardsPerRowViewportSync();
                     return;
                 }
 
                 const parsed = JSON.parse(raw);
                 if (!parsed || typeof parsed !== "object") {
                     this.mobileCardViewMode = resolveDefaultMobileCardViewMode();
+                    this.desktopCardsPerRow = defaultCardsPerRowForBand(
+                        this.catalogGridBand,
+                    );
                     this.persist();
+                    this.initCardsPerRowViewportSync();
                     return;
                 }
 
@@ -161,19 +180,82 @@ export const useCatalogStore = defineStore("catalog", {
                     this.selectedTag = parsed.selectedTag ?? null;
                 }
                 if ("desktopCardsPerRow" in parsed) {
-                    this.desktopCardsPerRow = normalizeDesktopCardsPerRow(parsed.desktopCardsPerRow);
+                    this.desktopCardsPerRow = normalizeDesktopCardsPerRow(
+                        parsed.desktopCardsPerRow,
+                        this.catalogGridBand,
+                    );
+                } else {
+                    this.desktopCardsPerRow = defaultCardsPerRowForBand(
+                        this.catalogGridBand,
+                    );
                 }
                 if ("mobileCardViewMode" in parsed) {
                     this.mobileCardViewMode = normalizeMobileCardViewMode(parsed.mobileCardViewMode);
                 } else {
                     this.mobileCardViewMode = resolveDefaultMobileCardViewMode();
-                    this.persist();
                 }
 
+                this.persist();
             } catch (e) {
                 console.error("Failed to init catalog store from localStorage", e);
             }
+
+            this.initCardsPerRowViewportSync();
         },
+
+        /**
+         * Слушает ширину viewport (resize / orientation): выставляет дефолт колонок.
+         * portrait 2 · landscape 3 · desktop 3|4 (выбор сохраняется, если валиден).
+         */
+        initCardsPerRowViewportSync() {
+            if (typeof window === "undefined") return;
+            if (cardsPerRowViewportListenerAttached) {
+                this.syncCardsPerRowToViewport();
+                return;
+            }
+
+            const apply = () => {
+                this.syncCardsPerRowToViewport();
+            };
+
+            apply();
+            cardsPerRowViewportListenerAttached = true;
+
+            window.addEventListener("resize", apply, { passive: true });
+            window.addEventListener("orientationchange", apply, {
+                passive: true,
+            });
+        },
+
+        syncCardsPerRowToViewport() {
+            const band = resolveCatalogGridBand();
+            const prevBand = this.catalogGridBand;
+            const prev = this.desktopCardsPerRow;
+            this.catalogGridBand = band;
+
+            let next = prev;
+            if (
+                band === "tabletPortrait" ||
+                band === "tabletLandscape" ||
+                band === "phone"
+            ) {
+                // Планшет/телефон: всегда дефолт band (ротация portrait↔landscape).
+                next = defaultCardsPerRowForBand(band);
+            } else if (band === "desktop") {
+                // Desktop: сохраняем 3|4, иначе дефолт 3.
+                next = normalizeDesktopCardsPerRow(prev, band);
+                if (prevBand !== "desktop") {
+                    // Пришли с планшета — ставим дефолт desktop, не тащим «2».
+                    next = defaultCardsPerRowForBand(band);
+                }
+            }
+
+            if (next !== prev || prevBand !== band) {
+                this.desktopCardsPerRow = next;
+                this.persist();
+            }
+        },
+
         persist() {
             if (typeof window === "undefined") return;
 
@@ -199,7 +281,10 @@ export const useCatalogStore = defineStore("catalog", {
             this.selectedProduct = product ?? null;
         },
         setDesktopCardsPerRow(value) {
-            this.desktopCardsPerRow = normalizeDesktopCardsPerRow(value);
+            this.desktopCardsPerRow = normalizeDesktopCardsPerRow(
+                value,
+                this.catalogGridBand,
+            );
             this.persist();
         },
         setMobileCardViewMode(value) {
@@ -285,4 +370,3 @@ export const useCatalogStore = defineStore("catalog", {
         },
     },
 });
-

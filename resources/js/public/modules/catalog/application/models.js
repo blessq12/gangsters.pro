@@ -310,6 +310,7 @@ export function useCatalogPageModel() {
         get: () => catalogStore.desktopCardsPerRow,
         set: (value) => catalogStore.setDesktopCardsPerRow(value),
     });
+    const cardsPerRowOptions = computed(() => catalogStore.cardsPerRowOptions);
     const mobileCardViewMode = computed({
         get: () => catalogStore.mobileCardViewMode,
         set: (value) => catalogStore.setMobileCardViewMode(value),
@@ -327,6 +328,7 @@ export function useCatalogPageModel() {
         selectedCategoryId,
         selectedTag,
         desktopCardsPerRow,
+        cardsPerRowOptions,
         mobileCardViewMode,
         menuSections,
         menuProducts,

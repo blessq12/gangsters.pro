@@ -56,4 +56,27 @@ final class ProductImageFocalPointTest extends TestCase
             focusY: 50.0,
         );
     }
+
+    public function test_variant_paths_fall_back_to_original(): void
+    {
+        $image = new ProductImage(path: 'products/1/a.jpg', sortOrder: 0);
+
+        $this->assertSame('products/1/a.jpg', $image->pathForVariant('thumb'));
+        $this->assertSame('products/1/a.jpg', $image->pathForVariant('medium'));
+        $this->assertSame('products/1/a.jpg', $image->pathForVariant('large'));
+    }
+
+    public function test_variant_paths_prefer_generated_files(): void
+    {
+        $image = new ProductImage(
+            path: 'products/1/a.jpg',
+            sortOrder: 0,
+            thumbPath: 'products/1/a_w240.webp',
+            mediumPath: 'products/1/a_w640.webp',
+        );
+
+        $this->assertSame('products/1/a_w240.webp', $image->pathForVariant('thumb'));
+        $this->assertSame('products/1/a_w640.webp', $image->pathForVariant('medium'));
+        $this->assertSame('products/1/a.jpg', $image->pathForVariant('large'));
+    }
 }

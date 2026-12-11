@@ -9,11 +9,9 @@ import {
     useOrderPreview,
 } from "../../modules/checkout/application/preview";
 import { useCheckoutStore } from "../../modules/checkout/store";
-import CheckoutSection from "./CheckoutSection.vue";
 
 const chk = useAppDesign().components.checkout;
 const c = chk.cart;
-const s = chk.shared;
 
 const { checkoutState } = useCheckoutFlowContext();
 const { formatPrice } = checkoutState;
@@ -26,7 +24,6 @@ const {
     hasCartItems,
     hasRollsInCart,
     complement,
-    complementLabel,
     complementProgressPercent,
     showComplementProgress,
 } = useOrderPreview();
@@ -94,11 +91,6 @@ function displayQty(row) {
     return selectedFreeQty(row) + paidQty(row);
 }
 
-/** FREE — только бесплатная часть комплекта, без докупки. */
-function showFreeBadge(row) {
-    return selectedFreeQty(row) > 0 && paidQty(row) <= 0;
-}
-
 function unitPriceRub(row) {
     const product = paidTwinProduct(row);
     if (!product) {
@@ -107,7 +99,7 @@ function unitPriceRub(row) {
     return Number(product?.price?.amount ?? product?.price) || 0;
 }
 
-/** Стоимость сверх комплекта — бейдж на месте FREE. */
+/** Стоимость сверх комплекта. */
 function paidBadgeLabel(row) {
     const paid = paidQty(row);
     if (paid <= 0) {
@@ -174,36 +166,41 @@ async function decrementProduct(row) {
 </script>
 
 <template>
-    <CheckoutSection v-if="showBlock">
-        <ul v-if="complementRows.length > 0" :class="s.offerCardGrid">
+    <div
+        v-if="showBlock"
+        :class="c.complementTableWrap"
+    >
+        <p :class="c.complementTableCaption">
+            Комплект
+        </p>
+
+        <ul
+            v-if="complementRows.length > 0"
+            :class="c.complementList"
+        >
             <li
                 v-for="row in complementRows"
                 :key="`complement-offer:${row.id}`"
-                :class="s.offerCardCompact"
+                :class="c.complementListRow"
             >
-                <div :class="s.offerCardBody">
-                    <div :class="s.offerCardTitleRow">
-                        <p :class="[s.offerCardTitle, 'min-w-0 flex-1']">
-                            {{ row.name }}
-                        </p>
-                        <span
-                            v-if="showFreeBadge(row)"
-                            :class="s.offerFreeBadge"
-                        >
-                            0 ₽
-                        </span>
-                        <span
-                            v-else-if="paidBadgeLabel(row)"
-                            :class="s.offerPaidBadge"
-                        >
-                            {{ paidBadgeLabel(row) }}
-                        </span>
-                    </div>
-                </div>
-
+                <p :class="c.complementTableName">
+                    {{ row.name }}
+                </p>
+                <span
+                    v-if="paidBadgeLabel(row)"
+                    :class="c.complementTablePaidMeta"
+                >
+                    {{ paidBadgeLabel(row) }}
+                </span>
+                <span
+                    v-else
+                    :class="c.complementTableFreeMeta"
+                >
+                    0 ₽
+                </span>
                 <div
                     v-if="canIncrement(row) || displayQty(row) > 0"
-                    :class="[c.qtyBar, 'shrink-0']"
+                    :class="[c.qtyBar, c.complementTableQtyBar]"
                 >
                     <button
                         type="button"
@@ -227,5 +224,23 @@ async function decrementProduct(row) {
                 </div>
             </li>
         </ul>
-    </CheckoutSection>
+
+        <div
+            v-else-if="showApproachProgress"
+            :class="c.complementProgressCard"
+        >
+            <p class="text-xs text-app-muted">
+                Ещё чуть-чуть до комплекта
+            </p>
+            <div
+                class="h-1 w-full overflow-hidden rounded-none bg-black/20"
+                aria-hidden="true"
+            >
+                <div
+                    class="h-full bg-app-muted/60"
+                    :style="{ width: `${complementProgressPercent || 0}%` }"
+                />
+            </div>
+        </div>
+    </div>
 </template>

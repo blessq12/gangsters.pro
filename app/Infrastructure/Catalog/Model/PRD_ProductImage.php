@@ -2,9 +2,11 @@
 
 namespace App\Infrastructure\Catalog\Model;
 
+use App\Infrastructure\Catalog\Support\CatalogStoredImagePath;
+use App\Infrastructure\Catalog\Support\ProductImageVariantGenerator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class PRD_ProductImage extends Model
 {
@@ -14,6 +16,8 @@ class PRD_ProductImage extends Model
         'product_id',
         'disk',
         'path',
+        'path_thumb',
+        'path_medium',
         'sort_order',
         'focus_x',
         'focus_y',
@@ -45,25 +49,70 @@ class PRD_ProductImage extends Model
             }
 
             $oldPath = $image->getOriginal('path');
+            $disk = (string) ($image->getOriginal('disk') ?: 'public');
+            $generator = app(ProductImageVariantGenerator::class);
 
-            if (! is_string($oldPath) || $oldPath === '' || $oldPath === $image->path) {
+            $generator->deletePaths($disk, [
+                is_string($oldPath) ? $oldPath : null,
+                $image->getOriginal('path_thumb'),
+                $image->getOriginal('path_medium'),
+            ]);
+
+            $image->path_thumb = null;
+            $image->path_medium = null;
+        });
+
+        static::saved(function (self $image): void {
+            if (! $image->wasRecentlyCreated && ! $image->wasChanged('path')) {
                 return;
             }
 
-            Storage::disk($image->getOriginal('disk') ?: 'public')->delete($oldPath);
+            $image->syncVariants(force: true);
         });
 
         static::deleting(function (self $image): void {
-            if (! is_string($image->path) || $image->path === '') {
-                return;
-            }
-
-            Storage::disk($image->disk ?: 'public')->delete($image->path);
+            $disk = (string) ($image->disk ?: 'public');
+            app(ProductImageVariantGenerator::class)->deletePaths($disk, [
+                is_string($image->path) ? $image->path : null,
+                $image->path_thumb,
+                $image->path_medium,
+            ]);
         });
     }
 
     public function product(): BelongsTo
     {
         return $this->belongsTo(PRD_Product::class, 'product_id');
+    }
+
+    /**
+     * Sync-генерация path_thumb / path_medium. Не трогает path / focus.
+     */
+    public function syncVariants(bool $force = false): bool
+    {
+        $path = CatalogStoredImagePath::normalize($this->path);
+        if ($path === null) {
+            return false;
+        }
+
+        if (! $force && is_string($this->path_thumb) && $this->path_thumb !== ''
+            && is_string($this->path_medium) && $this->path_medium !== '') {
+            return true;
+        }
+
+        try {
+            $generator = app(ProductImageVariantGenerator::class);
+            $disk = (string) ($this->disk ?: 'public');
+            $variants = $generator->generate($disk, $path, $force);
+
+            $this->forceFill([
+                'path_thumb' => $variants['thumb'],
+                'path_medium' => $variants['medium'],
+            ])->saveQuietly();
+
+            return $variants['thumb'] !== null && $variants['medium'] !== null;
+        } catch (Throwable) {
+            return false;
+        }
     }
 }

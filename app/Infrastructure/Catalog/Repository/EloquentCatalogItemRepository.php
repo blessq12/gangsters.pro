@@ -352,6 +352,8 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
                 sortOrder: (int) $row->sort_order,
                 focusX: $focusX,
                 focusY: $focusY,
+                thumbPath: CatalogStoredImagePath::normalize($row->path_thumb),
+                mediumPath: CatalogStoredImagePath::normalize($row->path_medium),
             );
         }
 

@@ -12,6 +12,7 @@ const {
     selectedCategoryId,
     selectedTag,
     desktopCardsPerRow,
+    cardsPerRowOptions,
     menuSections,
     categoryTabs,
     tagTabs,
@@ -98,8 +99,14 @@ watch(
                 variant="desktop"
             />
 
-            <div :class="d.catalogControlsRow">
-                <CatalogViewControlsDesktop v-model:cards-per-row="desktopCardsPerRow" />
+            <div
+                v-if="cardsPerRowOptions.length > 1"
+                :class="d.catalogControlsRow"
+            >
+                <CatalogViewControlsDesktop
+                    v-model:cards-per-row="desktopCardsPerRow"
+                    :options="cardsPerRowOptions"
+                />
             </div>
 
             <CatalogProductsBase

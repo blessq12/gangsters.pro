@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
 import gsap from "gsap";
 import { useAppDesign } from "../../design/useAppDesign";
 import { playCatalogItemsEnter } from "../../animations/animationManager";
+import { resolveCatalogDesktopGridClass } from "../../modules/catalog/domain/catalogLayoutBreakpoints";
 
 const props = defineProps({
     sections: {
@@ -46,12 +47,12 @@ const isHorizontalMobileMode = computed(
 );
 const gridClass = computed(() => {
     if (props.variant === "desktop") {
-        return props.cardsPerRow === 3 ? "catalog-grid--desktop-3" : "catalog-grid--desktop-4";
+        return resolveCatalogDesktopGridClass(props.cardsPerRow);
     }
     return "catalog-grid--mobile-1";
 });
 const isDesktopCardCompact = computed(
-    () => props.variant === "desktop" && props.cardsPerRow === 4,
+    () => props.variant === "desktop" && props.cardsPerRow >= 4,
 );
 
 defineExpose({
@@ -160,6 +161,12 @@ watch(
 
 .catalog-grid--mobile-1 {
     grid-template-columns: repeat(1, minmax(0, 1fr));
+}
+
+.catalog-grid--desktop-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: minmax(280px, auto);
+    gap: 1.25rem;
 }
 
 .catalog-grid--desktop-3 {

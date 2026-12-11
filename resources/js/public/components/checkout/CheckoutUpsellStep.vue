@@ -4,7 +4,6 @@ import { storeToRefs } from "pinia";
 import { useAppDesign } from "../../design/useAppDesign";
 import { useCheckoutFlowContext } from "../../modules/checkout/application/flowContext";
 import { CHECKOUT_NAV_LABELS } from "../../modules/checkout/application/session";
-import { useCheckoutNavTotal } from "../../modules/checkout/application/preview";
 import { useCatalogStore } from "../../modules/catalog/store";
 import { useCheckoutStore } from "../../modules/checkout/store";
 import CheckoutSection from "./CheckoutSection.vue";
@@ -17,7 +16,6 @@ const s = chk.shared;
 
 const { checkoutState, goToCart, goToUpsellNext } = useCheckoutFlowContext();
 const { formatPrice } = checkoutState;
-const { navTotalLabel } = useCheckoutNavTotal();
 
 const catalogStore = useCatalogStore();
 const cartStore = useCheckoutStore();
@@ -105,11 +103,21 @@ async function decrementProduct(productId) {
                             {{ formatPrice(unitPriceRub(product)) }} ₽
                         </p>
                     </div>
-                    <div :class="c.qtyBar">
+                    <button
+                        v-if="paidQty(product.id) <= 0"
+                        type="button"
+                        :class="c.upsellAddBtn"
+                        @click="incrementProduct(product)"
+                    >
+                        Добавить
+                    </button>
+                    <div
+                        v-else
+                        :class="c.qtyBar"
+                    >
                         <button
                             type="button"
                             :class="c.qtyBtn"
-                            :disabled="paidQty(product.id) <= 0"
                             @click="decrementProduct(product.id)"
                         >
                             –
@@ -132,8 +140,6 @@ async function decrementProduct(productId) {
         <template #nav>
             <CheckoutStepNav
                 :primary-label="primaryLabel"
-                show-nav-total
-                :total-label="navTotalLabel"
                 @back="goToCart"
                 @primary="goToUpsellNext"
             />

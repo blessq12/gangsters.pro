@@ -3,6 +3,7 @@ import {
     formatKopecksToRub,
     roundRubles2,
 } from "../../../platform/moneyFormat";
+import { createId } from "../../../platform/createId";
 import { useUserStore } from "../../client/store/userStore";
 import { placeOrderRequest, quoteOrderRequest } from "../api";
 import {
@@ -188,7 +189,7 @@ export function buildCheckoutSessionSnapshot(store) {
 
 export function resolveClientRequestId() {
     if (typeof window === "undefined") {
-        return crypto.randomUUID();
+        return createId();
     }
 
     const saved = readCheckoutSessionPayload();
@@ -196,7 +197,7 @@ export function resolveClientRequestId() {
         return saved.clientRequestId;
     }
 
-    const id = crypto.randomUUID();
+    const id = createId();
     writeCheckoutSessionPayload({ clientRequestId: id });
 
     return id;

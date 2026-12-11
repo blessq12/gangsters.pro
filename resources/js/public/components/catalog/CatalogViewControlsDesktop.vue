@@ -4,7 +4,11 @@ import { useAppDesign } from "../../design/useAppDesign";
 defineProps({
     cardsPerRow: {
         type: Number,
-        default: 4,
+        default: 3,
+    },
+    options: {
+        type: Array,
+        default: () => [2, 3, 4],
     },
 });
 
@@ -17,18 +21,13 @@ const d = useAppDesign().components.catalog.viewControls.desktop;
     <div :class="d.wrapper">
         <span :class="d.label">Карточек:</span>
         <button
+            v-for="n in options"
+            :key="n"
             type="button"
-            :class="[d.btn, cardsPerRow === 3 ? d.btnActive : d.btnInactive]"
-            @click="emit('update:cardsPerRow', 3)"
+            :class="[d.btn, cardsPerRow === n ? d.btnActive : d.btnInactive]"
+            @click="emit('update:cardsPerRow', n)"
         >
-            3
-        </button>
-        <button
-            type="button"
-            :class="[d.btn, cardsPerRow === 4 ? d.btnActive : d.btnInactive]"
-            @click="emit('update:cardsPerRow', 4)"
-        >
-            4
+            {{ n }}
         </button>
     </div>
 </template>
