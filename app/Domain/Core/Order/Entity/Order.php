@@ -48,6 +48,7 @@ final class Order
         private ?string $paymentMethod = null,
         private ?int $changeFromRubles = null,
         private ?DateTimeImmutable $scheduledAt = null,
+        private ?DateTimeImmutable $releasedAt = null,
     ) {
         self::assertLines($this->lines);
     }
@@ -113,6 +114,7 @@ final class Order
         ?string $paymentMethod = null,
         ?int $changeFromRubles = null,
         ?DateTimeImmutable $scheduledAt = null,
+        ?DateTimeImmutable $releasedAt = null,
     ): self {
         return new self(
             id: $id,
@@ -130,6 +132,7 @@ final class Order
             paymentMethod: $paymentMethod,
             changeFromRubles: $changeFromRubles,
             scheduledAt: $scheduledAt,
+            releasedAt: $releasedAt,
         );
     }
 
@@ -409,6 +412,14 @@ final class Order
     public function scheduledAt(): ?DateTimeImmutable
     {
         return $this->scheduledAt;
+    }
+
+    /**
+     * Момент выпуска на кухню (переход в confirmed). Источник live SLA без Analytics.
+     */
+    public function releasedAt(): ?DateTimeImmutable
+    {
+        return $this->releasedAt;
     }
 
     /**
@@ -777,6 +788,11 @@ final class Order
 
         $from = $this->status;
         $this->status = $to;
+        $occurredAt = new DateTimeImmutable;
+
+        if ($to === OrderStatus::Confirmed && $this->releasedAt === null) {
+            $this->releasedAt = $occurredAt;
+        }
 
         if ($this->id === null) {
             return;
@@ -788,7 +804,7 @@ final class Order
             status: $to->value,
             fromStatus: $from->value,
             number: OrderNumber::format($this->id, $this->createdAt),
-            occurredAt: new DateTimeImmutable,
+            occurredAt: $occurredAt,
         ));
     }
 

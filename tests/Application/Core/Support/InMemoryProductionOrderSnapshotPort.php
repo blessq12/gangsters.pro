@@ -37,6 +37,8 @@ final class InMemoryProductionOrderSnapshotPort implements ProductionOrderSnapsh
             'status' => $order->status()->value,
             'comment' => $order->delivery()->address()?->comment(),
             'lines' => $lines,
+            'scheduled_at' => $order->scheduledAt()?->format(DATE_ATOM),
+            'released_at' => $order->releasedAt()?->format(DATE_ATOM),
         ];
     }
 

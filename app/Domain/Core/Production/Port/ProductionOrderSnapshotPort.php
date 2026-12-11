@@ -17,7 +17,9 @@ namespace App\Domain\Core\Production\Port;
  *     branch_id: int|null,
  *     status: string,
  *     comment: string|null,
- *     lines: list<ProductionOrderLine>
+ *     lines: list<ProductionOrderLine>,
+ *     scheduled_at: string|null,
+ *     released_at: string|null
  * }
  */
 interface ProductionOrderSnapshotPort

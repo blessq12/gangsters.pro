@@ -72,6 +72,8 @@ final class EloquentDeliveryOrderStopSnapshotPort implements DeliveryOrderStopSn
                 'phone' => $client->phone(),
             ],
             'notes_count' => max(0, $notesCount),
+            'scheduled_at' => $order->scheduledAt()?->format(DATE_ATOM),
+            'released_at' => $order->releasedAt()?->format(DATE_ATOM),
         ];
     }
 }

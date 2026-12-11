@@ -2,7 +2,7 @@
 
 namespace App\Application\Order\Presenter;
 
-use App\Application\Analytics\SlaPresenter;
+use App\Application\Order\Sla\SlaPresenter;
 use App\Domain\Core\Order\Entity\Order;
 
 final class AdminOrderPresenter
@@ -32,23 +32,9 @@ final class AdminOrderPresenter
      */
     public function presentList(array $orders): array
     {
-        $orderIds = [];
-        foreach ($orders as $order) {
-            if ($order->hasId()) {
-                $orderIds[] = $order->id();
-            }
-        }
-        $releasedAtByOrderId = $this->slaPresenter->preloadReleasedAt($orderIds);
-
         $result = [];
         foreach ($orders as $order) {
-            $payload = $this->orderPresenter->present($order);
-            $payload['source'] = $order->source();
-            $payload['partner_code'] = $order->partnerCode();
-            $payload['external_order_id'] = $order->externalOrderId();
-            $releasedAt = $order->hasId() ? ($releasedAtByOrderId[$order->id()] ?? null) : null;
-            $payload['sla'] = $this->slaPresenter->forOrder($order, $releasedAt);
-            $result[] = $payload;
+            $result[] = $this->present($order);
         }
 
         return $result;

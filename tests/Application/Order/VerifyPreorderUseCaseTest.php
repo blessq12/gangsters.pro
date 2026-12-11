@@ -14,9 +14,7 @@ use App\Domain\Core\Order\Entity\Order;
 use App\Domain\Core\Order\Enum\OrderLineType;
 use App\Domain\Core\Order\Enum\OrderStatus;
 use App\Domain\Core\Order\Event\OrderConfirmed;
-use App\Domain\Core\Order\Event\OrderStatusChanged;
 use App\Domain\Core\Order\ValueObject\OrderClientSnapshot;
-use App\Infrastructure\Analytics\Listener\RecordOrderTransitionOnStatusChanged;
 use App\Domain\Core\Order\ValueObject\OrderDeliveryInfo;
 use App\Domain\Core\Order\ValueObject\OrderLine;
 use App\Infrastructure\Production\Listener\CreateKitchenTicketOnOrderConfirmed;
@@ -31,7 +29,6 @@ use Tests\Application\Core\Support\InMemoryOrderRepository;
 use Tests\Application\Core\Support\InMemoryPaymentRepository;
 use Tests\Application\Core\Support\RecordingDomainEventPublisher;
 use Tests\Application\Support\TestSlaPresenter;
-use Tests\Infrastructure\Analytics\ThrowingOrderTransitionFactRepository;
 
 final class VerifyPreorderUseCaseTest extends TestCase
 {
@@ -99,34 +96,6 @@ final class VerifyPreorderUseCaseTest extends TestCase
         $this->expectExceptionMessage('verify-preorder');
 
         $this->acceptUseCase()->execute(new AcceptOrderDto(orderId: $orderId));
-    }
-
-    public function test_verifyPreorder_завершается_если_analytics_падает(): void
-    {
-        $orderId = $this->seedPreorder()->id();
-        $analytics = new RecordOrderTransitionOnStatusChanged(new ThrowingOrderTransitionFactRepository);
-        $events = new RecordingDomainEventPublisher(
-            onEvent: function (object $event) use ($analytics): void {
-                if ($event instanceof OrderStatusChanged) {
-                    $analytics->handle($event);
-                }
-                if ($event instanceof OrderConfirmed) {
-                    (new CreateKitchenTicketOnOrderConfirmed(
-                        $this->tickets,
-                        new IdentityKitchenTicketProductionLinesExpander,
-                    ))->handle($event);
-                }
-            },
-        );
-
-        $presented = (new VerifyPreorderUseCase(
-            $this->orders,
-            $this->presenter(),
-            $events,
-            $this->transaction,
-        ))->execute(new VerifyPreorderDto(orderId: $orderId, actorEmployeeId: 7));
-
-        $this->assertSame('confirmed_preorder', $presented['status']);
     }
 
     public function test_releaseToKitchen_повторный_вызов_идемпотентен_без_второго_OrderConfirmed(): void

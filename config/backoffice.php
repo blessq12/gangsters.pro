@@ -29,9 +29,6 @@ return [
         ['method' => 'GET', 'path' => 'orders/*', 'roles' => ['owner', 'administrator', 'kitchen', 'courier']],
         ['method' => 'GET', 'path' => 'orders', 'roles' => ['owner', 'administrator']],
 
-        // analytics
-        ['method' => 'GET', 'path' => 'analytics/sla-summary', 'roles' => ['owner']],
-
         // production ticket
         ['method' => 'POST', 'path' => 'production/tickets/*/lines/*/start', 'roles' => ['kitchen']],
         ['method' => 'POST', 'path' => 'production/tickets/*/lines/*/done', 'roles' => ['kitchen']],

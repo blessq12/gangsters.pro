@@ -23,7 +23,9 @@ namespace App\Domain\Core\Delivery\Routing\Port;
  *         lng: float|null
  *     }|null,
  *     client: array{name: string|null, phone: string|null},
- *     notes_count: int
+ *     notes_count: int,
+ *     scheduled_at: string|null,
+ *     released_at: string|null
  * }
  */
 interface DeliveryOrderStopSnapshotPort

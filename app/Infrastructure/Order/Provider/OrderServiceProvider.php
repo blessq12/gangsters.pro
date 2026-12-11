@@ -2,6 +2,7 @@
 
 namespace App\Infrastructure\Order\Provider;
 
+use App\Application\Order\Sla\ComputeOrderSla;
 use App\Domain\Core\Order\Port\OrderBranchCommercialRulesPort;
 use App\Domain\Core\Order\Port\OrderBranchLookupPort;
 use App\Domain\Core\Order\Port\OrderBranchMenuSnapshotPort;
@@ -38,5 +39,12 @@ final class OrderServiceProvider extends ServiceProvider
         $this->app->bind(OrderBranchLookupPort::class, EloquentOrderBranchLookupPort::class);
         $this->app->bind(OrderBranchCommercialRulesPort::class, EloquentOrderBranchCommercialRulesPort::class);
         $this->app->bind(OrderEmployeeNamesPort::class, EloquentOrderEmployeeNamesPort::class);
+
+        $this->app->singleton(ComputeOrderSla::class, function (): ComputeOrderSla {
+            return new ComputeOrderSla(
+                orderFulfillmentMinutes: (int) config('sla.order_fulfillment_minutes', 90),
+                ticketCookMinutes: (int) config('sla.ticket_cook_minutes', 30),
+            );
+        });
     }
 }

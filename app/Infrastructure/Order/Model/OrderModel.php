@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property float $delivery_lng
  * @property int $persons
  * @property Carbon|null $scheduled_at
+ * @property Carbon|null $released_at
  * @property int $branch_id
  * @property int $payment_id
  * @property string $payment_method
@@ -62,6 +63,7 @@ final class OrderModel extends Model
         'delivery_lng',
         'persons',
         'scheduled_at',
+        'released_at',
         'branch_id',
         'payment_id',
         'payment_method',
@@ -81,6 +83,7 @@ final class OrderModel extends Model
         'delivery_lng' => 'float',
         'persons' => 'integer',
         'scheduled_at' => 'datetime',
+        'released_at' => 'datetime',
         'branch_id' => 'integer',
         'payment_id' => 'integer',
         'change_from_rubles' => 'integer',

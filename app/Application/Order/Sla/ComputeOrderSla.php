@@ -1,15 +1,16 @@
 <?php
 
-namespace App\Application\Analytics;
+namespace App\Application\Order\Sla;
 
 use App\Domain\Core\Order\Enum\OrderStatus;
-use App\Domain\Supporting\Analytics\Repository\OrderTransitionFactRepository;
 use DateTimeImmutable;
 
+/**
+ * Live remaining/overdue из штампов Order + config/sla.php (без Analytics BC).
+ */
 final class ComputeOrderSla
 {
     public function __construct(
-        private readonly OrderTransitionFactRepository $transitions,
         private readonly int $orderFulfillmentMinutes,
         private readonly int $ticketCookMinutes,
     ) {}
@@ -24,11 +25,10 @@ final class ComputeOrderSla
      * }
      */
     public function compute(
-        int $orderId,
         OrderStatus $status,
         ?DateTimeImmutable $scheduledAt,
+        ?DateTimeImmutable $releasedAt,
         ?DateTimeImmutable $now = null,
-        ?DateTimeImmutable $releasedAt = null,
     ): array {
         $now ??= new DateTimeImmutable;
 
@@ -44,7 +44,6 @@ final class ComputeOrderSla
             return $this->emptyPayload();
         }
 
-        $releasedAt ??= $this->transitions->findReleasedAtByOrderIds([$orderId])[$orderId] ?? null;
         if ($releasedAt === null) {
             return $this->emptyPayload();
         }
@@ -53,12 +52,23 @@ final class ComputeOrderSla
     }
 
     /**
-     * @param  list<int>  $orderIds
-     * @return array<int, DateTimeImmutable>
+     * @return array{
+     *   released_at: ?string,
+     *   order_remaining_seconds: ?int,
+     *   order_overdue: bool,
+     *   ticket_remaining_seconds: ?int,
+     *   ticket_overdue: bool
+     * }
      */
-    public function preloadReleasedAt(array $orderIds): array
+    public function emptyPayload(): array
     {
-        return $this->transitions->findReleasedAtByOrderIds($orderIds);
+        return [
+            'released_at' => null,
+            'order_remaining_seconds' => null,
+            'order_overdue' => false,
+            'ticket_remaining_seconds' => null,
+            'ticket_overdue' => false,
+        ];
     }
 
     /**
@@ -113,26 +123,6 @@ final class ComputeOrderSla
             'order_overdue' => $orderRemaining < 0,
             'ticket_remaining_seconds' => $ticketRemaining,
             'ticket_overdue' => $ticketRemaining < 0,
-        ];
-    }
-
-    /**
-     * @return array{
-     *   released_at: ?string,
-     *   order_remaining_seconds: ?int,
-     *   order_overdue: bool,
-     *   ticket_remaining_seconds: ?int,
-     *   ticket_overdue: bool
-     * }
-     */
-    private function emptyPayload(): array
-    {
-        return [
-            'released_at' => null,
-            'order_remaining_seconds' => null,
-            'order_overdue' => false,
-            'ticket_remaining_seconds' => null,
-            'ticket_overdue' => false,
         ];
     }
 

@@ -1,6 +1,5 @@
 <?php
 
-use App\Http\Controllers\Api\Backoffice\AnalyticsController;
 use App\Http\Controllers\Api\Backoffice\AuthController;
 use App\Http\Controllers\Api\Backoffice\BranchMenuController;
 use App\Http\Controllers\Api\Backoffice\BranchEntryTagController;
@@ -103,7 +102,6 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                 ->whereNumber('orderId');
 
             Route::get('dashboard/summary', [DashboardController::class, 'summary']);
-            Route::get('analytics/sla-summary', [AnalyticsController::class, 'slaSummary']);
 
             Route::get('payments', [PaymentController::class, 'index']);
             Route::get('payments/summary', [PaymentController::class, 'summary']);

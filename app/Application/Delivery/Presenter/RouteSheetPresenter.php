@@ -2,12 +2,12 @@
 
 namespace App\Application\Delivery\Presenter;
 
-use App\Application\Analytics\SlaPresenter;
+use App\Application\Order\Sla\SlaPresenter;
 use App\Domain\Core\Delivery\Routing\Entity\RouteSheet;
-use DateTimeImmutable;
 use App\Domain\Core\Delivery\Routing\Entity\RouteStop;
 use App\Domain\Core\Delivery\Routing\Enum\RouteStopOutcome;
 use App\Domain\Core\Delivery\Routing\Port\DeliveryOrderStopSnapshotPort;
+use DateTimeImmutable;
 
 final class RouteSheetPresenter
 {
@@ -26,7 +26,6 @@ final class RouteSheetPresenter
             $orderIds[] = $stop->orderId();
         }
         $snapshots = $this->orderStops->findMany($orderIds);
-        $releasedAtByOrderId = $this->slaPresenter->preloadReleasedAt($orderIds);
 
         $stops = [];
         foreach ($sheet->stops() as $stop) {
@@ -36,7 +35,6 @@ final class RouteSheetPresenter
             $stops[] = $this->presentStop(
                 $stop,
                 $snapshots[$stop->orderId()] ?? null,
-                $releasedAtByOrderId[$stop->orderId()] ?? null,
             );
         }
 
@@ -67,15 +65,15 @@ final class RouteSheetPresenter
      * @param  array<string, mixed>|null  $order
      * @return array<string, mixed>
      */
-    private function presentStop(RouteStop $stop, ?array $order, ?DateTimeImmutable $releasedAt = null): array
+    private function presentStop(RouteStop $stop, ?array $order): array
     {
         if ($order !== null) {
             $order = [
                 ...$order,
                 'sla' => $this->slaPresenter->forOrderContext(
-                    orderId: (int) ($order['id'] ?? $stop->orderId()),
                     status: (string) ($order['status'] ?? ''),
-                    releasedAt: $releasedAt,
+                    scheduledAt: $this->parseOptionalTimestamp($order['scheduled_at'] ?? null),
+                    releasedAt: $this->parseOptionalTimestamp($order['released_at'] ?? null),
                 ),
             ];
         }
@@ -87,5 +85,14 @@ final class RouteSheetPresenter
             'reason' => $stop->reason() !== '' ? $stop->reason() : null,
             'order' => $order,
         ];
+    }
+
+    private function parseOptionalTimestamp(mixed $raw): ?DateTimeImmutable
+    {
+        if (! is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+
+        return new DateTimeImmutable($raw);
     }
 }

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Application\Analytics;
+namespace App\Application\Order\Sla;
 
 use App\Domain\Core\Order\Entity\Order;
 use App\Domain\Core\Order\Enum\OrderStatus;
@@ -21,17 +21,13 @@ final class SlaPresenter
      *   ticket_overdue: bool
      * }
      */
-    public function forOrder(Order $order, ?DateTimeImmutable $releasedAt = null): array
+    public function forOrder(Order $order, ?DateTimeImmutable $now = null): array
     {
-        if (! $order->hasId()) {
-            return $this->emptyPayload();
-        }
-
         return $this->forOrderContext(
-            orderId: $order->id(),
             status: $order->status(),
             scheduledAt: $order->scheduledAt(),
-            releasedAt: $releasedAt,
+            releasedAt: $order->releasedAt(),
+            now: $now,
         );
     }
 
@@ -45,13 +41,12 @@ final class SlaPresenter
      * }
      */
     public function forOrderContext(
-        int $orderId,
         OrderStatus|string $status,
         ?DateTimeImmutable $scheduledAt = null,
         ?DateTimeImmutable $releasedAt = null,
         ?DateTimeImmutable $now = null,
     ): array {
-        if ($orderId <= 0) {
+        if (is_string($status) && trim($status) === '') {
             return $this->emptyPayload();
         }
 
@@ -60,21 +55,11 @@ final class SlaPresenter
             : OrderStatus::from($status);
 
         return $this->computeOrderSla->compute(
-            orderId: $orderId,
             status: $statusEnum,
             scheduledAt: $scheduledAt,
-            now: $now,
             releasedAt: $releasedAt,
+            now: $now,
         );
-    }
-
-    /**
-     * @param  list<int>  $orderIds
-     * @return array<int, DateTimeImmutable>
-     */
-    public function preloadReleasedAt(array $orderIds): array
-    {
-        return $this->computeOrderSla->preloadReleasedAt($orderIds);
     }
 
     /**
@@ -88,12 +73,6 @@ final class SlaPresenter
      */
     public function emptyPayload(): array
     {
-        return [
-            'released_at' => null,
-            'order_remaining_seconds' => null,
-            'order_overdue' => false,
-            'ticket_remaining_seconds' => null,
-            'ticket_overdue' => false,
-        ];
+        return $this->computeOrderSla->emptyPayload();
     }
 }

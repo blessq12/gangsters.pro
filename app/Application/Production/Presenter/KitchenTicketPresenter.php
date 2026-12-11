@@ -2,7 +2,7 @@
 
 namespace App\Application\Production\Presenter;
 
-use App\Application\Analytics\SlaPresenter;
+use App\Application\Order\Sla\SlaPresenter;
 use App\Domain\Core\Production\Entity\KitchenTicket;
 use DateTimeImmutable;
 
@@ -11,6 +11,7 @@ final class KitchenTicketPresenter
     public function __construct(
         private readonly SlaPresenter $slaPresenter,
     ) {}
+
     /**
      * @param  array{
      *     id: int,
@@ -18,11 +19,13 @@ final class KitchenTicketPresenter
      *     branch_id: int|null,
      *     status: string,
      *     comment: string|null,
-     *     lines: list<array{product_id: int, name: string, quantity: int, line_type: string}>
+     *     lines: list<array{product_id: int, name: string, quantity: int, line_type: string}>,
+     *     scheduled_at?: string|null,
+     *     released_at?: string|null
      * }|null  $order
      * @return array<string, mixed>
      */
-    public function present(KitchenTicket $ticket, ?array $order = null, ?DateTimeImmutable $releasedAt = null): array
+    public function present(KitchenTicket $ticket, ?array $order = null): array
     {
         $ticketLines = [];
         foreach ($ticket->lines() as $line) {
@@ -51,9 +54,9 @@ final class KitchenTicketPresenter
         $sla = $this->slaPresenter->emptyPayload();
         if ($order !== null && isset($order['status']) && is_string($order['status']) && $order['status'] !== '') {
             $sla = $this->slaPresenter->forOrderContext(
-                orderId: (int) ($order['id'] ?? 0),
                 status: $order['status'],
-                releasedAt: $releasedAt,
+                scheduledAt: $this->parseOptionalTimestamp($order['scheduled_at'] ?? null),
+                releasedAt: $this->parseOptionalTimestamp($order['released_at'] ?? null),
             );
         }
 
@@ -70,5 +73,14 @@ final class KitchenTicketPresenter
             'sla' => $sla,
             'order' => $order,
         ];
+    }
+
+    private function parseOptionalTimestamp(mixed $raw): ?DateTimeImmutable
+    {
+        if (! is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+
+        return new DateTimeImmutable($raw);
     }
 }

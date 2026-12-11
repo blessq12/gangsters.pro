@@ -70,6 +70,9 @@ final class OrderMapper
             scheduledAt: $row->scheduled_at !== null
                 ? DateTimeImmutable::createFromInterface($row->scheduled_at)
                 : null,
+            releasedAt: $row->released_at !== null
+                ? DateTimeImmutable::createFromInterface($row->released_at)
+                : null,
         );
     }
 
@@ -108,6 +111,7 @@ final class OrderMapper
                 'change_from_rubles' => $order->changeFromRubles(),
                 'total_kopecks' => $order->grandTotalKopecks(),
                 'scheduled_at' => $order->scheduledAt()?->format('Y-m-d H:i:s'),
+                'released_at' => $order->releasedAt()?->format('Y-m-d H:i:s'),
                 'created_at' => $order->createdAt()->format('Y-m-d H:i:s'),
                 'updated_at' => now()->format('Y-m-d H:i:s'),
             ],

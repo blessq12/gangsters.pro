@@ -45,6 +45,8 @@ final class InMemoryDeliveryOrderStopSnapshotPort implements DeliveryOrderStopSn
                     'phone' => $client->phone(),
                 ],
                 'notes_count' => 0,
+                'scheduled_at' => $order->scheduledAt()?->format(DATE_ATOM),
+                'released_at' => $order->releasedAt()?->format(DATE_ATOM),
             ];
         }
 

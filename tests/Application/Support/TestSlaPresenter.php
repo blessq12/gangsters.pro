@@ -2,15 +2,14 @@
 
 namespace Tests\Application\Support;
 
-use App\Application\Analytics\ComputeOrderSla;
-use App\Application\Analytics\SlaPresenter;
+use App\Application\Order\Sla\ComputeOrderSla;
+use App\Application\Order\Sla\SlaPresenter;
 
 final class TestSlaPresenter
 {
     public static function empty(): SlaPresenter
     {
         return new SlaPresenter(new ComputeOrderSla(
-            transitions: new EmptyOrderTransitionFactRepository,
             orderFulfillmentMinutes: 90,
             ticketCookMinutes: 30,
         ));
