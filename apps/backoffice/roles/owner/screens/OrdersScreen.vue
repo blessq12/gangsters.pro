@@ -8,7 +8,6 @@ import { useOpsListSync } from "../../../shell/composables/useOpsListSync.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
 import { matchLiveOrders } from "../../../shell/realtime/opsListMatch.js";
-import OrderQuickPreview from "../../../shell/components/order/OrderQuickPreview.vue";
 import PeriodRangePicker from "../../../shell/components/PeriodRangePicker.vue";
 import ShellIcon from "../../../shell/components/ShellIcon.vue";
 import SlaCountdownChip from "../../../shell/components/SlaCountdownChip.vue";
@@ -68,9 +67,6 @@ let tickTimer = null;
 let searchTimer = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
 let countsTimer = null;
-
-const previewOpen = ref(false);
-const previewOrderId = ref(/** @type {number|string|null} */ (null));
 
 const STATUS_CHIPS = [
     { value: "", label: "Все" },
@@ -436,19 +432,11 @@ async function toggleSearch() {
     }
 }
 
-function openPreview(row) {
-    previewOrderId.value = row.id;
-    previewOpen.value = true;
-}
-
-function closePreview() {
-    previewOpen.value = false;
-    previewOrderId.value = null;
-}
-
-function openFull(orderId) {
-    closePreview();
-    router.push({ name: "owner-order", params: { id: String(orderId) } });
+function openFull(row) {
+    if (!row?.id) {
+        return;
+    }
+    router.push({ name: "owner-order", params: { id: String(row.id) } });
 }
 
 watch(listMode, () => {
@@ -647,7 +635,7 @@ onUnmounted(() => {
                     :rows="rows"
                     :loading="listApi.loading"
                     empty-text="Заказов нет"
-                    @row-click="openPreview"
+                    @row-click="openFull"
                 >
                     <template #cell-order_sla="{ row }">
                         <SlaCountdownChip
@@ -693,12 +681,5 @@ onUnmounted(() => {
                 />
             </div>
         </UiCard>
-
-        <OrderQuickPreview
-            :open="previewOpen"
-            :order-id="previewOrderId"
-            @close="closePreview"
-            @open-full="openFull"
-        />
     </div>
 </template>
