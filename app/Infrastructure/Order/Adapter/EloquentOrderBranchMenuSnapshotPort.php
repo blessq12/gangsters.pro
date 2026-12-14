@@ -28,7 +28,7 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
     {
         unset($branchId);
         $items = [];
-        foreach ($this->itemPrices->listAvailable() as $item) {
+        foreach ($this->itemPrices->listAll() as $item) {
             $items[] = $this->itemPriceSnapshot($item);
         }
 
@@ -57,7 +57,7 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
             if (! $set instanceof Set || ! $offer instanceof SetPrice) {
                 continue;
             }
-            if (! $offer->isAvailable() || ! $set->isActive() || $set->lines() === []) {
+            if (! $set->isActive() || $set->lines() === []) {
                 continue;
             }
             $indexed[$setId] = $this->setSnapshot($set, $offer);
@@ -69,7 +69,7 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
     public function listAvailableSetsByBranch(int $branchId): array
     {
         unset($branchId);
-        $offers = $this->setPrices->listAvailable();
+        $offers = $this->setPrices->listAll();
         if ($offers === []) {
             return [];
         }
@@ -147,7 +147,7 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
     {
         return [
             'catalog_item_id' => $item->productId(),
-            'is_available' => $item->isAvailable(),
+            'is_available' => true,
             'price_kopecks' => $item->priceKopecks(),
             'size_code' => $item->sizeCode(),
         ];
@@ -170,7 +170,7 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
         return [
             'id' => $set->id(),
             'name' => $set->name(),
-            'is_available' => $offer->isAvailable(),
+            'is_available' => true,
             'price_kopecks' => $offer->priceKopecks(),
             'composition' => $composition,
         ];

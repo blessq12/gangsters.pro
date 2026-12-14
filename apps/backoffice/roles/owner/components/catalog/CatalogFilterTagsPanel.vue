@@ -11,13 +11,11 @@ import {
 import { useApi } from "../../../../shell/composables/useApi.js";
 import { useToast } from "../../../../shell/composables/useToast.js";
 import ShellIcon from "../../../../shell/components/ShellIcon.vue";
-import UiBadge from "../../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../../shell/components/ui/UiCard.vue";
 import UiConfirmDialog from "../../../../shell/components/ui/UiConfirmDialog.vue";
 import UiFormField from "../../../../shell/components/ui/UiFormField.vue";
 import UiInput from "../../../../shell/components/ui/UiInput.vue";
-import UiToggle from "../../../../shell/components/ui/UiToggle.vue";
 
 const toast = useToast();
 const loadApi = useApi();
@@ -32,7 +30,6 @@ const editingId = ref(/** @type {number|null} */ (null));
 const fieldErrors = reactive({});
 const form = reactive({
     name: "",
-    is_active: true,
 });
 
 const confirmMessage = computed(() =>
@@ -60,7 +57,6 @@ function clearErrors() {
 function openCreate() {
     editingId.value = null;
     form.name = "";
-    form.is_active = true;
     clearErrors();
     editorOpen.value = true;
 }
@@ -68,7 +64,6 @@ function openCreate() {
 function openEdit(row) {
     editingId.value = Number(row.id);
     form.name = String(row.name ?? "");
-    form.is_active = row.is_active !== false;
     clearErrors();
     editorOpen.value = true;
 }
@@ -105,7 +100,6 @@ async function save() {
     }
     const body = {
         name: form.name.trim(),
-        is_active: Boolean(form.is_active),
         sort_order: editingId.value
             ? Number(rows.value.find((row) => Number(row.id) === editingId.value)?.sort_order ?? 0)
             : rows.value.length,
@@ -178,7 +172,6 @@ onMounted(load);
             <UiFormField label="Название" required :error="fieldErrors.name">
                 <UiInput v-model="form.name" />
             </UiFormField>
-            <UiToggle v-model="form.is_active" label-on="Активен" label-off="Выключен" />
             <div class="flex flex-wrap gap-2">
                 <UiButton :disabled="saveApi.loading" @click="save">Сохранить</UiButton>
                 <UiButton class="!bg-white/10 !text-bo-fg" @click="closeEditor">Отмена</UiButton>
@@ -213,10 +206,6 @@ onMounted(load);
                     >
                         {{ element.name }}
                     </button>
-                    <UiBadge
-                        :variant="element.is_active ? 'success' : 'neutral'"
-                        :text="element.is_active ? 'активен' : 'выкл'"
-                    />
                     <div class="flex flex-wrap gap-1">
                         <UiButton class="!h-9 !px-2.5" @click.stop="openEdit(element)">
                             <ShellIcon name="edit" class="h-4 w-4" />
@@ -241,10 +230,6 @@ onMounted(load);
                 >
                     {{ element.name }}
                 </button>
-                <UiBadge
-                    :variant="element.is_active ? 'success' : 'neutral'"
-                    :text="element.is_active ? 'активен' : 'выкл'"
-                />
                 <div class="flex flex-wrap gap-1">
                     <UiButton class="!h-9 !px-2.5" @click.stop="openEdit(element)">
                         <ShellIcon name="edit" class="h-4 w-4" />

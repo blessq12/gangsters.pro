@@ -40,7 +40,6 @@ const form = reactive({
     description: "",
     isActive: true,
     isOnVitrine: false,
-    isAvailable: false,
     priceRubles: "",
     /** @type {Array<{ catalog_item_id: number, quantity: string, size_code: string|null }>} */
     lines: [],
@@ -120,7 +119,6 @@ function applyDetail(payload) {
     form.description = payload?.description ?? "";
     form.isActive = (payload?.status ?? "active") === "active";
     form.isOnVitrine = Boolean(payload?.is_on_vitrine);
-    form.isAvailable = Boolean(payload?.is_available);
     form.priceRubles = payload?.has_price ? kopecksToRubles(payload.price_kopecks) : "";
     form.lines = (payload?.lines ?? []).map((line) => ({
         catalog_item_id: Number(line.catalog_item_id),
@@ -255,7 +253,6 @@ async function save() {
                 const priceKopecks = rublesToKopecks(form.priceRubles);
                 if (priceKopecks !== null) {
                     await saveSetPrice(id, {
-                        is_available: Boolean(form.isAvailable),
                         price_kopecks: priceKopecks,
                     });
                 }
@@ -328,11 +325,6 @@ onMounted(load);
                         <UiFormField label="Цена (₽)">
                             <UiInput v-model="form.priceRubles" type="number" placeholder="0" />
                         </UiFormField>
-                        <UiToggle
-                            v-model="form.isAvailable"
-                            label-on="В продаже"
-                            label-off="Скрыт"
-                        />
                     </div>
                 </UiCard>
             </div>

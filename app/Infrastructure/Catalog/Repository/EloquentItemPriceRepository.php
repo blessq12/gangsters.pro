@@ -23,17 +23,6 @@ final class EloquentItemPriceRepository implements ItemPriceRepository
             ->all();
     }
 
-    public function listAvailable(): array
-    {
-        return ItemPriceModel::query()
-            ->where('is_available', true)
-            ->orderBy('product_id')
-            ->orderBy('size_code')
-            ->get()
-            ->map(fn (ItemPriceModel $row) => $this->mapper->toDomain($row))
-            ->all();
-    }
-
     public function listByProduct(int $productId): array
     {
         return ItemPriceModel::query()
@@ -67,7 +56,6 @@ final class EloquentItemPriceRepository implements ItemPriceRepository
                 'size_code' => $item->sizeCode(),
             ],
             [
-                'is_available' => $item->isAvailable(),
                 'price_kopecks' => $item->priceKopecks(),
             ],
         );

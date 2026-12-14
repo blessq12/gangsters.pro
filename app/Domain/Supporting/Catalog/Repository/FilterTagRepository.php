@@ -13,11 +13,6 @@ interface FilterTagRepository
      */
     public function listAll(): array;
 
-    /**
-     * @return list<FilterTag>
-     */
-    public function listActive(): array;
-
     public function findByNameIgnoreCase(string $name, ?int $exceptId = null): ?FilterTag;
 
     public function save(FilterTag $tag): void;

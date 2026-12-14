@@ -256,10 +256,13 @@ export function getItemPrices() {
 
 /**
  * @param {number|string} productId
- * @param {{ is_available: boolean, price_kopecks: number, size_code?: string|null }} data
+ * @param {{ price_kopecks: number, size_code?: string|null }} data
  */
 export function saveItemPrice(productId, data) {
-    return request("PUT", `/catalog/products/${productId}/prices`, data);
+    return request("PUT", `/catalog/products/${productId}/prices`, {
+        price_kopecks: Number(data.price_kopecks),
+        size_code: data.size_code ?? null,
+    });
 }
 
 /** @param {number|string} productId @param {{ size_code?: string|null }} [query] */
@@ -287,9 +290,11 @@ export function replaceCatalogCategoryItems(categoryId, items) {
 
 /**
  * @param {number|string} setId
- * @param {{ is_available: boolean, price_kopecks: number }} data
+ * @param {{ price_kopecks: number }} data
  */
 export function saveSetPrice(setId, data) {
-    return request("PUT", `/catalog/sets/${setId}/price`, data);
+    return request("PUT", `/catalog/sets/${setId}/price`, {
+        price_kopecks: Number(data.price_kopecks),
+    });
 }
 

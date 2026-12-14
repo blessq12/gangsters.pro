@@ -10,7 +10,6 @@ final class FilterTag
     private function __construct(
         private ?int $id,
         private readonly string $name,
-        private readonly bool $isActive,
         private readonly int $sortOrder,
     ) {
         if (trim($this->name) === '') {
@@ -23,13 +22,11 @@ final class FilterTag
 
     public static function create(
         string $name,
-        bool $isActive = true,
         int $sortOrder = 0,
     ): self {
         return new self(
             id: null,
             name: trim($name),
-            isActive: $isActive,
             sortOrder: $sortOrder,
         );
     }
@@ -37,7 +34,6 @@ final class FilterTag
     public static function restore(
         int $id,
         string $name,
-        bool $isActive,
         int $sortOrder = 0,
     ): self {
         if ($id < 1) {
@@ -47,7 +43,6 @@ final class FilterTag
         return new self(
             id: $id,
             name: trim($name),
-            isActive: $isActive,
             sortOrder: $sortOrder,
         );
     }
@@ -80,11 +75,6 @@ final class FilterTag
     public function name(): string
     {
         return $this->name;
-    }
-
-    public function isActive(): bool
-    {
-        return $this->isActive;
     }
 
     public function sortOrder(): int

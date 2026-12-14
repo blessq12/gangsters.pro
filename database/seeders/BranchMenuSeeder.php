@@ -66,7 +66,6 @@ class BranchMenuSeeder extends Seeder
                     'size_code' => isset($row['size_code']) && trim((string) $row['size_code']) !== ''
                         ? trim((string) $row['size_code'])
                         : null,
-                    'is_available' => (bool) ($row['is_available'] ?? true),
                     'price_kopecks' => (int) $row['price_kopecks'],
                     'created_at' => $row['created_at'] ?? now(),
                     'updated_at' => $row['updated_at'] ?? now(),
@@ -112,7 +111,6 @@ class BranchMenuSeeder extends Seeder
                         'set_id' => $globalId,
                     ],
                     [
-                        'is_available' => (bool) ($row['is_available'] ?? true),
                         'price_kopecks' => (int) ($row['price_kopecks'] ?? 0),
                         'created_at' => $row['created_at'] ?? now(),
                         'updated_at' => $row['updated_at'] ?? now(),

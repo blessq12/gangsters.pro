@@ -27,7 +27,6 @@ final class ReorderFilterTagsUseCase
             $tag = FilterTag::restore(
                 id: $existing->id(),
                 name: $existing->name(),
-                isActive: $existing->isActive(),
                 sortOrder: $order,
             );
             $this->tags->save($tag);

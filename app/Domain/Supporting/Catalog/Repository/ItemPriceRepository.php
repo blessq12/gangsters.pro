@@ -14,11 +14,6 @@ interface ItemPriceRepository
     /**
      * @return list<ItemPrice>
      */
-    public function listAvailable(): array;
-
-    /**
-     * @return list<ItemPrice>
-     */
     public function listByProduct(int $productId): array;
 
     public function findOffer(int $productId, ?string $sizeCode): ?ItemPrice;

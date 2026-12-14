@@ -31,18 +31,6 @@ final class EloquentFilterTagRepository implements FilterTagRepository
             ->all();
     }
 
-    public function listActive(): array
-    {
-        return FilterTagModel::query()
-            ->where('is_active', true)
-            ->orderBy('sort_order')
-            ->orderBy('id')
-            ->get()
-            ->map(fn (FilterTagModel $row): FilterTag => $this->mapper->toDomain($row))
-            ->values()
-            ->all();
-    }
-
     public function findByNameIgnoreCase(string $name, ?int $exceptId = null): ?FilterTag
     {
         $query = FilterTagModel::query()

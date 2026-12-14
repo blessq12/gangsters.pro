@@ -20,7 +20,6 @@ final class SaveFilterTagUseCase
         ?int $id,
         string $name,
         int $sortOrder,
-        bool $isActive,
     ): array {
         $name = trim($name);
         if ($name === '') {
@@ -33,12 +32,12 @@ final class SaveFilterTagUseCase
         }
 
         if ($id === null) {
-            $tag = FilterTag::create($name, $isActive, $sortOrder);
+            $tag = FilterTag::create($name, $sortOrder);
         } else {
             if ($this->tags->findById($id) === null) {
                 throw new \InvalidArgumentException('Тег не найден.');
             }
-            $tag = FilterTag::restore($id, $name, $isActive, $sortOrder);
+            $tag = FilterTag::restore($id, $name, $sortOrder);
         }
         $this->tags->save($tag);
 

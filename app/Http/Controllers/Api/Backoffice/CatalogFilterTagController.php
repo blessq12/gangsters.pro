@@ -82,7 +82,6 @@ final class CatalogFilterTagController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],
-            'is_active' => ['sometimes', 'boolean'],
         ]);
 
         try {
@@ -90,7 +89,6 @@ final class CatalogFilterTagController extends Controller
                 id: $id,
                 name: (string) $validated['name'],
                 sortOrder: (int) ($validated['sort_order'] ?? 0),
-                isActive: (bool) ($validated['is_active'] ?? true),
             ), $id === null ? 201 : 200);
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);

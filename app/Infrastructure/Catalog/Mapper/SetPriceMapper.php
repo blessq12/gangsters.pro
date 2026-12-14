@@ -11,7 +11,6 @@ final class SetPriceMapper
     {
         return new SetPrice(
             setId: (int) $row->set_id,
-            isAvailable: (bool) $row->is_available,
             priceKopecks: (int) $row->price_kopecks,
             id: (int) $row->id,
         );

@@ -42,7 +42,6 @@ final class ListSetsWithPricesUseCase
         foreach ($all as $set) {
             $row = $this->presenter->set($set);
             $price = $this->prices->find($set->id());
-            $row['is_available'] = $price?->isAvailable() ?? false;
             $row['price_kopecks'] = $price?->priceKopecks() ?? 0;
             $row['price_rubles'] = intdiv($price?->priceKopecks() ?? 0, 100);
             $row['has_price'] = $price !== null;

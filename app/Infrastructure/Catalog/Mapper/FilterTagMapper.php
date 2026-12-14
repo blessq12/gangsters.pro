@@ -12,19 +12,17 @@ final class FilterTagMapper
         return FilterTag::restore(
             id: (int) $row->id,
             name: (string) $row->name,
-            isActive: (bool) $row->is_active,
             sortOrder: (int) $row->sort_order,
         );
     }
 
     /**
-     * @return array{name: string, is_active: bool, sort_order: int}
+     * @return array{name: string, sort_order: int}
      */
     public function toPersistence(FilterTag $tag): array
     {
         return [
             'name' => $tag->name(),
-            'is_active' => $tag->isActive(),
             'sort_order' => $tag->sortOrder(),
         ];
     }

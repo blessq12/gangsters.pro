@@ -11,7 +11,6 @@ final class ItemPriceMapper
     {
         return new ItemPrice(
             productId: (int) $row->product_id,
-            isAvailable: (bool) $row->is_available,
             priceKopecks: (int) $row->price_kopecks,
             id: (int) $row->id,
             sizeCode: $row->size_code !== null ? (string) $row->size_code : null,

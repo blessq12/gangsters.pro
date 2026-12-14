@@ -21,7 +21,6 @@ final class SaveItemPriceUseCase
      */
     public function execute(
         int $productId,
-        bool $isAvailable,
         int $priceKopecks,
         ?string $sizeCode,
     ): array {
@@ -49,7 +48,6 @@ final class SaveItemPriceUseCase
 
         $saved = $this->prices->upsert(new ItemPrice(
             productId: $productId,
-            isAvailable: $isAvailable,
             priceKopecks: $priceKopecks,
             id: null,
             sizeCode: $normalized,

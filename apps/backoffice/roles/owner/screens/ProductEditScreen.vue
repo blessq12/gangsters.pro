@@ -58,14 +58,14 @@ const allProducts = ref([]);
 /** @type {import('vue').Ref<number[]>} */
 const relatedProductIds = ref([]);
 const addRelatedId = ref("");
-/** @type {import('vue').Ref<Array<{ id: number, name: string, is_active?: boolean }>>} */
+/** @type {import('vue').Ref<Array<{ id: number, name: string }>>} */
 const filterTagsDictionary = ref([]);
 /** @type {import('vue').Ref<number[]>} */
 const filterTagIds = ref([]);
 const filterTagsOpen = ref(false);
 const filterTagsBusy = ref(false);
 const filterTagsRoot = ref(/** @type {HTMLElement|null} */ (null));
-/** @type {import('vue').Ref<Array<{ sizeCode: string|null, label: string, isAvailable: boolean, priceRubles: string }>>} */
+/** @type {import('vue').Ref<Array<{ sizeCode: string|null, label: string, priceRubles: string }>>} */
 const priceRows = ref([]);
 const fieldErrors = reactive({});
 const form = reactive({
@@ -341,7 +341,6 @@ function syncPriceRowsFromGrid(entries) {
             {
                 sizeCode: null,
                 label: "Цена",
-                isAvailable: entry ? Boolean(entry.is_available) : false,
                 priceRubles: entry ? kopecksToRubles(entry.price_kopecks) : "",
             },
         ];
@@ -353,7 +352,6 @@ function syncPriceRowsFromGrid(entries) {
         return {
             sizeCode: code,
             label: String(size.label || code),
-            isAvailable: entry ? Boolean(entry.is_available) : false,
             priceRubles: entry ? kopecksToRubles(entry.price_kopecks) : "",
         };
     });
@@ -415,14 +413,13 @@ async function syncPrices(id) {
     for (const row of priceRows.value) {
         const priceKopecks = rublesToKopecks(row.priceRubles);
         if (priceKopecks === null) {
-            if (!row.isAvailable && row.priceRubles === "") {
+            if (row.priceRubles === "") {
                 await deleteItemPrice(id, { size_code: row.sizeCode });
                 continue;
             }
             throw new Error(`Укажи цену для «${row.label}»`);
         }
         await saveItemPrice(id, {
-            is_available: Boolean(row.isAvailable),
             price_kopecks: priceKopecks,
             size_code: row.sizeCode,
         });
@@ -790,7 +787,7 @@ onBeforeUnmount(() => {
 
                 <UiCard title="Цены">
                     <p class="mb-3 text-sm text-bo-muted">
-                        Пустая цена + выкл — позиция убирается.
+                        Пустая цена — позиция убирается.
                     </p>
                     <ul class="divide-y divide-bo-border border border-bo-border">
                         <li
@@ -800,11 +797,6 @@ onBeforeUnmount(() => {
                         >
                             <div class="text-sm text-bo-fg">{{ row.label }}</div>
                             <UiInput v-model="row.priceRubles" type="number" placeholder="₽" />
-                            <UiToggle
-                                v-model="row.isAvailable"
-                                label-on="В продаже"
-                                label-off="Скрыта"
-                            />
                         </li>
                     </ul>
                 </UiCard>

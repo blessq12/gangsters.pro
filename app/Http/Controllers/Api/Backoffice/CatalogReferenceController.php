@@ -113,7 +113,6 @@ final class CatalogReferenceController extends Controller
             $images->listBySetId($set->id()),
         );
         $price = $prices->find($set->id());
-        $row['is_available'] = $price?->isAvailable() ?? false;
         $row['price_kopecks'] = $price?->priceKopecks() ?? 0;
         $row['has_price'] = $price !== null;
 
@@ -210,14 +209,12 @@ final class CatalogReferenceController extends Controller
     public function upsertSetPrice(int $id, Request $request, SaveSetPriceUseCase $useCase): JsonResponse
     {
         $validated = $request->validate([
-            'is_available' => ['required', 'boolean'],
             'price_kopecks' => ['required', 'integer', 'min:0'],
         ]);
 
         try {
             return response()->json($useCase->execute(
                 setId: $id,
-                isAvailable: (bool) $validated['is_available'],
                 priceKopecks: (int) $validated['price_kopecks'],
             ));
         } catch (InvalidArgumentException $exception) {

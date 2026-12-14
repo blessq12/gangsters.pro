@@ -8,7 +8,6 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property int $set_id
- * @property bool $is_available
  * @property int $price_kopecks
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -22,7 +21,6 @@ final class SetPriceModel extends Model
      */
     protected $fillable = [
         'set_id',
-        'is_available',
         'price_kopecks',
     ];
 
@@ -31,7 +29,6 @@ final class SetPriceModel extends Model
      */
     protected $casts = [
         'set_id' => 'integer',
-        'is_available' => 'boolean',
         'price_kopecks' => 'integer',
     ];
 }

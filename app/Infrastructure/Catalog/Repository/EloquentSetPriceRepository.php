@@ -48,22 +48,11 @@ final class EloquentSetPriceRepository implements SetPriceRepository
             ->all();
     }
 
-    public function listAvailable(): array
-    {
-        return SetPriceModel::query()
-            ->where('is_available', true)
-            ->orderBy('set_id')
-            ->get()
-            ->map(fn (SetPriceModel $row) => $this->mapper->toDomain($row))
-            ->all();
-    }
-
     public function save(SetPrice $price): void
     {
         SetPriceModel::query()->updateOrCreate(
             ['set_id' => $price->setId()],
             [
-                'is_available' => $price->isAvailable(),
                 'price_kopecks' => $price->priceKopecks(),
             ],
         );

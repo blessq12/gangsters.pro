@@ -15,7 +15,6 @@ final class CatalogPricePresenter
         return [
             'catalog_item_id' => $item->productId(),
             'size_code' => $item->sizeCode(),
-            'is_available' => $item->isAvailable(),
             'price_kopecks' => $item->priceKopecks(),
             'price_rubles' => intdiv($item->priceKopecks(), 100),
         ];
@@ -28,7 +27,6 @@ final class CatalogPricePresenter
     {
         return [
             'set_id' => $price->setId(),
-            'is_available' => $price->isAvailable(),
             'price_kopecks' => $price->priceKopecks(),
             'price_rubles' => intdiv($price->priceKopecks(), 100),
         ];

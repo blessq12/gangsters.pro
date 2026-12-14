@@ -9,7 +9,6 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $product_id
  * @property string|null $size_code
- * @property bool $is_available
  * @property int $price_kopecks
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -24,7 +23,6 @@ final class ItemPriceModel extends Model
     protected $fillable = [
         'product_id',
         'size_code',
-        'is_available',
         'price_kopecks',
     ];
 
@@ -33,7 +31,6 @@ final class ItemPriceModel extends Model
      */
     protected $casts = [
         'product_id' => 'integer',
-        'is_available' => 'boolean',
         'price_kopecks' => 'integer',
     ];
 }

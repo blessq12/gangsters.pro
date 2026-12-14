@@ -3,14 +3,13 @@
 namespace App\Domain\Supporting\Catalog\Entity;
 
 /**
- * Цена товара в каталоге: (product[, size_code]).
+ * Цена товара в каталоге: (product[, size_code]) → сумма.
  * Без сетки — size_code = null. Не колонка на CAT_items / CAT_item_sizes.
  */
 final class ItemPrice
 {
     public function __construct(
         private readonly int $productId,
-        private readonly bool $isAvailable,
         private readonly int $priceKopecks,
         private readonly ?int $id = null,
         private readonly ?string $sizeCode = null,
@@ -39,11 +38,6 @@ final class ItemPrice
     public function sizeCode(): ?string
     {
         return $this->sizeCode !== null ? trim($this->sizeCode) : null;
-    }
-
-    public function isAvailable(): bool
-    {
-        return $this->isAvailable;
     }
 
     public function priceKopecks(): int

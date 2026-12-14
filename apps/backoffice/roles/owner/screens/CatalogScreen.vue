@@ -55,7 +55,7 @@ const filterTagsDictionary = ref([]);
 const priceOpenId = ref(null);
 /** @type {import('vue').Ref<number|null>} */
 const tagsOpenId = ref(null);
-/** @type {Record<number, Array<{ sizeCode: string|null, label: string, isAvailable: boolean, priceRubles: string }>>} */
+/** @type {Record<number, Array<{ sizeCode: string|null, label: string, priceRubles: string }>>} */
 const priceDraftById = reactive({});
 /** @type {Record<number, boolean>} */
 const priceBusyById = reactive({});
@@ -152,7 +152,6 @@ function buildPriceDraft(row) {
             {
                 sizeCode: null,
                 label: "Цена",
-                isAvailable: entry ? Boolean(entry.is_available) : true,
                 priceRubles: entry ? kopecksToRubles(entry.price_kopecks) : "",
             },
         ];
@@ -163,7 +162,6 @@ function buildPriceDraft(row) {
         return {
             sizeCode: code,
             label: String(size.label || code),
-            isAvailable: entry ? Boolean(entry.is_available) : true,
             priceRubles: entry ? kopecksToRubles(entry.price_kopecks) : "",
         };
     });
@@ -216,7 +214,6 @@ async function savePriceDraft(row) {
                 throw new Error(`Укажи цену для «${entry.label}»`);
             }
             const payload = await saveItemPrice(id, {
-                is_available: Boolean(entry.isAvailable),
                 price_kopecks: priceKopecks,
                 size_code: entry.sizeCode,
             });
@@ -225,7 +222,6 @@ async function savePriceDraft(row) {
         row.prices = saved.map((payload) => ({
             catalog_item_id: Number(payload?.catalog_item_id ?? id),
             size_code: payload?.size_code ?? null,
-            is_available: Boolean(payload?.is_available),
             price_kopecks: Number(payload?.price_kopecks ?? 0),
             price_rubles: Number(
                 payload?.price_rubles ?? Math.trunc(Number(payload?.price_kopecks ?? 0) / 100),

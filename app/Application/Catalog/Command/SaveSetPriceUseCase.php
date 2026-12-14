@@ -18,13 +18,13 @@ final class SaveSetPriceUseCase
     /**
      * @return array<string, mixed>
      */
-    public function execute(int $setId, bool $isAvailable, int $priceKopecks): array
+    public function execute(int $setId, int $priceKopecks): array
     {
         if ($this->sets->findById($setId) === null) {
             throw new \InvalidArgumentException('Набор не найден.');
         }
 
-        $price = new SetPrice($setId, $isAvailable, $priceKopecks);
+        $price = new SetPrice($setId, $priceKopecks);
         $this->prices->save($price);
 
         $saved = $this->prices->find($setId);

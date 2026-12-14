@@ -94,7 +94,6 @@ final class CatalogDataCloner
                     ]);
                     DB::table('CAT_set_prices')->insert([
                         'set_id' => $id,
-                        'is_available' => (string) $product->status === 'active',
                         'price_kopecks' => $this->rublesToKopecks($product->price),
                         'created_at' => $product->created_at,
                         'updated_at' => $product->updated_at,
@@ -134,7 +133,6 @@ final class CatalogDataCloner
                     DB::table('CAT_item_prices')->insert([
                         'product_id' => $id,
                         'size_code' => null,
-                        'is_available' => (string) $product->status === 'active',
                         'price_kopecks' => $this->rublesToKopecks($product->price),
                         'created_at' => $product->created_at,
                         'updated_at' => $product->updated_at,

@@ -37,7 +37,7 @@ const deleteTarget = ref(null);
 const priceOpenId = ref(null);
 /** @type {import('vue').Ref<number|null>} */
 const linesOpenId = ref(null);
-/** @type {Record<number, { priceRubles: string, isAvailable: boolean }>} */
+/** @type {Record<number, { priceRubles: string }>} */
 const priceDraftById = reactive({});
 /** @type {Record<number, boolean>} */
 const priceBusyById = reactive({});
@@ -195,7 +195,6 @@ function togglePriceDropdown(row) {
     }
     priceDraftById[id] = {
         priceRubles: row.has_price ? kopecksToRubles(row.price_kopecks) : "",
-        isAvailable: row.has_price ? Boolean(row.is_available) : true,
     };
     priceOpenId.value = id;
 }
@@ -229,11 +228,9 @@ async function savePriceDraft(row) {
     priceBusyById[id] = true;
     try {
         const saved = await saveSetPrice(id, {
-            is_available: Boolean(draft.isAvailable),
             price_kopecks: priceKopecks,
         });
         row.has_price = true;
-        row.is_available = Boolean(saved?.is_available ?? draft.isAvailable);
         row.price_kopecks = Number(saved?.price_kopecks ?? priceKopecks);
         row.price_rubles = Number(
             saved?.price_rubles ?? Math.trunc(Number(saved?.price_kopecks ?? priceKopecks) / 100),

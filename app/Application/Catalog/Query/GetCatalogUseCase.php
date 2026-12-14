@@ -54,8 +54,8 @@ final class GetCatalogUseCase
     {
         $this->branches->assertBranchActive($branchId);
 
-        $pricesByProductId = $this->indexPrices($this->itemPrices->listAvailable());
-        $offerBySetId = $this->indexSetPrices($this->setPrices->listAvailable());
+        $pricesByProductId = $this->indexPrices($this->itemPrices->listAll());
+        $offerBySetId = $this->indexSetPrices($this->setPrices->listAll());
 
         $menuCategories = [];
         $accompanying = [];
@@ -162,7 +162,7 @@ final class GetCatalogUseCase
         }
 
         $out = [];
-        foreach ($this->filterTags->listActive() as $tag) {
+        foreach ($this->filterTags->listAll() as $tag) {
             if (! $tag instanceof FilterTag || ! isset($usedIds[$tag->id()])) {
                 continue;
             }
@@ -250,7 +250,6 @@ final class GetCatalogUseCase
                     || ! $set->isActive()
                     || ! $set->isOnVitrine()
                     || $set->lines() === []
-                    || ! $offer->isAvailable()
                 ) {
                     continue;
                 }
@@ -411,7 +410,7 @@ final class GetCatalogUseCase
             }
             $code = (string) ($size['code'] ?? '');
             $offer = $offerByCode[$code] ?? null;
-            if ($offer === null || ! $offer->isAvailable()) {
+            if ($offer === null) {
                 continue;
             }
             $sizes[] = [

@@ -19,11 +19,6 @@ interface SetPriceRepository
      */
     public function listAll(): array;
 
-    /**
-     * @return list<SetPrice>
-     */
-    public function listAvailable(): array;
-
     public function save(SetPrice $price): void;
 
     public function delete(int $setId): void;

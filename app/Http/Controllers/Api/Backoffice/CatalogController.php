@@ -154,7 +154,6 @@ final class CatalogController extends Controller
         SaveItemPriceUseCase $useCase,
     ): JsonResponse {
         $validated = $request->validate([
-            'is_available' => ['required', 'boolean'],
             'price_kopecks' => ['required', 'integer', 'min:0'],
             'size_code' => ['sometimes', 'nullable', 'string', 'max:64'],
         ]);
@@ -162,7 +161,6 @@ final class CatalogController extends Controller
         try {
             return response()->json($useCase->execute(
                 productId: $id,
-                isAvailable: (bool) $validated['is_available'],
                 priceKopecks: (int) $validated['price_kopecks'],
                 sizeCode: isset($validated['size_code']) ? (string) $validated['size_code'] : null,
             ));

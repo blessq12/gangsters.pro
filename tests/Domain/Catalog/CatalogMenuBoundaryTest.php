@@ -23,7 +23,7 @@ final class CatalogMenuBoundaryTest extends TestCase
         $this->assertTrue($category->isOnVitrine());
     }
 
-    public function test_set_composition_in_catalog_price_only_availability(): void
+    public function test_set_composition_in_catalog_price_only_amount(): void
     {
         $set = Set::create(
             name: 'Комбо',
@@ -35,14 +35,12 @@ final class CatalogMenuBoundaryTest extends TestCase
 
         $price = new SetPrice(
             setId: $set->id(),
-            isAvailable: true,
             priceKopecks: 99_00,
         );
 
         $this->assertCount(2, $set->lines());
         $this->assertSame(10, $set->lines()[0]->productId());
         $this->assertSame(9900, $price->priceKopecks());
-        $this->assertTrue($price->isAvailable());
         $this->assertSame(5, $price->setId());
     }
 
@@ -50,7 +48,6 @@ final class CatalogMenuBoundaryTest extends TestCase
     {
         $price = new ItemPrice(
             productId: 7,
-            isAvailable: true,
             priceKopecks: 450_00,
             sizeCode: 'std',
         );

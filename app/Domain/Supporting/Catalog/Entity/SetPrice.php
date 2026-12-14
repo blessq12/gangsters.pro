@@ -3,13 +3,12 @@
 namespace App\Domain\Supporting\Catalog\Entity;
 
 /**
- * Цена набора в каталоге. Не колонка на CAT_sets.
+ * Цена набора в каталоге: set → сумма. Не колонка на CAT_sets.
  */
 final class SetPrice
 {
     public function __construct(
         private readonly int $setId,
-        private readonly bool $isAvailable,
         private readonly int $priceKopecks,
         private readonly ?int $id = null,
     ) {
@@ -29,11 +28,6 @@ final class SetPrice
     public function setId(): int
     {
         return $this->setId;
-    }
-
-    public function isAvailable(): bool
-    {
-        return $this->isAvailable;
     }
 
     public function priceKopecks(): int
