@@ -5,6 +5,7 @@ import { computed, ref, watch } from "vue";
  * @param {{
  *   perPage?: number,
  *   getHaystack?: (row: any) => string,
+ *   matches?: (row: any) => boolean,
  * }} [options]
  */
 export function useClientList(options = {}) {
@@ -13,6 +14,8 @@ export function useClientList(options = {}) {
         typeof options.getHaystack === "function"
             ? options.getHaystack
             : (row) => String(row?.name ?? row?.label ?? row?.code ?? "");
+    const matchesExtra =
+        typeof options.matches === "function" ? options.matches : () => true;
 
     const allItems = ref([]);
     const searchQuery = ref("");
@@ -22,10 +25,15 @@ export function useClientList(options = {}) {
 
     const filteredItems = computed(() => {
         const q = normalizedQuery.value;
-        if (q === "") {
-            return allItems.value;
-        }
-        return allItems.value.filter((row) => getHaystack(row).toLowerCase().includes(q));
+        return allItems.value.filter((row) => {
+            if (!matchesExtra(row)) {
+                return false;
+            }
+            if (q === "") {
+                return true;
+            }
+            return getHaystack(row).toLowerCase().includes(q);
+        });
     });
 
     const total = computed(() => filteredItems.value.length);

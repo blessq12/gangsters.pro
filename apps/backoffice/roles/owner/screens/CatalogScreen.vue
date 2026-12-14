@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import {
     deleteProduct,
@@ -38,9 +38,16 @@ const router = useRouter();
 const toast = useToast();
 const catalogApi = useApi();
 const deleteApi = useApi();
-const { searchQuery, page, perPage, total, pageItems, setItems } = useClientList({
+
+/** @type {import('vue').Ref<string[]>} */
+const selectedFlagKeys = ref([]);
+/** @type {import('vue').Ref<number[]>} */
+const selectedTagIds = ref([]);
+
+const { searchQuery, page, perPage, total, pageItems, setItems, resetPage } = useClientList({
     perPage: 20,
     getHaystack: (row) => `${row.name ?? ""} ${row.sku ?? ""} ${row.id ?? ""}`,
+    matches: (row) => productMatchesListingFilters(row),
 });
 
 const confirmOpen = ref(false);
@@ -50,6 +57,70 @@ const deleteTarget = ref(null);
 const flagsBusyById = reactive({});
 /** @type {import('vue').Ref<Array<{ id: number, name: string }>>} */
 const filterTagsDictionary = ref([]);
+
+const hasListingFilters = computed(
+    () => selectedFlagKeys.value.length > 0 || selectedTagIds.value.length > 0,
+);
+
+/**
+ * AND по выбранным флагам и тегам.
+ * @param {Record<string, unknown>} row
+ */
+function productMatchesListingFilters(row) {
+    for (const key of selectedFlagKeys.value) {
+        if (!row?.[key]) {
+            return false;
+        }
+    }
+    const tagIds = Array.isArray(row?.filter_tag_ids) ? row.filter_tag_ids.map(Number) : [];
+    for (const tagId of selectedTagIds.value) {
+        if (!tagIds.includes(Number(tagId))) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/** @param {string} key */
+function isFlagFilterOn(key) {
+    return selectedFlagKeys.value.includes(key);
+}
+
+/** @param {number|string} tagId */
+function isTagFilterOn(tagId) {
+    return selectedTagIds.value.includes(Number(tagId));
+}
+
+/** @param {string} key */
+function toggleFlagFilter(key) {
+    if (isFlagFilterOn(key)) {
+        selectedFlagKeys.value = selectedFlagKeys.value.filter((item) => item !== key);
+        return;
+    }
+    selectedFlagKeys.value = [...selectedFlagKeys.value, key];
+}
+
+/** @param {number|string} tagId */
+function toggleTagFilter(tagId) {
+    const id = Number(tagId);
+    if (!Number.isFinite(id) || id < 1) {
+        return;
+    }
+    if (isTagFilterOn(id)) {
+        selectedTagIds.value = selectedTagIds.value.filter((item) => item !== id);
+        return;
+    }
+    selectedTagIds.value = [...selectedTagIds.value, id];
+}
+
+function clearListingFilters() {
+    selectedFlagKeys.value = [];
+    selectedTagIds.value = [];
+}
+
+watch([selectedFlagKeys, selectedTagIds], () => {
+    resetPage();
+});
 /** @type {import('vue').Ref<number|null>} */
 const priceOpenId = ref(null);
 /** @type {import('vue').Ref<number|null>} */
@@ -411,12 +482,52 @@ onBeforeUnmount(() => {
                 <UiButton @click="openCreate">+ Товар</UiButton>
             </template>
 
-            <div class="mb-4 max-w-md">
-                <UiInput
-                    v-model="searchQuery"
-                    type="search"
-                    placeholder="Поиск по названию или артикулу"
-                />
+            <div class="mb-4 space-y-3">
+                <div class="max-w-md">
+                    <UiInput
+                        v-model="searchQuery"
+                        type="search"
+                        placeholder="Поиск по названию или артикулу"
+                    />
+                </div>
+                <div class="space-y-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs text-bo-muted">Свойства</span>
+                        <button
+                            v-for="chip in FLAG_CHIPS"
+                            :key="`filter-flag-${chip.key}`"
+                            type="button"
+                            class="inline-flex h-7 items-center border px-2 text-[11px] font-medium transition-colors"
+                            :class="flagChipClass(isFlagFilterOn(chip.key))"
+                            :aria-pressed="isFlagFilterOn(chip.key) ? 'true' : 'false'"
+                            @click="toggleFlagFilter(chip.key)"
+                        >
+                            {{ chip.label }}
+                        </button>
+                    </div>
+                    <div v-if="filterTagsDictionary.length > 0" class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs text-bo-muted">Теги</span>
+                        <button
+                            v-for="tag in filterTagsDictionary"
+                            :key="`filter-tag-${tag.id}`"
+                            type="button"
+                            class="inline-flex h-7 items-center border px-2 text-[11px] font-medium transition-colors"
+                            :class="flagChipClass(isTagFilterOn(tag.id))"
+                            :aria-pressed="isTagFilterOn(tag.id) ? 'true' : 'false'"
+                            @click="toggleTagFilter(tag.id)"
+                        >
+                            {{ tag.name }}
+                        </button>
+                    </div>
+                    <button
+                        v-if="hasListingFilters"
+                        type="button"
+                        class="text-xs text-bo-muted underline-offset-2 hover:text-bo-fg hover:underline"
+                        @click="clearListingFilters"
+                    >
+                        Сбросить фильтры
+                    </button>
+                </div>
             </div>
 
             <UiTable
