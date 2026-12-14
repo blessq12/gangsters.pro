@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import {
     deleteProduct,
+    listFilterTags,
+    replaceProductFilterTags,
     saveItemPrice,
     updateProductActive,
     updateProductFlags,
@@ -47,18 +49,26 @@ const confirmOpen = ref(false);
 const deleteTarget = ref(null);
 /** @type {Record<number, boolean>} */
 const flagsBusyById = reactive({});
+/** @type {import('vue').Ref<Array<{ id: number, name: string }>>} */
+const filterTagsDictionary = ref([]);
 /** @type {import('vue').Ref<number|null>} */
 const priceOpenId = ref(null);
+/** @type {import('vue').Ref<number|null>} */
+const tagsOpenId = ref(null);
 /** @type {Record<number, Array<{ sizeCode: string|null, label: string, isAvailable: boolean, priceRubles: string }>>} */
 const priceDraftById = reactive({});
 /** @type {Record<number, boolean>} */
 const priceBusyById = reactive({});
+/** @type {Record<number, boolean>} */
+const tagsBusyById = reactive({});
 const priceRootEls = reactive(/** @type {Record<number, HTMLElement|null>} */ ({}));
+const tagsRootEls = reactive(/** @type {Record<number, HTMLElement|null>} */ ({}));
 
 const columns = [
     { key: "thumb", label: "", width: "56px" },
     { key: "name", label: "Название" },
     { key: "price", label: "Цена", width: "140px" },
+    { key: "tags", label: "Теги", width: "120px" },
     { key: "flags", label: "Свойства", width: "280px" },
     { key: "sizes", label: "Размеры", width: "100px" },
     { key: "status", label: "Статус", width: "110px" },
@@ -112,6 +122,23 @@ function priceSummary(row) {
 /**
  * @param {Record<string, unknown>} row
  */
+function tagsSummary(row) {
+    const ids = Array.isArray(row?.filter_tag_ids) ? row.filter_tag_ids : [];
+    return ids.length > 0 ? `${ids.length}` : "—";
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ * @param {number} tagId
+ */
+function rowHasTag(row, tagId) {
+    const ids = Array.isArray(row?.filter_tag_ids) ? row.filter_tag_ids : [];
+    return ids.some((id) => Number(id) === Number(tagId));
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ */
 function buildPriceDraft(row) {
     const prices = Array.isArray(row?.prices) ? row.prices : [];
     const grid = Array.isArray(row?.size_grid)
@@ -125,7 +152,7 @@ function buildPriceDraft(row) {
             {
                 sizeCode: null,
                 label: "Цена",
-                isAvailable: entry ? Boolean(entry.is_available) : false,
+                isAvailable: entry ? Boolean(entry.is_available) : true,
                 priceRubles: entry ? kopecksToRubles(entry.price_kopecks) : "",
             },
         ];
@@ -136,7 +163,7 @@ function buildPriceDraft(row) {
         return {
             sizeCode: code,
             label: String(size.label || code),
-            isAvailable: entry ? Boolean(entry.is_available) : false,
+            isAvailable: entry ? Boolean(entry.is_available) : true,
             priceRubles: entry ? kopecksToRubles(entry.price_kopecks) : "",
         };
     });
@@ -150,12 +177,25 @@ function togglePriceDropdown(row) {
     if (!Number.isFinite(id) || id < 1) {
         return;
     }
+    tagsOpenId.value = null;
     if (priceOpenId.value === id) {
         priceOpenId.value = null;
         return;
     }
     priceDraftById[id] = buildPriceDraft(row);
     priceOpenId.value = id;
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ */
+function toggleTagsDropdown(row) {
+    const id = Number(row.id);
+    if (!Number.isFinite(id) || id < 1) {
+        return;
+    }
+    priceOpenId.value = null;
+    tagsOpenId.value = tagsOpenId.value === id ? null : id;
 }
 
 /**
@@ -201,17 +241,57 @@ async function savePriceDraft(row) {
 }
 
 /**
+ * @param {Record<string, unknown>} row
+ * @param {number} tagId
+ */
+async function toggleRowTag(row, tagId) {
+    const id = Number(row.id);
+    const tag = Number(tagId);
+    if (!Number.isFinite(id) || id < 1 || !Number.isFinite(tag) || tag < 1 || tagsBusyById[id]) {
+        return;
+    }
+    const previous = Array.isArray(row.filter_tag_ids)
+        ? row.filter_tag_ids.map(Number).filter((value) => value > 0)
+        : [];
+    const next = previous.includes(tag)
+        ? previous.filter((value) => value !== tag)
+        : [...previous, tag];
+    row.filter_tag_ids = next;
+    tagsBusyById[id] = true;
+    try {
+        const saved = await replaceProductFilterTags(id, { filter_tag_ids: next });
+        row.filter_tag_ids = Array.isArray(saved?.filter_tag_ids)
+            ? saved.filter_tag_ids.map(Number).filter((value) => value > 0)
+            : next;
+    } catch (err) {
+        row.filter_tag_ids = previous;
+        toast.error(err instanceof Error ? err.message : "Не удалось сохранить теги");
+    } finally {
+        delete tagsBusyById[id];
+    }
+}
+
+/**
  * @param {MouseEvent} event
  */
 function onDocumentClick(event) {
-    const openId = priceOpenId.value;
-    if (openId == null) {
+    const target = event.target;
+    if (!(target instanceof Node)) {
         return;
     }
-    const root = priceRootEls[openId];
-    const target = event.target;
-    if (root instanceof HTMLElement && target instanceof Node && !root.contains(target)) {
-        priceOpenId.value = null;
+    const openPriceId = priceOpenId.value;
+    if (openPriceId != null) {
+        const root = priceRootEls[openPriceId];
+        if (root instanceof HTMLElement && !root.contains(target)) {
+            priceOpenId.value = null;
+        }
+    }
+    const openTagsId = tagsOpenId.value;
+    if (openTagsId != null) {
+        const root = tagsRootEls[openTagsId];
+        if (root instanceof HTMLElement && !root.contains(target)) {
+            tagsOpenId.value = null;
+        }
     }
 }
 
@@ -300,8 +380,11 @@ async function toggleFlagChip(row, key) {
 
 async function load() {
     try {
-        const items = await catalogApi.run(() => fetchAllProducts());
+        const [items, tagsPayload] = await catalogApi.run(() =>
+            Promise.all([fetchAllProducts(), listFilterTags()]),
+        );
         setItems(items);
+        filterTagsDictionary.value = Array.isArray(tagsPayload?.items) ? tagsPayload.items : [];
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить каталог");
     }
@@ -404,7 +487,7 @@ onBeforeUnmount(() => {
                         </button>
                         <div
                             v-if="priceOpenId === Number(row.id)"
-                            class="absolute left-0 z-40 mt-2 w-64 border border-bo-border bg-bo-elevated p-3 shadow-bo-lg"
+                            class="absolute left-0 z-40 mt-2 w-56 border border-bo-border bg-bo-elevated p-3 shadow-bo-lg"
                         >
                             <div class="space-y-2">
                                 <div
@@ -412,17 +495,7 @@ onBeforeUnmount(() => {
                                     :key="`${entry.sizeCode ?? 'base'}-${index}`"
                                     class="space-y-1"
                                 >
-                                    <div class="flex items-center justify-between gap-2">
-                                        <span class="text-xs text-bo-muted">{{ entry.label }}</span>
-                                        <button
-                                            type="button"
-                                            class="inline-flex h-6 items-center border px-2 text-[11px]"
-                                            :class="flagChipClass(entry.isAvailable)"
-                                            @click="entry.isAvailable = !entry.isAvailable"
-                                        >
-                                            в продаже
-                                        </button>
-                                    </div>
+                                    <span class="text-xs text-bo-muted">{{ entry.label }}</span>
                                     <UiInput
                                         v-model="entry.priceRubles"
                                         type="number"
@@ -445,6 +518,46 @@ onBeforeUnmount(() => {
                                 >
                                     Сохранить
                                 </UiButton>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <template #cell-tags="{ row }">
+                    <div
+                        :ref="(el) => (tagsRootEls[Number(row.id)] = el)"
+                        class="relative"
+                        @click.stop
+                    >
+                        <button
+                            type="button"
+                            class="inline-flex h-7 items-center border border-bo-border bg-white/[0.04] px-2.5 text-xs text-bo-fg hover:border-bo-border-strong"
+                            :aria-expanded="tagsOpenId === Number(row.id)"
+                            @click="toggleTagsDropdown(row)"
+                        >
+                            Теги · {{ tagsSummary(row) }}
+                        </button>
+                        <div
+                            v-if="tagsOpenId === Number(row.id)"
+                            class="absolute left-0 z-40 mt-2 w-64 border border-bo-border bg-bo-elevated p-3 shadow-bo-lg"
+                        >
+                            <p
+                                v-if="filterTagsDictionary.length === 0"
+                                class="text-sm text-bo-muted"
+                            >
+                                Словарь пуст — вкладка «Теги».
+                            </p>
+                            <div v-else class="flex flex-wrap gap-1">
+                                <button
+                                    v-for="tag in filterTagsDictionary"
+                                    :key="tag.id"
+                                    type="button"
+                                    class="inline-flex h-7 items-center border px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                                    :class="flagChipClass(rowHasTag(row, tag.id))"
+                                    :disabled="tagsBusyById[Number(row.id)]"
+                                    @click="toggleRowTag(row, tag.id)"
+                                >
+                                    {{ tag.name }}
+                                </button>
                             </div>
                         </div>
                     </div>

@@ -8,12 +8,14 @@ use App\Application\Shared\PageParams;
 use App\Domain\Supporting\Catalog\Entity\ItemPrice;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\ItemPriceRepository;
+use App\Domain\Supporting\Catalog\Repository\ProductFilterTagRepository;
 
 final class ListAdminProductsUseCase
 {
     public function __construct(
         private readonly CatalogItemRepository $items,
         private readonly ItemPriceRepository $prices,
+        private readonly ProductFilterTagRepository $productFilterTags,
         private readonly CatalogPresenter $presenter,
         private readonly CatalogPricePresenter $pricePresenter,
     ) {}
@@ -35,6 +37,7 @@ final class ListAdminProductsUseCase
 
         $primaryImages = $this->items->findPrimaryImagesByItemIds($productIds);
         $pricesByProductId = $this->indexPrices($this->prices->listAll());
+        $tagsByProductId = $this->productFilterTags->listTagIdsByProductIds($productIds);
 
         $items = [];
         foreach ($products as $product) {
@@ -48,6 +51,7 @@ final class ListAdminProductsUseCase
                 fn (ItemPrice $offer): array => $this->pricePresenter->itemPrice($offer),
                 $offers,
             );
+            $row['filter_tag_ids'] = $tagsByProductId[$product->id()] ?? [];
             $items[] = $row;
         }
 

@@ -1,18 +1,27 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
-import { deleteCatalogSet, listCatalogSets, saveSetPrice } from "../../../../api/catalog.js";
+import {
+    deleteCatalogSet,
+    listCatalogSets,
+    saveSetPrice,
+    updateCatalogSet,
+} from "../../../../api/catalog.js";
 import { useApi } from "../../../../shell/composables/useApi.js";
 import { useClientList } from "../../../../shell/composables/useClientList.js";
 import { useToast } from "../../../../shell/composables/useToast.js";
 import ShellIcon from "../../../../shell/components/ShellIcon.vue";
-import UiBadge from "../../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../../shell/components/ui/UiCard.vue";
 import UiConfirmDialog from "../../../../shell/components/ui/UiConfirmDialog.vue";
 import UiInput from "../../../../shell/components/ui/UiInput.vue";
 import UiPagination from "../../../../shell/components/ui/UiPagination.vue";
 import UiTable from "../../../../shell/components/ui/UiTable.vue";
+
+const SET_FLAG_CHIPS = [
+    { key: "active", label: "активен" },
+    { key: "is_on_vitrine", label: "витрина" },
+];
 
 const router = useRouter();
 const toast = useToast();
@@ -32,6 +41,8 @@ const linesOpenId = ref(null);
 const priceDraftById = reactive({});
 /** @type {Record<number, boolean>} */
 const priceBusyById = reactive({});
+/** @type {Record<number, boolean>} */
+const flagsBusyById = reactive({});
 const priceRootEls = reactive(/** @type {Record<number, HTMLElement|null>} */ ({}));
 const linesRootEls = reactive(/** @type {Record<number, HTMLElement|null>} */ ({}));
 
@@ -39,8 +50,8 @@ const columns = [
     { key: "thumb", label: "", width: "56px" },
     { key: "name", label: "Название" },
     { key: "price", label: "Цена", width: "140px" },
+    { key: "flags", label: "Свойства", width: "180px" },
     { key: "lines", label: "Состав", width: "120px" },
-    { key: "status", label: "Статус", width: "110px" },
     { key: "actions", label: "", width: "112px" },
 ];
 
@@ -71,6 +82,17 @@ function chipClass(on) {
 
 /**
  * @param {Record<string, unknown>} row
+ * @param {string} key
+ */
+function setChipOn(row, key) {
+    if (key === "active") {
+        return row.status === "active";
+    }
+    return Boolean(row[key]);
+}
+
+/**
+ * @param {Record<string, unknown>} row
  */
 function priceSummary(row) {
     if (!row?.has_price) {
@@ -92,6 +114,75 @@ function lineLabel(line) {
 /**
  * @param {Record<string, unknown>} row
  */
+function buildSetUpdateBody(row, overrides = {}) {
+    const status =
+        overrides.status != null
+            ? overrides.status
+            : row.status === "active"
+              ? "active"
+              : "archived";
+    const isOnVitrine =
+        overrides.is_on_vitrine != null
+            ? Boolean(overrides.is_on_vitrine)
+            : Boolean(row.is_on_vitrine);
+    return {
+        name: String(row.name ?? "").trim(),
+        description:
+            row.description != null && String(row.description).trim() !== ""
+                ? String(row.description).trim()
+                : null,
+        status,
+        is_on_vitrine: isOnVitrine,
+        lines: (Array.isArray(row.lines) ? row.lines : []).map((line) => ({
+            catalog_item_id: Number(line.catalog_item_id),
+            quantity: Number(line.quantity),
+            size_code: line.size_code ?? null,
+        })),
+    };
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ * @param {string} key
+ */
+async function toggleSetChip(row, key) {
+    const id = Number(row.id);
+    if (!Number.isFinite(id) || id < 1 || flagsBusyById[id]) {
+        return;
+    }
+    if (!String(row.name ?? "").trim() || !Array.isArray(row.lines) || row.lines.length === 0) {
+        toast.error("Нельзя быстро править набор без имени и состава");
+        return;
+    }
+
+    const previousStatus = String(row.status ?? "archived");
+    const previousVitrine = Boolean(row.is_on_vitrine);
+    let overrides = {};
+    if (key === "active") {
+        overrides = { status: previousStatus === "active" ? "archived" : "active" };
+        row.status = overrides.status;
+    } else if (key === "is_on_vitrine") {
+        overrides = { is_on_vitrine: !previousVitrine };
+        row.is_on_vitrine = overrides.is_on_vitrine;
+    }
+
+    flagsBusyById[id] = true;
+    try {
+        const saved = await updateCatalogSet(id, buildSetUpdateBody(row, overrides));
+        row.status = String(saved?.status ?? row.status);
+        row.is_on_vitrine = Boolean(saved?.is_on_vitrine);
+    } catch (err) {
+        row.status = previousStatus;
+        row.is_on_vitrine = previousVitrine;
+        toast.error(err instanceof Error ? err.message : "Не удалось сохранить свойство");
+    } finally {
+        delete flagsBusyById[id];
+    }
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ */
 function togglePriceDropdown(row) {
     const id = Number(row.id);
     if (!Number.isFinite(id) || id < 1) {
@@ -104,7 +195,7 @@ function togglePriceDropdown(row) {
     }
     priceDraftById[id] = {
         priceRubles: row.has_price ? kopecksToRubles(row.price_kopecks) : "",
-        isAvailable: Boolean(row.is_available),
+        isAvailable: row.has_price ? Boolean(row.is_available) : true,
     };
     priceOpenId.value = id;
 }
@@ -275,20 +366,7 @@ onBeforeUnmount(() => {
                         class="absolute left-0 z-40 mt-2 w-56 border border-bo-border bg-bo-elevated p-3 shadow-bo-lg"
                     >
                         <div class="space-y-2">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-xs text-bo-muted">Цена</span>
-                                <button
-                                    type="button"
-                                    class="inline-flex h-6 items-center border px-2 text-[11px]"
-                                    :class="chipClass(priceDraftById[Number(row.id)]?.isAvailable)"
-                                    @click="
-                                        priceDraftById[Number(row.id)].isAvailable =
-                                            !priceDraftById[Number(row.id)].isAvailable
-                                    "
-                                >
-                                    в продаже
-                                </button>
-                            </div>
+                            <span class="text-xs text-bo-muted">Цена (₽)</span>
                             <UiInput
                                 v-model="priceDraftById[Number(row.id)].priceRubles"
                                 type="number"
@@ -312,6 +390,21 @@ onBeforeUnmount(() => {
                             </UiButton>
                         </div>
                     </div>
+                </div>
+            </template>
+            <template #cell-flags="{ row }">
+                <div class="flex flex-wrap gap-1" @click.stop>
+                    <button
+                        v-for="chip in SET_FLAG_CHIPS"
+                        :key="chip.key"
+                        type="button"
+                        class="inline-flex h-7 items-center border px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                        :class="chipClass(setChipOn(row, chip.key))"
+                        :disabled="flagsBusyById[Number(row.id)]"
+                        @click="toggleSetChip(row, chip.key)"
+                    >
+                        {{ chip.label }}
+                    </button>
                 </div>
             </template>
             <template #cell-lines="{ row }">
@@ -347,12 +440,6 @@ onBeforeUnmount(() => {
                         <p v-else class="text-sm text-bo-muted">Состав пуст</p>
                     </div>
                 </div>
-            </template>
-            <template #cell-status="{ value }">
-                <UiBadge
-                    :variant="value === 'active' ? 'success' : 'neutral'"
-                    :text="String(value)"
-                />
             </template>
             <template #cell-actions="{ row }">
                 <div class="flex flex-wrap gap-1">
