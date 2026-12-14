@@ -238,8 +238,14 @@ final class OrderController extends Controller
             ], 422);
         }
 
+        $user = $request->user('sanctum');
+        $actorId = $user instanceof EmployeeModel ? (int) $user->id : null;
+
         try {
-            $result = $useCase->execute($id);
+            $result = $useCase->execute(
+                $id,
+                $actorId !== null && $actorId > 0 ? $actorId : null,
+            );
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
@@ -253,8 +259,15 @@ final class OrderController extends Controller
             'payment_method' => ['required', 'string', 'in:cash,card_courier,card_online'],
         ]);
 
+        $user = $request->user('sanctum');
+        $actorId = $user instanceof EmployeeModel ? (int) $user->id : null;
+
         try {
-            return response()->json($useCase->execute($id, (string) $validated['payment_method']));
+            return response()->json($useCase->execute(
+                $id,
+                (string) $validated['payment_method'],
+                $actorId !== null && $actorId > 0 ? $actorId : null,
+            ));
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }

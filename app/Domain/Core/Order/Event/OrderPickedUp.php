@@ -11,5 +11,6 @@ final readonly class OrderPickedUp
         public int $orderId,
         public int $amountKopecks,
         public string $paymentMethod,
+        public ?int $actorEmployeeId = null,
     ) {}
 }

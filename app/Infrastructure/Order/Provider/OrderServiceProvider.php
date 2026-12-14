@@ -11,7 +11,6 @@ use App\Domain\Core\Order\Port\OrderClientLookupPort;
 use App\Domain\Core\Order\Port\OrderDeliveryTariffPort;
 use App\Domain\Core\Order\Port\OrderEmployeeNamesPort;
 use App\Domain\Core\Order\Port\OrderPaymentSnapshotPort;
-use App\Domain\Core\Order\Repository\OrderAuditRepository;
 use App\Domain\Core\Order\Repository\OrderNoteRepository;
 use App\Domain\Core\Order\Repository\OrderRepository;
 use App\Infrastructure\Order\Adapter\EloquentDeadLegacyOrderPurgePort;
@@ -22,7 +21,6 @@ use App\Infrastructure\Order\Adapter\EloquentOrderClientLookupPort;
 use App\Infrastructure\Order\Adapter\EloquentOrderDeliveryTariffPort;
 use App\Infrastructure\Order\Adapter\EloquentOrderEmployeeNamesPort;
 use App\Infrastructure\Order\Adapter\EloquentOrderPaymentSnapshotPort;
-use App\Infrastructure\Order\Repository\EloquentOrderAuditRepository;
 use App\Infrastructure\Order\Repository\EloquentOrderNoteRepository;
 use App\Infrastructure\Order\Repository\EloquentOrderRepository;
 use Illuminate\Support\ServiceProvider;
@@ -33,7 +31,6 @@ final class OrderServiceProvider extends ServiceProvider
     {
         $this->app->bind(OrderRepository::class, EloquentOrderRepository::class);
         $this->app->bind(OrderNoteRepository::class, EloquentOrderNoteRepository::class);
-        $this->app->bind(OrderAuditRepository::class, EloquentOrderAuditRepository::class);
         $this->app->bind(OrderPaymentSnapshotPort::class, EloquentOrderPaymentSnapshotPort::class);
         $this->app->bind(OrderBranchMenuSnapshotPort::class, EloquentOrderBranchMenuSnapshotPort::class);
         $this->app->bind(OrderDeliveryTariffPort::class, EloquentOrderDeliveryTariffPort::class);

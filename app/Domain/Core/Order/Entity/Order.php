@@ -519,12 +519,13 @@ final class Order
         $this->paymentId = $paymentId;
     }
 
-    public function accept(): void
+    public function accept(?int $actorEmployeeId = null): void
     {
         $this->transitionFrom(
             [OrderStatus::New],
             OrderStatus::Confirmed,
             'accept',
+            $actorEmployeeId,
         );
     }
 
@@ -540,6 +541,7 @@ final class Order
             OrderStatus::Preorder,
             OrderStatus::ConfirmedPreorder,
             'verifyPreorder',
+            $actorEmployeeId,
         );
     }
 
@@ -553,6 +555,7 @@ final class Order
             [OrderStatus::ConfirmedPreorder],
             OrderStatus::Confirmed,
             'releaseToKitchen',
+            $actorEmployeeId,
         );
         $this->confirm($actorEmployeeId);
     }
@@ -666,7 +669,7 @@ final class Order
         $this->transition(OrderStatus::Packed, OrderStatus::AssignedToRoute, 'assignToRoute');
     }
 
-    public function markDeliveredPickup(): void
+    public function markDeliveredPickup(?int $actorEmployeeId = null): void
     {
         if (! $this->delivery->isPickup()) {
             throw new \InvalidArgumentException('Заказ с доставкой нельзя выдать как самовывоз.');
@@ -676,13 +679,14 @@ final class Order
             throw new \LogicException('Нет условий оплаты для выдачи самовывоза.');
         }
 
-        $this->transition(OrderStatus::Packed, OrderStatus::Delivered, 'markDeliveredPickup');
+        $this->transition(OrderStatus::Packed, OrderStatus::Delivered, 'markDeliveredPickup', $actorEmployeeId);
 
         if ($this->id !== null) {
             $this->record(new OrderPickedUp(
                 orderId: $this->id,
                 amountKopecks: $this->grandTotalKopecks(),
                 paymentMethod: $this->paymentMethod,
+                actorEmployeeId: $actorEmployeeId,
             ));
         }
     }
@@ -706,7 +710,7 @@ final class Order
         );
     }
 
-    public function cancel(): void
+    public function cancel(?int $actorEmployeeId = null): void
     {
         $allowed = [
             OrderStatus::New,
@@ -728,7 +732,7 @@ final class Order
         $fromStatus = $this->status->value;
         $amountKopecks = $this->grandTotalKopecks();
         $paymentMethod = $this->paymentMethod;
-        $this->applyStatus(OrderStatus::Cancelled);
+        $this->applyStatus(OrderStatus::Cancelled, $actorEmployeeId);
 
         if ($this->id !== null) {
             $this->record(new OrderCancelled(
@@ -736,6 +740,7 @@ final class Order
                 fromStatus: $fromStatus,
                 amountKopecks: $amountKopecks,
                 paymentMethod: $paymentMethod,
+                actorEmployeeId: $actorEmployeeId,
             ));
         }
     }
@@ -751,16 +756,24 @@ final class Order
         return $events;
     }
 
-    private function transition(OrderStatus $from, OrderStatus $to, string $action): void
-    {
-        $this->transitionFrom([$from], $to, $action);
+    private function transition(
+        OrderStatus $from,
+        OrderStatus $to,
+        string $action,
+        ?int $actorEmployeeId = null,
+    ): void {
+        $this->transitionFrom([$from], $to, $action, $actorEmployeeId);
     }
 
     /**
      * @param  list<OrderStatus>  $from
      */
-    private function transitionFrom(array $from, OrderStatus $to, string $action): void
-    {
+    private function transitionFrom(
+        array $from,
+        OrderStatus $to,
+        string $action,
+        ?int $actorEmployeeId = null,
+    ): void {
         if (! in_array($this->status, $from, true)) {
             $expected = implode('|', array_map(
                 static fn (OrderStatus $status): string => $status->value,
@@ -777,10 +790,10 @@ final class Order
             );
         }
 
-        $this->applyStatus($to);
+        $this->applyStatus($to, $actorEmployeeId);
     }
 
-    private function applyStatus(OrderStatus $to): void
+    private function applyStatus(OrderStatus $to, ?int $actorEmployeeId = null): void
     {
         if ($this->status === $to) {
             return;
@@ -805,6 +818,9 @@ final class Order
             fromStatus: $from->value,
             number: OrderNumber::format($this->id, $this->createdAt),
             occurredAt: $occurredAt,
+            actorEmployeeId: $actorEmployeeId !== null && $actorEmployeeId > 0
+                ? $actorEmployeeId
+                : null,
         ));
     }
 

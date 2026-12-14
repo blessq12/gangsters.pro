@@ -9,7 +9,7 @@ use App\Application\Shared\DomainEventPublisher;
 use App\Domain\Core\Order\Entity\Order;
 use App\Domain\Core\Order\Enum\OrderLineType;
 use App\Domain\Core\Order\Enum\OrderStatus;
-use App\Domain\Core\Order\Repository\OrderAuditRepository;
+use App\Domain\Core\Order\Event\OrderAdminEdited;
 use App\Domain\Core\Order\Repository\OrderRepository;
 use App\Domain\Core\Order\ValueObject\OrderClientSnapshot;
 use App\Domain\Core\Order\ValueObject\OrderDeliveryAddress;
@@ -20,14 +20,14 @@ use App\Shared\Transaction\TransactionManager;
 use DateTimeImmutable;
 
 /**
- * Полная админ-правка полей заказа + аудит.
+ * Полная админ-правка полей заказа.
+ * Diff уходит в Shared ActivityLog через OrderAdminEdited (Observer).
  * До готовки lines/delivery идут через recalculate; Preparing+ — сырой replaceLines.
  */
 final class UpdateAdminOrderUseCase
 {
     public function __construct(
         private readonly OrderRepository $orders,
-        private readonly OrderAuditRepository $audits,
         private readonly AdminOrderPresenter $presenter,
         private readonly DomainEventPublisher $events,
         private readonly TransactionManager $transaction,
@@ -173,7 +173,13 @@ final class UpdateAdminOrderUseCase
 
             $this->orders->save($order);
             $this->events->publish($order);
-            $this->audits->add($order->id(), $dto->authorEmployeeId, $changes);
+            event(new OrderAdminEdited(
+                orderId: (int) $order->id(),
+                changes: $changes,
+                actorEmployeeId: $dto->authorEmployeeId !== null && $dto->authorEmployeeId > 0
+                    ? $dto->authorEmployeeId
+                    : null,
+            ));
 
             return $this->presenter->present($this->requireOrder($order->id()));
         });

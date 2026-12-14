@@ -5,6 +5,7 @@ import { cancelOrder, getOrder } from "../../../api/orders.js";
 import OrderFacts from "../../../shell/components/order/OrderFacts.vue";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
+import UiCard from "../../../shell/components/ui/UiCard.vue";
 import UiConfirmDialog from "../../../shell/components/ui/UiConfirmDialog.vue";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useBranchChoice } from "../../../shell/composables/useBranchChoice.js";
@@ -25,7 +26,12 @@ const { branches, load: loadBranches, labelOf } = useBranchChoice();
 
 const order = ref(null);
 const cancelOpen = ref(false);
+const expandedActivityId = ref(/** @type {number|null} */ (null));
 const orderId = computed(() => route.params.id);
+const activity = computed(() => {
+    const list = order.value?.activity;
+    return Array.isArray(list) ? list : [];
+});
 const branchTitle = computed(() => labelOf(order.value?.branch_id));
 const branchCity = computed(() => {
     const branch = branches.value.find(
@@ -86,7 +92,59 @@ async function submitCancel() {
     }
 }
 
-watch(orderId, load);
+/**
+ * @param {{ id: number }} row
+ */
+function toggleActivity(row) {
+    expandedActivityId.value = expandedActivityId.value === row.id ? null : row.id;
+}
+
+/**
+ * @param {unknown} value
+ */
+function formatActivityTime(value) {
+    const raw = String(value ?? "").trim();
+    if (!raw) {
+        return "—";
+    }
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) {
+        return raw;
+    }
+    return date.toLocaleString("ru-RU", {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+}
+
+/**
+ * @param {{ actor?: { name?: string|null, type?: string|null, id?: number|null }|null }} row
+ */
+function actorLabel(row) {
+    const actor = row?.actor;
+    if (!actor) {
+        return "система";
+    }
+    const name = String(actor.name ?? "").trim();
+    if (name) {
+        return name;
+    }
+    if (actor.type === "employee" && actor.id) {
+        return `сотрудник #${actor.id}`;
+    }
+    if (actor.type === "client") {
+        return "клиент";
+    }
+    return "система";
+}
+
+watch(orderId, () => {
+    expandedActivityId.value = null;
+    load();
+});
 onMounted(async () => {
     await loadBranches();
     await load();
@@ -139,7 +197,34 @@ onMounted(async () => {
 
         <p v-if="detailApi.loading" class="text-sm text-bo-muted">Загрузка…</p>
         <p v-else-if="!order" class="text-sm text-bo-muted">Заказ не найден.</p>
-        <OrderFacts v-else :order="order" :branch-title="branchTitle" :branch-city="branchCity" />
+        <template v-else>
+            <OrderFacts :order="order" :branch-title="branchTitle" :branch-city="branchCity" />
+            <UiCard title="История">
+                <p v-if="!activity.length" class="text-sm text-bo-muted">Пока нет записей.</p>
+                <ul v-else class="space-y-2">
+                    <li
+                        v-for="row in activity"
+                        :key="row.id"
+                        class="rounded-md border border-bo-border/60 px-3 py-2"
+                    >
+                        <button
+                            type="button"
+                            class="flex w-full flex-wrap items-baseline justify-between gap-2 text-left"
+                            @click="toggleActivity(row)"
+                        >
+                            <span class="text-sm text-bo-fg">{{ row.summary }}</span>
+                            <span class="text-xs text-bo-muted">
+                                {{ formatActivityTime(row.occurred_at) }} · {{ actorLabel(row) }}
+                            </span>
+                        </button>
+                        <pre
+                            v-if="expandedActivityId === row.id"
+                            class="mt-2 overflow-x-auto rounded bg-black/20 p-2 text-[0.7rem] text-bo-muted"
+                        >{{ JSON.stringify(row.payload ?? {}, null, 2) }}</pre>
+                    </li>
+                </ul>
+            </UiCard>
+        </template>
 
         <UiConfirmDialog
             :open="cancelOpen"

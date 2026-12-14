@@ -78,7 +78,6 @@ use Tests\Application\Core\Support\InMemoryDeliveryOrderStopSnapshotPort;
 use Tests\Application\Core\Support\InMemoryDeliveryRouteOrderEligibilityPort;
 use Tests\Application\Core\Support\InMemoryEmployeeRepository;
 use Tests\Application\Core\Support\InMemoryKitchenTicketRepository;
-use Tests\Application\Core\Support\InMemoryOrderAuditRepository;
 use Tests\Application\Core\Support\InMemoryOrderPaymentSnapshotPort;
 use Tests\Application\Core\Support\InMemoryOrderRepository;
 use Tests\Application\Core\Support\InMemoryPaymentRepository;
@@ -732,7 +731,7 @@ final class CoreFlowTest extends TestCase
         }
 
         if ($event instanceof RouteStopSettled) {
-            (new SettleOrderOnRouteStopSettled($this->orders, new InMemoryOrderAuditRepository))->handle($event);
+            (new SettleOrderOnRouteStopSettled($this->orders))->handle($event);
         }
 
         if ($event instanceof OrderCancelled) {

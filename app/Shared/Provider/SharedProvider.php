@@ -3,8 +3,12 @@
 namespace App\Shared\Provider;
 
 use App\Application\Dashboard\Port\DashboardSummaryPort;
+use App\Application\Shared\ActivityLog\ActivityLogRecorder;
+use App\Application\Shared\ActivityLog\ActivityLogRepository;
+use App\Application\Shared\ActivityLog\DomainEventToActivityMapper;
 use App\Application\Shared\DomainEventPublisher;
 use App\Application\Shared\IntegrationEventPublisher;
+use App\Infrastructure\Shared\ActivityLog\EloquentActivityLogRepository;
 use App\Infrastructure\Shared\Adapter\EloquentDashboardSummaryPort;
 use App\Infrastructure\Shared\Event\LaravelDomainEventPublisher;
 use App\Infrastructure\Shared\Event\LaravelIntegrationEventPublisher;
@@ -22,6 +26,9 @@ final class SharedProvider extends ServiceProvider
         $this->app->bind(DomainEventPublisher::class, LaravelDomainEventPublisher::class);
         $this->app->bind(IntegrationEventPublisher::class, LaravelIntegrationEventPublisher::class);
         $this->app->bind(DashboardSummaryPort::class, EloquentDashboardSummaryPort::class);
+        $this->app->bind(ActivityLogRepository::class, EloquentActivityLogRepository::class);
+        $this->app->singleton(DomainEventToActivityMapper::class);
+        $this->app->singleton(ActivityLogRecorder::class);
     }
 
     public function boot(): void
@@ -29,6 +36,7 @@ final class SharedProvider extends ServiceProvider
         $this->registerListenMatrix(config('domain_events.listen', []));
         $this->registerListenMatrix(config('notification.listen', []));
         $this->registerListenMatrix(config('notification.delivery_listen', []));
+        $this->registerListenMatrix(config('activity_log.listen', []));
     }
 
     /**

@@ -112,11 +112,6 @@ const pickupOpen = ref(false);
 const pickupPaymentMethod = ref("cash");
 const fieldErrors = reactive(/** @type {Record<string, string>} */ ({}));
 let suppressWatchers = false;
-const audits = computed(() => {
-    const list = sourceOrder.value?.audits;
-    return Array.isArray(list) ? list : [];
-});
-
 const routeOrderId = computed(() => {
     if (route.name === "administrator-order-new") {
         return null;
@@ -1188,14 +1183,6 @@ onUnmounted(() => {
                         "
                         @address-update="onAddressUpdate"
                     />
-                    <UiCard v-if="audits.length" title="Аудит">
-                        <ul class="space-y-2 text-xs text-bo-muted">
-                            <li v-for="audit in audits" :key="audit.id">
-                                {{ audit.created_at }}
-                                · правки: {{ (audit.changes ?? []).map((c) => c.field).join(", ") }}
-                            </li>
-                        </ul>
-                    </UiCard>
                 </div>
 
                 <div class="space-y-4 lg:col-span-2">

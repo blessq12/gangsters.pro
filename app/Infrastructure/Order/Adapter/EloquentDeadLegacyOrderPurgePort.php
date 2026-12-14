@@ -3,12 +3,18 @@
 namespace App\Infrastructure\Order\Adapter;
 
 use App\Application\Order\Port\DeadLegacyOrderPurgePort;
+use App\Application\Shared\ActivityLog\ActivityEntry;
+use App\Application\Shared\ActivityLog\ActivityLogRepository;
 use App\Domain\Core\Order\Specification\DeadLegacyOrderSpecification;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 
 final class EloquentDeadLegacyOrderPurgePort implements DeadLegacyOrderPurgePort
 {
+    public function __construct(
+        private readonly ActivityLogRepository $activityLog,
+    ) {}
+
     public function listCandidates(
         DateTimeImmutable $before,
         ?array $statusWhitelist,
@@ -129,6 +135,7 @@ final class EloquentDeadLegacyOrderPurgePort implements DeadLegacyOrderPurgePort
 
     public function deleteOrder(int $orderId): void
     {
+        $this->activityLog->deleteBySubject(ActivityEntry::SUBJECT_ORDER, $orderId);
         DB::table('ORD_orders')->where('id', $orderId)->delete();
     }
 }

@@ -42,6 +42,9 @@ interface DeadLegacyOrderPurgePort
         ?int $branchId,
     ): bool;
 
-    /** Физический DELETE ORD_orders (cascade lines/notes/audits). */
+    /**
+     * Физический DELETE ORD_orders (cascade lines/notes).
+     * Shared ActivityLog чистится явно в адаптере (ops-исключение).
+     */
     public function deleteOrder(int $orderId): void;
 }

@@ -23,11 +23,11 @@ final class CancelOrderUseCase
     /**
      * @return array<string, mixed>
      */
-    public function execute(int $orderId): array
+    public function execute(int $orderId, ?int $actorEmployeeId = null): array
     {
-        return $this->transaction->run(function () use ($orderId): array {
+        return $this->transaction->run(function () use ($orderId, $actorEmployeeId): array {
             $order = $this->requireOrder($orderId);
-            $order->cancel();
+            $order->cancel($actorEmployeeId);
             $this->orders->save($order);
             $this->events->publish($order);
 

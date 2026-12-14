@@ -16,5 +16,6 @@ final readonly class OrderStatusChanged
         public string $fromStatus,
         public string $number,
         public DateTimeImmutable $occurredAt,
+        public ?int $actorEmployeeId = null,
     ) {}
 }

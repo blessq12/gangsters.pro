@@ -24,14 +24,14 @@ final class CompletePickupOrderUseCase
     /**
      * @return array<string, mixed>
      */
-    public function execute(int $orderId, string $paymentMethod): array
+    public function execute(int $orderId, string $paymentMethod, ?int $actorEmployeeId = null): array
     {
-        return $this->transaction->run(function () use ($orderId, $paymentMethod): array {
+        return $this->transaction->run(function () use ($orderId, $paymentMethod, $actorEmployeeId): array {
             $method = $this->normalizePaymentMethod($paymentMethod);
             $order = $this->requireOrder($orderId);
             $changeFrom = $method === PaymentMethod::Cash->value ? $order->changeFromRubles() : null;
             $order->replacePaymentTerms($method, $changeFrom);
-            $order->markDeliveredPickup();
+            $order->markDeliveredPickup($actorEmployeeId);
             $this->orders->save($order);
             $this->events->publish($order);
 

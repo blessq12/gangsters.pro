@@ -9,5 +9,6 @@ final readonly class OrderCancelled
         public string $fromStatus,
         public int $amountKopecks,
         public ?string $paymentMethod,
+        public ?int $actorEmployeeId = null,
     ) {}
 }
