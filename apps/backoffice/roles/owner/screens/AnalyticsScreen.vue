@@ -24,7 +24,7 @@ const presets = [
     { key: "yesterday", label: "Вчера" },
     { key: "last_week", label: "Прошлая неделя" },
     { key: "last_month", label: "Прошлый месяц" },
-    { key: "quarter", label: "Квартал" },
+    { key: "quarter", label: "Прошлый квартал" },
 ];
 
 const volume = computed(() => summary.value?.volume ?? {});
@@ -105,11 +105,12 @@ onMounted(async () => {
             <div>
                 <h1 class="text-lg font-semibold tracking-tight text-bo-fg">Аналитика</h1>
                 <p class="mt-1 text-sm text-bo-muted">
-                    Объём, деньги и SLA по закрытым срезам. Без себестоимости и лояльности.
+                    Объём, деньги и сроки по закрытым периодам. Без себестоимости и программы
+                    лояльности.
                 </p>
                 <p v-if="formatPeriodRange()" class="mt-0.5 text-xs text-bo-muted">
                     {{ formatPeriodRange() }}
-                    <span v-if="periodMeta.timezone"> · {{ periodMeta.timezone }}</span>
+                    <span> · по часовому поясу приложения</span>
                 </p>
             </div>
             <OwnerBranchSelector />
@@ -134,14 +135,17 @@ onMounted(async () => {
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <DashboardMetricCard
                         label="Заказов"
+                        hint="Сколько заказов создано в выбранном периоде."
                         :value="Number(volume.orders_count ?? 0)"
                     />
                     <DashboardMetricCard
-                        label="GMV"
+                        label="Оборот"
+                        hint="Сумма чеков всех заказов периода (включая отменённые)."
                         :value="formatKopecks(money.gmv_kopecks)"
                     />
                     <DashboardMetricCard
                         label="Средний чек"
+                        hint="Оборот, делённый на число заказов. Пусто, если заказов не было."
                         :value="
                             money.average_check_kopecks == null
                                 ? '—'
@@ -149,7 +153,8 @@ onMounted(async () => {
                         "
                     />
                     <DashboardMetricCard
-                        label="Доставка (сумма)"
+                        label="Плата за доставку"
+                        hint="Сумма стоимости доставки по заказам периода."
                         :value="formatKopecks(money.delivery_fee_kopecks)"
                     />
                 </div>
@@ -159,76 +164,93 @@ onMounted(async () => {
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <DashboardMetricCard
                         label="Отмены"
+                        hint="Заказы в статусе «отменён»."
                         :value="Number(outcomes.cancelled_count ?? 0)"
                     />
                     <DashboardMetricCard
                         label="Доля отмен"
+                        hint="Отмены относительно всех заказов периода."
                         :value="formatRate(outcomes.cancelled_rate)"
                     />
                     <DashboardMetricCard
                         label="Списания"
+                        hint="Заказы в статусе «списан» (не вручили клиенту)."
                         :value="Number(outcomes.written_off_count ?? 0)"
                     />
                     <DashboardMetricCard
                         label="Доля списаний"
+                        hint="Списания относительно всех заказов периода."
                         :value="formatRate(outcomes.written_off_rate)"
                     />
                 </div>
             </UiCard>
 
-            <UiCard title="Микс каналов">
+            <UiCard title="Состав каналов">
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <DashboardMetricCard label="ASAP" :value="Number(mix.asap_count ?? 0)" />
+                    <DashboardMetricCard
+                        label="Сразу"
+                        hint="Заказы без слота времени (готовят как можно скорее)."
+                        :value="Number(mix.asap_count ?? 0)"
+                    />
                     <DashboardMetricCard
                         label="Предзаказ"
+                        hint="Заказы со слотом на будущее (есть время подачи)."
                         :value="Number(mix.preorder_count ?? 0)"
                     />
                     <DashboardMetricCard
                         label="Самовывоз"
+                        hint="Клиент забирает сам."
                         :value="Number(mix.pickup_count ?? 0)"
                     />
                     <DashboardMetricCard
                         label="Курьер"
+                        hint="Доставка курьером."
                         :value="Number(mix.courier_count ?? 0)"
                     />
                 </div>
             </UiCard>
 
-            <UiCard title="SLA и цикл">
+            <UiCard title="Сроки и цикл">
                 <p class="mb-3 text-xs text-bo-muted">
-                    По phase_marks заказа. Бюджеты: {{ Number(sla.order_budget_minutes ?? 90) }} мин
-                    fulfillment /
-                    {{ Number(sla.cook_budget_minutes ?? 30) }} мин готовка. Без выборки — «—».
+                    По отметкам этапов на заказе. Норматив исполнения:
+                    {{ Number(sla.order_budget_minutes ?? 90) }} мин, готовки:
+                    {{ Number(sla.cook_budget_minutes ?? 30) }} мин. Если выборки нет — «—».
                 </p>
                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <DashboardMetricCard
                         label="Средний цикл"
+                        hint="От создания заказа до доставки (только доставленные)."
                         :value="formatMinutes(sla.average_cycle_minutes)"
                     />
                     <DashboardMetricCard
-                        label="До confirm"
+                        label="До подтверждения"
+                        hint="От создания до первого подтверждения / выпуска на кухню."
                         :value="formatMinutes(sla.average_confirm_minutes)"
                     />
                     <DashboardMetricCard
                         label="Готовка"
+                        hint="От старта готовки до статуса «готов»."
                         :value="formatMinutes(sla.average_cook_minutes)"
                     />
                     <DashboardMetricCard
-                        label="Fulfillment вне SLA"
+                        label="Исполнение сверх нормы"
+                        hint="Доставленные, у которых от выпуска до вручения дольше норматива."
                         :value="Number(sla.fulfillment_over_sla_count ?? 0)"
                     />
                     <DashboardMetricCard
-                        label="Готовка вне SLA"
+                        label="Готовка сверх нормы"
+                        hint="Заказы, где готовка длилась дольше норматива."
                         :value="Number(sla.cook_over_sla_count ?? 0)"
                     />
                     <DashboardMetricCard
-                        label="Выборка цикла"
+                        label="В выборке цикла"
+                        hint="Сколько доставленных заказов попало в расчёт среднего цикла."
                         :value="Number(sla.sample_cycle_count ?? 0)"
                     />
                 </div>
             </UiCard>
         </template>
 
-        <p v-else class="text-sm text-bo-muted">Нет данных за выбранный срез.</p>
+        <p v-else class="text-sm text-bo-muted">Нет данных за выбранный период.</p>
     </div>
 </template>
