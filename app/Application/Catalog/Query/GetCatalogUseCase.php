@@ -18,6 +18,7 @@ use App\Domain\Supporting\Catalog\Repository\CategoryRepository;
 use App\Domain\Supporting\Catalog\Repository\FilterTagRepository;
 use App\Domain\Supporting\Catalog\Repository\ItemPriceRepository;
 use App\Domain\Supporting\Catalog\Repository\ProductFilterTagRepository;
+use App\Domain\Supporting\Catalog\Repository\ProductRelationRepository;
 use App\Domain\Supporting\Catalog\Repository\SetPriceRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
 use App\Shared\ValueObject\Money;
@@ -38,6 +39,7 @@ final class GetCatalogUseCase
         private readonly CatalogItemRepository $catalogItems,
         private readonly FilterTagRepository $filterTags,
         private readonly ProductFilterTagRepository $productFilterTags,
+        private readonly ProductRelationRepository $productRelations,
         private readonly CatalogPresenter $presenter,
         private readonly FilterTagPresenter $filterTagPresenter,
     ) {}
@@ -93,10 +95,14 @@ final class GetCatalogUseCase
             'items' => array_values($complementProducts),
         ]]);
         $tagsByProductId = $this->productFilterTags->listTagIdsByProductIds($productIds);
+        $relatedByProductId = $this->productRelations->listRelatedIdsByFromProductIds($productIds);
         $this->attachFilterTagIds($menuCategories, $tagsByProductId);
         $this->attachFilterTagIds($accompanying, $tagsByProductId);
+        $this->attachRelatedProductIds($menuCategories, $relatedByProductId);
+        $this->attachRelatedProductIds($accompanying, $relatedByProductId);
         foreach ($complementProducts as $productId => $item) {
             $complementProducts[$productId]['filter_tag_ids'] = $tagsByProductId[$productId] ?? [];
+            $complementProducts[$productId]['related_product_ids'] = $relatedByProductId[$productId] ?? [];
         }
 
         return [
@@ -139,6 +145,25 @@ final class GetCatalogUseCase
                     continue;
                 }
                 $item['filter_tag_ids'] = $tagsByProductId[$productId] ?? [];
+            }
+            unset($item);
+        }
+        unset($node);
+    }
+
+    /**
+     * @param  list<array{items: list<array<string, mixed>>}>  $nodes
+     * @param  array<int, list<int>>  $relatedByProductId
+     */
+    private function attachRelatedProductIds(array &$nodes, array $relatedByProductId): void
+    {
+        foreach ($nodes as &$node) {
+            foreach ($node['items'] as &$item) {
+                $productId = $this->productIdOf($item);
+                if ($productId === null) {
+                    continue;
+                }
+                $item['related_product_ids'] = $relatedByProductId[$productId] ?? [];
             }
             unset($item);
         }

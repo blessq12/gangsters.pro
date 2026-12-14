@@ -13,6 +13,12 @@ interface ProductRelationRepository
     public function listRelatedIds(int $fromProductId): array;
 
     /**
+     * @param  list<int>  $fromProductIds
+     * @return array<int, list<int>> from_product_id => to_product_ids (sort_order)
+     */
+    public function listRelatedIdsByFromProductIds(array $fromProductIds): array;
+
+    /**
      * Полная замена связей from → to[].
      *
      * @param  list<int>  $toProductIds

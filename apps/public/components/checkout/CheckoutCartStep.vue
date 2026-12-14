@@ -10,6 +10,7 @@ import {
     CHECKOUT_PERSONS_MIN,
 } from "../../modules/checkout/domain/checkoutServerMappers";
 import { resolveCartLineImageUrl } from "../../modules/checkout/domain/cartLineImage.js";
+import { buildCartRelatedSections } from "../../modules/checkout/domain/buildCartRelatedSections.js";
 import { useCheckoutStore } from "../../modules/checkout/store";
 import { useUiStore } from "../../modules/shell/store/uiStore";
 import CheckoutComplementOffers from "./CheckoutComplementOffers.vue";
@@ -19,6 +20,7 @@ import CheckoutStepNav from "./CheckoutStepNav.vue";
 
 const chk = useAppDesign().components.checkout;
 const c = chk.cart;
+const s = chk.shared;
 
 const { checkoutState, handleStartCheckout, setDeliveryPersons } = useCheckoutFlowContext();
 
@@ -145,6 +147,85 @@ const personsCount = computed(
 const canDecrementPersons = computed(() => personsCount.value > CHECKOUT_PERSONS_MIN);
 
 const canIncrementPersons = computed(() => personsCount.value < CHECKOUT_PERSONS_MAX);
+
+const relatedCatalogProducts = computed(() => {
+    const byId = new Map();
+    for (const product of catalogStore.uniqueFlatProducts || []) {
+        const id = Number(product?.id);
+        if (Number.isFinite(id) && id > 0 && !byId.has(id)) {
+            byId.set(id, product);
+        }
+    }
+    for (const product of complementProducts.value || []) {
+        const id = Number(product?.id);
+        if (Number.isFinite(id) && id > 0 && !byId.has(id)) {
+            byId.set(id, product);
+        }
+    }
+    return [...byId.values()];
+});
+
+const relatedSections = computed(() =>
+    buildCartRelatedSections(userCartItems.value || [], relatedCatalogProducts.value),
+);
+
+function relatedPaidQty(productId) {
+    return cartStore.cartQuantityByProduct(productId);
+}
+
+function relatedUnitPriceRub(product) {
+    if (product?.hasSizeGrid) {
+        return Number(product.fromPrice ?? product.price?.amount ?? product.price) || 0;
+    }
+    const amount = product?.price?.amount ?? product?.price;
+    return Number(amount) || 0;
+}
+
+function relatedThumbUrl(product) {
+    const fromImages = Array.isArray(product?.images) ? product.images[0] : null;
+    const raw = fromImages ?? product?.imageUrl ?? product?.image_url ?? null;
+    if (raw == null) {
+        return null;
+    }
+    const url = String(raw).trim();
+    return url !== "" ? url : null;
+}
+
+function relatedLineSizeCode(productId) {
+    const id = Number(productId);
+    const item = (userCartItems.value || []).find(
+        (entry) => Number(entry.productId) === id && !entry.isSystem,
+    );
+    const code = String(item?.payload?.size_code ?? "").trim();
+    return code !== "" ? code : null;
+}
+
+async function incrementRelatedProduct(product) {
+    const id = product?.id;
+    if (id == null) {
+        return;
+    }
+    if (product?.hasSizeGrid) {
+        if (relatedPaidQty(id) <= 0) {
+            uiStore.openSizePicker({ product });
+            return;
+        }
+        await cartStore.incrementCart(id, relatedLineSizeCode(id));
+        return;
+    }
+    if (relatedPaidQty(id) <= 0) {
+        await cartStore.addToCart(product, 1);
+        return;
+    }
+    await cartStore.incrementCart(id);
+}
+
+async function decrementRelatedProduct(productId) {
+    if (productId == null) {
+        return;
+    }
+    await cartStore.decrementCart(productId, relatedLineSizeCode(productId));
+}
 </script>
 
 <template>
@@ -213,6 +294,66 @@ const canIncrementPersons = computed(() => personsCount.value < CHECKOUT_PERSONS
         </CheckoutSection>
 
         <p v-else-if="!isCartEmpty" :class="chk.shared.introMuted">Добавь блюда из меню</p>
+
+        <CheckoutSection
+            v-for="section in relatedSections"
+            :key="`related:${section.anchorId}`"
+            :title="`К ${section.anchorName}`"
+            variant="quiet"
+        >
+            <ul class="space-y-2">
+                <li
+                    v-for="product in section.products"
+                    :key="`related-item:${section.anchorId}:${product.id}`"
+                    :class="s.offerCardQuiet"
+                >
+                    <img
+                        v-if="relatedThumbUrl(product)"
+                        :src="relatedThumbUrl(product)"
+                        :alt="product.name || ''"
+                        :class="c.drinkUpsellThumb"
+                        loading="lazy"
+                    />
+                    <div v-else :class="c.drinkUpsellThumbPlaceholder">—</div>
+                    <div class="min-w-0 flex-1">
+                        <p :class="s.offerCardTitle">
+                            {{ product.name || `Товар #${product.id}` }}
+                        </p>
+                        <p :class="s.offerCardMeta">
+                            {{ product.hasSizeGrid ? "от\u00a0" : ""
+                            }}{{ formatPrice(relatedUnitPriceRub(product)) }} ₽
+                        </p>
+                    </div>
+                    <button
+                        v-if="relatedPaidQty(product.id) <= 0"
+                        type="button"
+                        :class="s.offerAddBtn"
+                        @click="incrementRelatedProduct(product)"
+                    >
+                        Добавить
+                    </button>
+                    <div v-else :class="c.qtyBar">
+                        <button
+                            type="button"
+                            :class="c.qtyBtn"
+                            @click="decrementRelatedProduct(product.id)"
+                        >
+                            –
+                        </button>
+                        <span :class="c.qtyLabel">
+                            {{ relatedPaidQty(product.id) }}
+                        </span>
+                        <button
+                            type="button"
+                            :class="c.qtyBtn"
+                            @click="incrementRelatedProduct(product)"
+                        >
+                            +
+                        </button>
+                    </div>
+                </li>
+            </ul>
+        </CheckoutSection>
 
         <CheckoutComplementOffers />
 

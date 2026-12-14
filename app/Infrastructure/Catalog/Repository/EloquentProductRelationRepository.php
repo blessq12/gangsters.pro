@@ -20,6 +20,42 @@ final class EloquentProductRelationRepository implements ProductRelationReposito
             ->all();
     }
 
+    public function listRelatedIdsByFromProductIds(array $fromProductIds): array
+    {
+        $normalized = [];
+        foreach ($fromProductIds as $id) {
+            $id = (int) $id;
+            if ($id > 0) {
+                $normalized[$id] = $id;
+            }
+        }
+        $fromProductIds = array_values($normalized);
+        if ($fromProductIds === []) {
+            return [];
+        }
+
+        $rows = ProductRelationModel::query()
+            ->whereIn('from_product_id', $fromProductIds)
+            ->orderBy('from_product_id')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get(['from_product_id', 'to_product_id']);
+
+        $result = [];
+        foreach ($fromProductIds as $fromId) {
+            $result[$fromId] = [];
+        }
+        foreach ($rows as $row) {
+            if (! $row instanceof ProductRelationModel) {
+                continue;
+            }
+            $fromId = (int) $row->from_product_id;
+            $result[$fromId][] = (int) $row->to_product_id;
+        }
+
+        return $result;
+    }
+
     public function replaceForProduct(int $fromProductId, array $toProductIds): void
     {
         $ids = [];

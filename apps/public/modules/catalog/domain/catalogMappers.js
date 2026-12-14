@@ -236,6 +236,11 @@ function normalizeCatalogProduct(apiProduct) {
     const filterTagIds = Array.isArray(apiProduct.filter_tag_ids)
         ? apiProduct.filter_tag_ids.map(Number).filter((tagId) => Number.isFinite(tagId) && tagId > 0)
         : [];
+    const relatedProductIds = Array.isArray(apiProduct.related_product_ids)
+        ? apiProduct.related_product_ids
+              .map(Number)
+              .filter((relatedId) => Number.isFinite(relatedId) && relatedId > 0)
+        : [];
 
     return {
         id,
@@ -253,6 +258,7 @@ function normalizeCatalogProduct(apiProduct) {
         imageFocus,
         nutrition,
         filter_tag_ids: filterTagIds,
+        related_product_ids: relatedProductIds,
         paidTwinProductId:
             Number.isFinite(resolvedPaidTwinProductId) && resolvedPaidTwinProductId > 0
                 ? resolvedPaidTwinProductId
