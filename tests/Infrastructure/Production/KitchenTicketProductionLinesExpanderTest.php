@@ -378,6 +378,25 @@ final class ArrayProductTagRepository implements ProductTagRepository
         return $out;
     }
 
+    public function findTagRowsByProductIds(array $productIds): array
+    {
+        $out = [];
+        foreach ($this->findTagCodesByProductIds($productIds) as $productId => $codes) {
+            $out[$productId] = array_map(
+                static fn (string $code, int $index): array => [
+                    'id' => $index + 1,
+                    'code' => $code,
+                    'label' => $code,
+                    'color' => '#000000',
+                ],
+                $codes,
+                array_keys($codes),
+            );
+        }
+
+        return $out;
+    }
+
     public function listProductIdsByTagCode(string $tagCode): array
     {
         $ids = [];

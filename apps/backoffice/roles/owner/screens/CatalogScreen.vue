@@ -1,7 +1,12 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
-import { deleteProduct, updateProductActive } from "../../../api/catalog.js";
+import {
+    deleteProduct,
+    listCatalogTags,
+    toggleProductTag,
+    updateProductActive,
+} from "../../../api/catalog.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useClientList } from "../../../shell/composables/useClientList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
@@ -33,9 +38,12 @@ const confirmOpen = ref(false);
 const deleteTarget = ref(null);
 /** @type {Record<number, boolean>} */
 const flagsBusyById = reactive({});
+/** @type {import('vue').Ref<Array<{ id: number, code: string, label: string, color: string }>>} */
+const catalogTags = ref([]);
 
 const columns = [
     { key: "name", label: "Название" },
+    { key: "tags", label: "Теги", width: "280px" },
     { key: "sizes", label: "Размеры", width: "110px" },
     { key: "status", label: "Статус", width: "110px" },
     { key: "actions", label: "", width: "112px" },
@@ -68,6 +76,15 @@ function isRowBusy(rowId) {
 
 /**
  * @param {Record<string, unknown>} row
+ * @param {number} tagId
+ */
+function rowHasTag(row, tagId) {
+    const ids = Array.isArray(row?.tag_ids) ? row.tag_ids.map(Number) : [];
+    return ids.includes(Number(tagId));
+}
+
+/**
+ * @param {Record<string, unknown>} row
  * @param {boolean} nextActive
  */
 async function toggleActive(row, nextActive) {
@@ -91,10 +108,59 @@ async function toggleActive(row, nextActive) {
     }
 }
 
+/**
+ * @param {Record<string, unknown>} row
+ * @param {{ id: number, code: string, label: string, color: string }} tag
+ */
+async function toggleTagChip(row, tag) {
+    const id = Number(row.id);
+    const tagId = Number(tag.id);
+    if (!Number.isFinite(id) || id < 1 || !Number.isFinite(tagId) || isRowBusy(id)) {
+        return;
+    }
+    const enabled = !rowHasTag(row, tagId);
+    const previousIds = Array.isArray(row.tag_ids) ? row.tag_ids.map(Number) : [];
+    const previousTags = Array.isArray(row.tags) ? [...row.tags] : [];
+    row.tag_ids = enabled
+        ? [...previousIds.filter((value) => value !== tagId), tagId]
+        : previousIds.filter((value) => value !== tagId);
+    row.tags = enabled
+        ? [
+              ...previousTags.filter((item) => Number(item.id) !== tagId),
+              { id: tagId, code: tag.code, label: tag.label, color: tag.color },
+          ]
+        : previousTags.filter((item) => Number(item.id) !== tagId);
+
+    flagsBusyById[id] = true;
+    try {
+        const saved = await toggleProductTag(id, { tag_id: tagId, enabled });
+        row.tag_ids = Array.isArray(saved?.tag_ids) ? saved.tag_ids.map(Number) : row.tag_ids;
+        const byId = new Map(catalogTags.value.map((item) => [Number(item.id), item]));
+        row.tags = row.tag_ids
+            .map((tid) => byId.get(Number(tid)))
+            .filter(Boolean)
+            .map((item) => ({
+                id: Number(item.id),
+                code: item.code,
+                label: item.label,
+                color: item.color,
+            }));
+    } catch (err) {
+        row.tag_ids = previousIds;
+        row.tags = previousTags;
+        toast.error(err instanceof Error ? err.message : "Не удалось переключить тег");
+    } finally {
+        delete flagsBusyById[id];
+    }
+}
+
 async function load() {
     try {
-        const items = await catalogApi.run(() => fetchAllProducts());
+        const [items, tagsPayload] = await catalogApi.run(() =>
+            Promise.all([fetchAllProducts(), listCatalogTags()]),
+        );
         setItems(items);
+        catalogTags.value = Array.isArray(tagsPayload?.items) ? tagsPayload.items : [];
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить каталог");
     }
@@ -159,6 +225,27 @@ onMounted(load);
                 :loading="catalogApi.loading"
                 empty-text="Ничего не найдено"
             >
+                <template #cell-tags="{ row }">
+                    <div class="flex flex-wrap gap-1" @click.stop>
+                        <button
+                            v-for="tag in catalogTags"
+                            :key="tag.id"
+                            type="button"
+                            class="inline-flex h-7 max-w-[9rem] items-center gap-1 truncate border px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                            :class="flagChipClass(rowHasTag(row, tag.id))"
+                            :disabled="isRowBusy(row.id)"
+                            :title="tag.label"
+                            @click="toggleTagChip(row, tag)"
+                        >
+                            <span
+                                class="inline-block h-2 w-2 shrink-0 border border-bo-border"
+                                :style="{ backgroundColor: tag.color }"
+                            />
+                            {{ tag.label }}
+                        </button>
+                        <span v-if="catalogTags.length === 0" class="text-xs text-bo-muted">—</span>
+                    </div>
+                </template>
                 <template #cell-sizes="{ row }">
                     <span
                         v-if="sizeCount(row) > 0"

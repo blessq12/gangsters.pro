@@ -123,6 +123,10 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                 ->whereNumber('id');
             Route::patch('catalog/products/{id}/active', [CatalogController::class, 'updateProductActive'])
                 ->whereNumber('id');
+            Route::patch('catalog/products/{id}/tags', [CatalogController::class, 'toggleProductTag'])
+                ->whereNumber('id');
+            Route::put('catalog/products/{id}/related', [CatalogController::class, 'replaceProductRelations'])
+                ->whereNumber('id');
             Route::delete('catalog/products/{id}', [CatalogController::class, 'destroyProduct'])
                 ->whereNumber('id');
 
@@ -166,6 +170,14 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                 ->whereNumber('id');
             Route::put('catalog/sets/{id}/price', [CatalogReferenceController::class, 'upsertSetPrice'])
                 ->whereNumber('id');
+            Route::post('catalog/sets/{id}/images', [CatalogReferenceController::class, 'storeSetImage'])
+                ->whereNumber('id');
+            Route::patch('catalog/sets/{id}/images/{imageId}', [CatalogReferenceController::class, 'updateSetImage'])
+                ->whereNumber('id')
+                ->whereNumber('imageId');
+            Route::delete('catalog/sets/{id}/images/{imageId}', [CatalogReferenceController::class, 'destroySetImage'])
+                ->whereNumber('id')
+                ->whereNumber('imageId');
             Route::delete('catalog/sets/{id}', [CatalogReferenceController::class, 'destroySet'])
                 ->whereNumber('id');
 

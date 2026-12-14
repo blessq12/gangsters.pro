@@ -1,7 +1,13 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { getProduct, listCatalogTags, storeProduct, updateProduct } from "../../../api/catalog.js";
+import {
+    getProduct,
+    listCatalogTags,
+    replaceProductRelations,
+    storeProduct,
+    updateProduct,
+} from "../../../api/catalog.js";
 import { listIngredients } from "../../../api/warehouse.js";
 import { isSystemEligibilityCode } from "../../../shell/menu/eligibilityTags.js";
 import CatalogProductImagesDraft from "../components/catalog/CatalogProductImagesDraft.vue";
@@ -13,6 +19,15 @@ import UiChipInput from "../../../shell/components/ui/UiChipInput.vue";
 import UiToggle from "../../../shell/components/ui/UiToggle.vue";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useToast } from "../../../shell/composables/useToast.js";
+import { fetchAllProducts } from "../composables/fetchAllProducts.js";
+
+const SIZE_UNIT_OPTIONS = [
+    { value: "pcs", label: "шт" },
+    { value: "g", label: "г" },
+    { value: "ml", label: "мл" },
+    { value: "l", label: "л" },
+    { value: "kg", label: "кг" },
+];
 
 const route = useRoute();
 const router = useRouter();
@@ -39,6 +54,11 @@ const addIngredientId = ref("");
 const catalogTags = ref([]);
 /** @type {import('vue').Ref<number[]>} */
 const selectedTagIds = ref([]);
+/** @type {import('vue').Ref<Array<{ id: number, name: string }>>} */
+const allProducts = ref([]);
+/** @type {import('vue').Ref<number[]>} */
+const relatedProductIds = ref([]);
+const addRelatedId = ref("");
 const fieldErrors = reactive({});
 const form = reactive({
     name: "",
@@ -176,7 +196,41 @@ function applyDetail(payload) {
     selectedTagIds.value = Array.isArray(payload?.tag_ids)
         ? payload.tag_ids.map(Number).filter((id) => id > 0)
         : [];
+    relatedProductIds.value = Array.isArray(payload?.related_product_ids)
+        ? payload.related_product_ids.map(Number).filter((id) => id > 0)
+        : [];
     addIngredientId.value = "";
+    addRelatedId.value = "";
+}
+
+const relatedOptions = computed(() => {
+    const selfId = productId.value;
+    const used = new Set(relatedProductIds.value);
+    return allProducts.value.filter((item) => {
+        const id = Number(item.id);
+        return id > 0 && id !== selfId && !used.has(id);
+    });
+});
+
+const relatedRows = computed(() => {
+    const byId = new Map(allProducts.value.map((item) => [Number(item.id), item]));
+    return relatedProductIds.value.map((id) => ({
+        id,
+        name: byId.get(id)?.name ?? `Товар #${id}`,
+    }));
+});
+
+function addRelated() {
+    const id = Number(addRelatedId.value);
+    if (!id || relatedProductIds.value.includes(id) || id === productId.value) {
+        return;
+    }
+    relatedProductIds.value = [...relatedProductIds.value, id];
+    addRelatedId.value = "";
+}
+
+function removeRelated(id) {
+    relatedProductIds.value = relatedProductIds.value.filter((value) => value !== Number(id));
 }
 
 async function loadWarehouseIngredients() {
@@ -185,14 +239,16 @@ async function loadWarehouseIngredients() {
 }
 
 async function loadDictionaries() {
-    const [ingredientsPayload, tagsPayload] = await Promise.all([
+    const [ingredientsPayload, tagsPayload, products] = await Promise.all([
         listIngredients({ offset: 0, limit: 500 }),
         listCatalogTags(),
+        fetchAllProducts(),
     ]);
     warehouseIngredients.value = Array.isArray(ingredientsPayload?.items)
         ? ingredientsPayload.items
         : [];
     catalogTags.value = Array.isArray(tagsPayload?.items) ? tagsPayload.items : [];
+    allProducts.value = products;
 }
 
 function toggleTag(id) {
@@ -286,11 +342,11 @@ function validate() {
         const code = String(row.code || "").trim();
         const label = String(row.label || "").trim();
         if (!code || !label || !row.unit) {
-            fieldErrors.size_grid = `Размер #${index + 1}: нужны code, label и unit`;
+            fieldErrors.size_grid = `Размер #${index + 1}: нужны код, подпись и единица`;
             break;
         }
         if (codes.has(code)) {
-            fieldErrors.size_grid = `Дублируется code размера: ${code}`;
+            fieldErrors.size_grid = `Дублируется код размера: ${code}`;
             break;
         }
         codes.add(code);
@@ -407,11 +463,18 @@ async function save() {
     try {
         const payload = buildPayload();
         const images = buildImageBundle();
-        const result = await saveApi.run(async () =>
-            productId.value
-                ? updateProduct(productId.value, payload, images)
-                : storeProduct(payload, images),
-        );
+        const result = await saveApi.run(async () => {
+            const saved = productId.value
+                ? await updateProduct(productId.value, payload, images)
+                : await storeProduct(payload, images);
+            const id = Number(saved?.id ?? productId.value);
+            if (id > 0) {
+                await replaceProductRelations(id, {
+                    related_product_ids: [...relatedProductIds.value],
+                });
+            }
+            return saved;
+        });
         toast.success(productId.value ? "Сохранено" : "Создано");
         if (isNew.value && result?.id) {
             await router.replace({ name: "owner-catalog-product", params: { id: result.id } });
@@ -527,19 +590,21 @@ onMounted(load);
                             :key="`size-${index}`"
                             class="grid gap-2 px-3 py-2.5 sm:grid-cols-6"
                         >
-                            <UiInput v-model="row.code" placeholder="code" />
-                            <UiInput v-model="row.label" placeholder="label" />
+                            <UiInput v-model="row.code" placeholder="код" />
+                            <UiInput v-model="row.label" placeholder="подпись" />
                             <select
                                 v-model="row.unit"
                                 class="h-11 border border-bo-border bg-bo-field px-3 text-sm"
                             >
-                                <option value="pcs">pcs</option>
-                                <option value="g">g</option>
-                                <option value="ml">ml</option>
-                                <option value="l">l</option>
-                                <option value="kg">kg</option>
+                                <option
+                                    v-for="unit in SIZE_UNIT_OPTIONS"
+                                    :key="unit.value"
+                                    :value="unit.value"
+                                >
+                                    {{ unit.label }}
+                                </option>
                             </select>
-                            <UiInput v-model="row.amount" type="number" placeholder="amount" />
+                            <UiInput v-model="row.amount" type="number" placeholder="кол-во" />
                             <UiToggle
                                 v-model="row.is_active"
                                 label-on="Активен"
@@ -550,6 +615,42 @@ onMounted(load);
                     </ul>
                     <UiButton @click="addSizeRow">Добавить размер</UiButton>
                 </UiFormField>
+            </UiCard>
+
+            <UiCard title="Связанные товары">
+                <p class="mb-3 text-sm text-bo-muted">
+                    Направленные связи A→B (например закуска → соус). Не путать с пулом
+                    accompanying_pool.
+                </p>
+                <ul
+                    v-if="relatedRows.length > 0"
+                    class="mb-3 divide-y divide-bo-border border border-bo-border"
+                >
+                    <li
+                        v-for="row in relatedRows"
+                        :key="row.id"
+                        class="flex items-center gap-2 px-3 py-2.5"
+                    >
+                        <span class="min-w-0 flex-1 text-sm">{{ row.name }}</span>
+                        <UiButton class="!h-9 !px-2.5" @click="removeRelated(row.id)">×</UiButton>
+                    </li>
+                </ul>
+                <div class="flex flex-wrap gap-2">
+                    <select
+                        v-model="addRelatedId"
+                        class="h-11 min-w-[14rem] flex-1 border border-bo-border bg-bo-field px-3 text-sm"
+                    >
+                        <option value="">Добавить связанный…</option>
+                        <option
+                            v-for="item in relatedOptions"
+                            :key="item.id"
+                            :value="String(item.id)"
+                        >
+                            {{ item.name }}
+                        </option>
+                    </select>
+                    <UiButton :disabled="!addRelatedId" @click="addRelated">Добавить</UiButton>
+                </div>
             </UiCard>
 
             <UiCard title="Техкарта">

@@ -19,6 +19,12 @@ interface ProductTagRepository
     public function findTagCodesByProductIds(array $productIds): array;
 
     /**
+     * @param  list<int>  $productIds
+     * @return array<int, list<array{id: int, code: string, label: string, color: string}>>
+     */
+    public function findTagRowsByProductIds(array $productIds): array;
+
+    /**
      * @return list<int>
      */
     public function listProductIdsByTagCode(string $tagCode): array;

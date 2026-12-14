@@ -18,9 +18,19 @@ final class CatalogImageWriteHelper
 
     public function storeUploaded(int $productId, UploadedFile $file): string
     {
+        return $this->storeUnderPrefix('catalog/items/'.$productId, $file);
+    }
+
+    public function storeSetUploaded(int $setId, UploadedFile $file): string
+    {
+        return $this->storeUnderPrefix('catalog/sets/'.$setId, $file);
+    }
+
+    private function storeUnderPrefix(string $prefix, UploadedFile $file): string
+    {
         $extension = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: 'jpg');
         $basename = Str::uuid()->toString().'.'.$extension;
-        $path = 'catalog/items/'.$productId.'/'.$basename;
+        $path = $prefix.'/'.$basename;
         $this->storage->put($path, $file->getContent());
 
         return $path;

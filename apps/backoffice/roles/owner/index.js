@@ -81,6 +81,18 @@ const module = {
                     meta: { role: "owner" },
                 },
                 {
+                    path: "catalog/sets/:id",
+                    name: "owner-catalog-set",
+                    component: () => import("./screens/SetEditScreen.vue"),
+                    meta: { role: "owner" },
+                },
+                {
+                    path: "catalog/categories/:id",
+                    name: "owner-catalog-category",
+                    component: () => import("./screens/CategoryEditScreen.vue"),
+                    meta: { role: "owner" },
+                },
+                {
                     path: "company",
                     name: "owner-company",
                     component: () => import("./screens/CompanyScreen.vue"),

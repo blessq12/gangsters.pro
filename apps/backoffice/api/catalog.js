@@ -100,6 +100,31 @@ export function updateProductActive(id, payload) {
     });
 }
 
+/**
+ * Быстрый on/off тега на товаре.
+ * @param {number|string} id
+ * @param {{ tag_id: number, enabled: boolean }} payload
+ */
+export function toggleProductTag(id, payload) {
+    return request("PATCH", `/catalog/products/${id}/tags`, {
+        tag_id: Number(payload.tag_id),
+        enabled: Boolean(payload.enabled),
+    });
+}
+
+/**
+ * Связанные товары A→B (не accompanying_pool).
+ * @param {number|string} id
+ * @param {{ related_product_ids: number[] }} payload
+ */
+export function replaceProductRelations(id, payload) {
+    return request("PUT", `/catalog/products/${id}/related`, {
+        related_product_ids: Array.isArray(payload.related_product_ids)
+            ? payload.related_product_ids.map(Number)
+            : [],
+    });
+}
+
 /** Справочник: категории сети */
 export function listCatalogCategories() {
     return request("GET", "/catalog/categories");
@@ -145,6 +170,11 @@ export function listCatalogSets() {
     return request("GET", "/catalog/sets");
 }
 
+/** @param {number|string} id */
+export function getCatalogSet(id) {
+    return request("GET", `/catalog/sets/${id}`);
+}
+
 /** @param {Record<string, unknown>} data */
 export function storeCatalogSet(data) {
     return request("POST", "/catalog/sets", data);
@@ -158,6 +188,37 @@ export function updateCatalogSet(id, data) {
 /** @param {number|string} id */
 export function deleteCatalogSet(id) {
     return request("DELETE", `/catalog/sets/${id}`);
+}
+
+/**
+ * @param {number|string} setId
+ * @param {File} file
+ * @param {{ focus_x?: number, focus_y?: number }} [meta]
+ */
+export function uploadCatalogSetImage(setId, file, meta = {}) {
+    const formData = new FormData();
+    formData.append("file", file);
+    if (meta.focus_x != null) {
+        formData.append("focus_x", String(meta.focus_x));
+    }
+    if (meta.focus_y != null) {
+        formData.append("focus_y", String(meta.focus_y));
+    }
+    return requestMultipart("POST", `/catalog/sets/${setId}/images`, formData);
+}
+
+/**
+ * @param {number|string} setId
+ * @param {number|string} imageId
+ * @param {{ focus_x?: number|null, focus_y?: number|null, sort_order?: number }} data
+ */
+export function updateCatalogSetImage(setId, imageId, data) {
+    return request("PATCH", `/catalog/sets/${setId}/images/${imageId}`, data);
+}
+
+/** @param {number|string} setId @param {number|string} imageId */
+export function deleteCatalogSetImage(setId, imageId) {
+    return request("DELETE", `/catalog/sets/${setId}/images/${imageId}`);
 }
 
 /** Цены товаров (CAT_item_prices) */

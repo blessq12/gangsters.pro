@@ -42,6 +42,42 @@ final class EloquentProductTagRepository implements ProductTagRepository
         return $codes;
     }
 
+    public function findTagRowsByProductIds(array $productIds): array
+    {
+        $productIds = $this->normalizeIds($productIds);
+        if ($productIds === []) {
+            return [];
+        }
+
+        $rows = CatalogProductTagModel::query()
+            ->join('CAT_tags', 'CAT_tags.id', '=', 'CAT_product_tags.tag_id')
+            ->whereIn('CAT_product_tags.product_id', $productIds)
+            ->orderBy('CAT_tags.sort_order')
+            ->orderBy('CAT_tags.id')
+            ->get([
+                'CAT_product_tags.product_id',
+                'CAT_tags.id as tag_id',
+                'CAT_tags.code',
+                'CAT_tags.label',
+                'CAT_tags.color',
+            ]);
+
+        $out = [];
+        foreach ($productIds as $productId) {
+            $out[$productId] = [];
+        }
+        foreach ($rows as $row) {
+            $out[(int) $row->product_id][] = [
+                'id' => (int) $row->tag_id,
+                'code' => (string) $row->code,
+                'label' => (string) $row->label,
+                'color' => (string) $row->color,
+            ];
+        }
+
+        return $out;
+    }
+
     public function listProductIdsByTagCode(string $tagCode): array
     {
         $tagId = TagModel::query()->where('code', trim($tagCode))->value('id');

@@ -6,8 +6,10 @@ use App\Application\Catalog\Command\AddCatalogItemImageUseCase;
 use App\Application\Catalog\Command\DeleteCatalogItemImageUseCase;
 use App\Application\Catalog\Command\DeleteItemPriceUseCase;
 use App\Application\Catalog\Command\DeleteProductUseCase;
+use App\Application\Catalog\Command\ReplaceProductRelationsUseCase;
 use App\Application\Catalog\Command\SaveItemPriceUseCase;
 use App\Application\Catalog\Command\SaveProductUseCase;
+use App\Application\Catalog\Command\ToggleProductTagUseCase;
 use App\Application\Catalog\Command\UpdateCatalogItemImageUseCase;
 use App\Application\Catalog\Command\UpdateProductActiveUseCase;
 use App\Application\Catalog\DTO\SaveProductDto;
@@ -85,6 +87,49 @@ final class CatalogController extends Controller
     {
         try {
             return response()->json($useCase->execute($id));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function toggleProductTag(
+        Request $request,
+        int $id,
+        ToggleProductTagUseCase $useCase,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'tag_id' => ['required', 'integer', 'min:1'],
+            'enabled' => ['required', 'boolean'],
+        ]);
+
+        try {
+            return response()->json($useCase->execute(
+                productId: $id,
+                tagId: (int) $validated['tag_id'],
+                enabled: (bool) $validated['enabled'],
+            ));
+        } catch (InvalidArgumentException $exception) {
+            $status = str_contains($exception->getMessage(), 'не найден') ? 404 : 422;
+
+            return response()->json(['message' => $exception->getMessage()], $status);
+        }
+    }
+
+    public function replaceProductRelations(
+        Request $request,
+        int $id,
+        ReplaceProductRelationsUseCase $useCase,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'related_product_ids' => ['required', 'array'],
+            'related_product_ids.*' => ['integer', 'min:1'],
+        ]);
+
+        try {
+            return response()->json($useCase->execute(
+                productId: $id,
+                relatedIds: array_map(static fn ($rid): int => (int) $rid, $validated['related_product_ids']),
+            ));
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }

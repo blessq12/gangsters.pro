@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\Backoffice;
 
+use App\Application\Catalog\Command\AddCatalogSetImageUseCase;
+use App\Application\Catalog\Command\DeleteCatalogSetImageUseCase;
 use App\Application\Catalog\Command\DeleteSetPriceUseCase;
 use App\Application\Catalog\Command\ReorderCategoriesUseCase;
 use App\Application\Catalog\Command\ReplaceCategoryEntriesUseCase;
@@ -9,9 +11,12 @@ use App\Application\Catalog\Command\SaveCatalogCategoryUseCase;
 use App\Application\Catalog\Command\SaveCatalogSetUseCase;
 use App\Application\Catalog\Command\SaveCatalogTagUseCase;
 use App\Application\Catalog\Command\SaveSetPriceUseCase;
+use App\Application\Catalog\Command\UpdateCatalogSetImageUseCase;
+use App\Application\Catalog\Presenter\CatalogPresenter;
 use App\Application\Catalog\Presenter\CatalogReferencePresenter;
 use App\Application\Catalog\Query\ListSetsWithPricesUseCase;
 use App\Application\Catalog\Query\ListVitrineCategoriesUseCase;
+use App\Domain\Supporting\Catalog\Repository\SetImageRepository;
 use App\Domain\Supporting\Catalog\Entity\Tag;
 use App\Domain\Supporting\Catalog\Enum\CatalogEntryKind;
 use App\Domain\Supporting\Catalog\Repository\CategoryRepository;
@@ -132,16 +137,90 @@ final class CatalogReferenceController extends Controller
         return response()->json($useCase->execute());
     }
 
-    public function showSet(int $id, SetRepository $sets, EntryTagRepository $entryTags): JsonResponse
-    {
+    public function showSet(
+        int $id,
+        SetRepository $sets,
+        EntryTagRepository $entryTags,
+        SetImageRepository $images,
+        CatalogPresenter $catalogPresenter,
+    ): JsonResponse {
         $set = $sets->findById($id);
         if ($set === null) {
             return response()->json(['message' => 'Набор не найден.'], 404);
         }
         $row = $this->presenter->set($set);
         $row['tag_ids'] = $entryTags->findTagIdsForEntry(CatalogEntryKind::Set, $set->id());
+        $row['images'] = array_map(
+            fn (array $image): array => $catalogPresenter->adminImage($image),
+            $images->listBySetId($set->id()),
+        );
 
         return response()->json($row);
+    }
+
+    public function storeSetImage(
+        Request $request,
+        int $id,
+        AddCatalogSetImageUseCase $useCase,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'image', 'max:10240'],
+            'focus_x' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'focus_y' => ['nullable', 'numeric', 'min:0', 'max:100'],
+        ]);
+        $focusX = array_key_exists('focus_x', $validated) ? (float) $validated['focus_x'] : null;
+        $focusY = array_key_exists('focus_y', $validated) ? (float) $validated['focus_y'] : null;
+        if (($focusX === null) xor ($focusY === null)) {
+            return response()->json(['message' => 'focus_x и focus_y задаются только парой.'], 422);
+        }
+
+        try {
+            return response()->json($useCase->execute($id, $validated['file'], $focusX, $focusY), 201);
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function updateSetImage(
+        Request $request,
+        int $id,
+        int $imageId,
+        UpdateCatalogSetImageUseCase $useCase,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'focus_x' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'focus_y' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'sort_order' => ['nullable', 'integer', 'min:0'],
+        ]);
+        $focusX = array_key_exists('focus_x', $validated) ? (float) $validated['focus_x'] : null;
+        $focusY = array_key_exists('focus_y', $validated) ? (float) $validated['focus_y'] : null;
+        if (($focusX === null) xor ($focusY === null)) {
+            return response()->json(['message' => 'focus_x и focus_y задаются только парой.'], 422);
+        }
+
+        try {
+            return response()->json($useCase->execute(
+                setId: $id,
+                imageId: $imageId,
+                focusX: $focusX,
+                focusY: $focusY,
+                sortOrder: isset($validated['sort_order']) ? (int) $validated['sort_order'] : null,
+            ));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function destroySetImage(
+        int $id,
+        int $imageId,
+        DeleteCatalogSetImageUseCase $useCase,
+    ): JsonResponse {
+        try {
+            return response()->json($useCase->execute($id, $imageId));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
     }
 
     public function storeSet(Request $request, SaveCatalogSetUseCase $useCase): JsonResponse
