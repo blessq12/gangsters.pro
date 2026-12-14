@@ -244,6 +244,7 @@ export function useCatalogPageModel() {
         filterTagTabs,
         loading,
         selectedFilterTagId,
+        nameQuery: nameQueryRef,
     } = storeToRefs(catalogStore);
 
     const showProductDetailModal = ref(false);
@@ -303,17 +304,27 @@ export function useCatalogPageModel() {
 
     const selectedProduct = computed(() => catalogStore.selectedProduct);
 
-    const catalogEmptyMessage = computed(() =>
-        selectedFilterTagId.value != null
-            ? "По этому тегу пока ничего нет."
-            : "Тут пока тихо. Выберите другую категорию.",
-    );
+    const nameQuery = computed({
+        get: () => nameQueryRef.value,
+        set: (value) => catalogStore.setNameQuery(value),
+    });
+
+    const catalogEmptyMessage = computed(() => {
+        if (String(nameQueryRef.value ?? "").trim() !== "") {
+            return "Ничего не найдено по запросу.";
+        }
+        if (selectedFilterTagId.value != null) {
+            return "По этому тегу пока ничего нет.";
+        }
+        return "Тут пока тихо. Выберите другую категорию.";
+    });
 
     return {
         showProductDetailModal,
         openProductDetail,
         selectedCategoryId,
         selectedFilterTag,
+        nameQuery,
         desktopCardsPerRow,
         mobileCardViewMode,
         menuSections,

@@ -83,19 +83,6 @@ function lineSizeLabel(item) {
     return label !== "" ? label : null;
 }
 
-function catalogProductFor(item) {
-    const id = Number(item?.productId);
-    if (!Number.isFinite(id) || id < 1) {
-        return null;
-    }
-    return catalogStore.flatProducts.find((entry) => Number(entry.id) === id) ?? null;
-}
-
-function canChangeSize(item) {
-    const product = catalogProductFor(item);
-    return Boolean(product?.hasSizeGrid) || lineSizeCode(item) != null;
-}
-
 function displayTitle(item) {
     const name = String(item?.productSnapshot?.name || "").trim();
     const label = lineSizeLabel(item);
@@ -114,22 +101,6 @@ function decrementCart(item) {
 
 function incrementCart(item) {
     void cartStore.incrementCart(item.productId, lineSizeCode(item));
-}
-
-function openSizePicker(item) {
-    const product = catalogProductFor(item);
-    if (!product?.hasSizeGrid) {
-        return;
-    }
-    uiStore.openSizePicker({
-        product,
-        preselectCode: lineSizeCode(item),
-        replace: {
-            productId: item.productId,
-            sizeCode: lineSizeCode(item),
-            qty: Math.max(1, Number(item.qty) || 1),
-        },
-    });
 }
 
 function unitPriceRub(item) {
@@ -280,14 +251,6 @@ async function decrementRelatedProduct(productId) {
                             </button>
                         </div>
 
-                        <button
-                            v-if="canChangeSize(item)"
-                            type="button"
-                            :class="c.sizeChangeLink"
-                            @click="openSizePicker(item)"
-                        >
-                            Размер
-                        </button>
                     </div>
                 </li>
             </ul>

@@ -47,6 +47,8 @@ export const useCatalogStore = defineStore("catalog", {
         error: null,
         selectedCategoryId: null,
         selectedFilterTagId: null,
+        /** Клиентский фильтр ленты по имени (не fullscreen search). */
+        nameQuery: "",
         selectedProduct: null,
         hasLoaded: false,
         desktopCardsPerRow: DESKTOP_CARDS_PER_ROW_DEFAULT,
@@ -140,27 +142,48 @@ export const useCatalogStore = defineStore("catalog", {
                 .sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0));
         },
         /**
-         * Лента для UI: при активном filter-теге — одна секция cross-category.
+         * Лента для UI: при активном filter-теге — одна секция cross-category;
+         * поверх — опциональный nameQuery.
          */
         displayMenuSections(state) {
             const tagId = state.selectedFilterTagId;
+            let sections;
             if (tagId == null || tagId === "") {
-                return this.menuSections;
+                sections = this.menuSections;
+            } else {
+                const tag = (Array.isArray(state.filterTags) ? state.filterTags : []).find(
+                    (row) => Number(row.id) === Number(tagId),
+                );
+                const products = this.filteredByTagProducts;
+                sections =
+                    products.length === 0
+                        ? []
+                        : [
+                              {
+                                  id: `filter-tag:${tagId}`,
+                                  name: tag?.name || "Подборка",
+                                  products,
+                              },
+                          ];
             }
-            const tag = (Array.isArray(state.filterTags) ? state.filterTags : []).find(
-                (row) => Number(row.id) === Number(tagId),
-            );
-            const products = this.filteredByTagProducts;
-            if (products.length === 0) {
-                return [];
+            const needle = String(state.nameQuery ?? "")
+                .trim()
+                .toLowerCase();
+            if (needle === "") {
+                return sections;
             }
-            return [
-                {
-                    id: `filter-tag:${tagId}`,
-                    name: tag?.name || "Подборка",
-                    products,
-                },
-            ];
+            return sections
+                .map((section) => {
+                    const products = (Array.isArray(section?.products) ? section.products : []).filter(
+                        (product) => {
+                            const hay =
+                                `${product?.name ?? ""} ${product?.sku ?? ""} ${product?.id ?? ""}`.toLowerCase();
+                            return hay.includes(needle);
+                        },
+                    );
+                    return { ...section, products };
+                })
+                .filter((section) => (section.products || []).length > 0);
         },
         menuProducts() {
             return this.menuSections.flatMap((section) => section.products);
@@ -248,6 +271,9 @@ export const useCatalogStore = defineStore("catalog", {
                 return;
             }
             this.selectedFilterTagId = next;
+        },
+        setNameQuery(value) {
+            this.nameQuery = String(value ?? "");
         },
         setSelectedProduct(product) {
             this.selectedProduct = product ?? null;

@@ -14,29 +14,30 @@ const categoryPillBase = "whitespace-nowrap rounded-none border transition-color
 const categoryPillActive = "border-app-accent bg-app-accent font-semibold text-white";
 
 export const catalogDesign = {
-    /** CatalogCategoriesBase: остров и пиллы категорий (desktop/mobile через variant). */
+    /** CatalogCategoriesBase: остров категорий + filter tags (desktop/mobile через variant). */
     categories: {
-        outer: "relative mb-10 w-full min-w-0 max-w-full",
+        outer: "relative mb-5 w-full min-w-0 max-w-full",
         island: "min-w-0 max-w-full rounded-none border border-app-accent/40 bg-app-canvas backdrop-blur",
         /** Fixed-копия при pinOnScroll (геометрия — inline style). */
         islandFixed: "pointer-events-auto fixed z-20 shadow-lg shadow-black/40",
         islandScrollDimTransition: "transition-opacity duration-300 ease-out",
         islandScrollDimmed: "opacity-40",
-        islandPaddingMobile: "px-3 py-3 sm:px-4 sm:py-4",
-        islandPaddingDesktop: "px-3 py-3 lg:px-8 lg:py-3.5",
-        /** Кнопка поиска + ряд пилюль */
-        barInner: "flex min-w-0 items-center gap-2",
-        searchBtn:
-            "inline-flex h-10 w-10 shrink-0 items-center justify-center border border-app-accent/40 bg-black/20 text-app-canvas-fg transition hover:border-app-accent hover:bg-app-accent/15 hover:text-app-accent active:scale-[0.98]",
-        searchBtnIcon: "mdi mdi-magnify text-xl",
-        rowMobile: "cats-scroll flex min-w-0 flex-1 items-center gap-2 overflow-x-auto py-1",
-        rowDesktop: "flex min-w-0 flex-1 flex-wrap items-center gap-2 pb-0.5",
+        islandPaddingMobile: "px-2 py-1.5 sm:px-3 sm:py-2",
+        islandPaddingDesktop: "px-2.5 py-1.5 lg:px-6 lg:py-2",
+        barInner: "flex min-w-0 items-center gap-1.5",
+        rowMobile: "cats-scroll flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5",
+        rowDesktop: "flex min-w-0 flex-1 flex-wrap items-center gap-1.5 pb-0.5",
+        rowSep: "mx-0.5 h-4 w-px shrink-0 bg-app-accent/35",
         pillBase: categoryPillBase,
-        pillSizingMobile: "px-4 py-2 text-xs",
-        pillSizingDesktop: "px-5 py-2 text-sm",
+        pillSizingMobile: "px-3 py-1 text-xs",
+        pillSizingDesktop: "px-3.5 py-1 text-sm",
         pillActiveMobile: categoryPillActive,
         pillActiveDesktop: categoryPillActive,
         pillInactive: chromePillInactive,
+        pillTagBase: "border-dashed font-medium",
+        pillTagInactive:
+            "border-app-accent/35 bg-black/10 text-app-canvas-fg/80 hover:border-app-accent/60",
+        pillTagActive: categoryPillActive,
     },
 
     /** CatalogViewControls * */
@@ -78,7 +79,10 @@ export const catalogDesign = {
         skeletonCardLineShort: "h-3 w-2/3 animate-pulse rounded bg-black/10",
         categorySkeletonRow:
             "flex min-w-0 gap-2 overflow-hidden py-1 [-ms-overflow-style:none] [scrollbar-width:none]",
-        categorySkeletonPill: "h-9 w-24 shrink-0 animate-pulse rounded-full bg-black/10",
+        categorySkeletonPill: "h-7 w-20 shrink-0 animate-pulse rounded-full bg-black/10",
+        nameFilterRow: "mb-3",
+        nameFilterInput:
+            "w-full border border-app-accent/35 bg-app-canvas/80 px-3 py-2 text-sm text-app-canvas-fg placeholder:text-app-muted outline-none transition focus:border-app-accent",
     },
 
     cards: catalogCardsDesign,

@@ -1,20 +1,18 @@
 <script setup>
 import { computed, nextTick, ref, unref, watch } from "vue";
-import { storeToRefs } from "pinia";
 import { useCatalogPageModel } from "../modules/catalog/application/models";
-import { useCatalogSearch } from "../modules/catalog/application/search";
 import { useCatalogCategoryScrollSpy } from "../modules/catalog/application/useCatalogCategoryScrollSpy";
 import { useAppDesign } from "../design/useAppDesign";
 
 const m = useAppDesign().components.pages.home.mobile;
 const dp = useAppDesign().components.catalog.products;
-const { openSearch } = useCatalogSearch();
 
 const {
     showProductDetailModal,
     openProductDetail,
     selectedCategoryId,
     selectedFilterTag,
+    nameQuery,
     mobileCardViewMode,
     displayMenuSections,
     categoryTabs,
@@ -75,9 +73,21 @@ watch(
             <header :class="m.menuHeader">
                 <div>
                     <h2 :class="m.menuTitle">Меню</h2>
-                    <p :class="m.menuSubtitle">Категории сверху — поиск по кнопке в баре.</p>
+                    <p :class="m.menuSubtitle">Категории и теги сверху — фильтр по названию.</p>
                 </div>
             </header>
+
+            <div :class="dp.nameFilterRow">
+                <input
+                    v-model="nameQuery"
+                    type="search"
+                    :class="dp.nameFilterInput"
+                    placeholder="Фильтр по названию…"
+                    autocomplete="off"
+                    enterkeyhint="search"
+                    aria-label="Фильтр каталога по названию"
+                />
+            </div>
 
             <div v-if="showCategorySkeleton" :class="dp.categorySkeletonRow" aria-hidden="true">
                 <div v-for="n in 5" :key="`cat-sk-${n}`" :class="dp.categorySkeletonPill" />
@@ -86,16 +96,14 @@ watch(
                 v-else
                 ref="categoryBarRef"
                 v-model="selectedCategoryId"
+                v-model:filter-tag="selectedFilterTag"
                 :categories="categoryTabs"
+                :filter-tags="filterTagTabs"
                 variant="mobile"
                 :show-all="false"
-                show-search-button
                 pin-on-scroll
                 @change="onCategoryChange"
-                @search="openSearch"
             />
-
-            <CatalogFilterTagsBase v-model="selectedFilterTag" :tags="filterTagTabs" />
 
             <CatalogViewControlsMobile
                 :class="m.viewControls"

@@ -8,7 +8,15 @@ const props = defineProps({
         type: Array,
         default: () => [],
     },
+    filterTags: {
+        type: Array,
+        default: () => [],
+    },
     modelValue: {
+        type: [Number, String, null],
+        default: null,
+    },
+    filterTag: {
         type: [Number, String, null],
         default: null,
     },
@@ -19,11 +27,6 @@ const props = defineProps({
     showAll: {
         type: Boolean,
         default: true,
-    },
-    /** Кнопка поиска слева от чипов (Home). */
-    showSearchButton: {
-        type: Boolean,
-        default: false,
     },
     variant: {
         type: String,
@@ -39,7 +42,7 @@ const props = defineProps({
     },
 });
 
-const emit = defineEmits(["update:modelValue", "change", "search"]);
+const emit = defineEmits(["update:modelValue", "update:filterTag", "change"]);
 
 const dc = useAppDesign().components.catalog.categories;
 const uiStore = useUiStore();
@@ -53,6 +56,10 @@ const isPinned = ref(false);
 const pinnedStyle = ref({});
 
 const isMobile = () => props.variant === "mobile";
+
+const visibleFilterTags = computed(() =>
+    (Array.isArray(props.filterTags) ? props.filterTags : []).filter(Boolean),
+);
 
 const islandClasses = computed(() => {
     const dim = props.pinOnScroll && uiStore.chromeScrollDimmed ? dc.islandScrollDimmed : "";
@@ -78,13 +85,16 @@ function pillKey(value) {
     return value == null || value === "" ? "__all__" : String(value);
 }
 
-function pillClasses(forValue) {
-    const active =
-        props.modelValue == null && forValue == null
-            ? true
-            : props.modelValue != null &&
+function isCategoryActive(forValue) {
+    return props.modelValue == null && forValue == null
+        ? true
+        : props.modelValue != null &&
               forValue != null &&
               String(props.modelValue) === String(forValue);
+}
+
+function pillClasses(forValue) {
+    const active = isCategoryActive(forValue);
     const mob = isMobile();
     const base = [dc.pillBase, mob ? dc.pillSizingMobile : dc.pillSizingDesktop];
     if (active) {
@@ -95,13 +105,36 @@ function pillClasses(forValue) {
     return base;
 }
 
+function isFilterTagActive(id) {
+    if (props.filterTag == null || props.filterTag === "") {
+        return false;
+    }
+    return Number(props.filterTag) === Number(id);
+}
+
+function filterTagPillClasses(id) {
+    const active = isFilterTagActive(id);
+    const mob = isMobile();
+    const base = [
+        dc.pillBase,
+        dc.pillTagBase,
+        mob ? dc.pillSizingMobile : dc.pillSizingDesktop,
+    ];
+    if (active) {
+        base.push(dc.pillTagActive);
+    } else {
+        base.push(dc.pillTagInactive);
+    }
+    return base;
+}
+
 const handleSelect = (value) => {
     emit("update:modelValue", value);
     emit("change", value);
 };
 
-function handleSearch() {
-    emit("search");
+function handleSelectFilterTag(id) {
+    emit("update:filterTag", id);
 }
 
 function updatePinnedGeometry() {
@@ -137,7 +170,6 @@ function evaluatePinFromRect(rect) {
         setPinned(false);
         return;
     }
-    // Исходный остров ушёл выше линии fixed-top → показываем копию.
     setPinned(rect.top < FIXED_TOP_PX);
 }
 
@@ -167,7 +199,6 @@ function connectPinObserver() {
         },
         {
             root: null,
-            // «Линия» на FIXED_TOP_PX от верха viewport.
             rootMargin: `-${FIXED_TOP_PX}px 0px 0px 0px`,
             threshold: [0, 1],
         },
@@ -212,17 +243,7 @@ defineExpose({
     <div :class="dc.outer">
         <div ref="islandRef" :class="islandClasses">
             <div :class="dc.barInner">
-                <button
-                    v-if="showSearchButton"
-                    type="button"
-                    :class="dc.searchBtn"
-                    aria-label="Открыть поиск по меню"
-                    @click="handleSearch"
-                >
-                    <i :class="dc.searchBtnIcon" aria-hidden="true" />
-                </button>
-
-                <div ref="rowRef" :class="rowClasses">
+                <div ref="rowRef" :class="rowClasses" @scroll.passive="syncPinnedRowScroll">
                     <button
                         v-if="showAll"
                         type="button"
@@ -243,6 +264,19 @@ defineExpose({
                     >
                         {{ category.name }}
                     </button>
+
+                    <template v-if="visibleFilterTags.length">
+                        <span :class="dc.rowSep" aria-hidden="true" />
+                        <button
+                            v-for="tag in visibleFilterTags"
+                            :key="`tag-${tag.id}`"
+                            type="button"
+                            :class="filterTagPillClasses(tag.id)"
+                            @click="handleSelectFilterTag(tag.id)"
+                        >
+                            {{ tag.name }}
+                        </button>
+                    </template>
                 </div>
             </div>
         </div>
@@ -256,16 +290,6 @@ defineExpose({
             :style="pinnedStyle"
         >
             <div :class="dc.barInner">
-                <button
-                    v-if="showSearchButton"
-                    type="button"
-                    :class="dc.searchBtn"
-                    aria-label="Открыть поиск по меню"
-                    @click="handleSearch"
-                >
-                    <i :class="dc.searchBtnIcon" aria-hidden="true" />
-                </button>
-
                 <div ref="pinnedRowRef" :class="rowClasses">
                     <button
                         v-if="showAll"
@@ -287,6 +311,19 @@ defineExpose({
                     >
                         {{ category.name }}
                     </button>
+
+                    <template v-if="visibleFilterTags.length">
+                        <span :class="dc.rowSep" aria-hidden="true" />
+                        <button
+                            v-for="tag in visibleFilterTags"
+                            :key="`pinned-tag-${tag.id}`"
+                            type="button"
+                            :class="filterTagPillClasses(tag.id)"
+                            @click="handleSelectFilterTag(tag.id)"
+                        >
+                            {{ tag.name }}
+                        </button>
+                    </template>
                 </div>
             </div>
         </div>
