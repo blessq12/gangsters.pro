@@ -52,14 +52,13 @@ const module = {
                     component: () => import("./screens/CatalogMenuHubScreen.vue"),
                     meta: { role: "owner" },
                 },
-                /** Legacy: Меню филиала → тот же хаб, ctx=branch */
+                /** Legacy: Меню филиала → единый хаб Каталог */
                 {
                     path: "branch-menu",
                     name: "owner-branch-menu",
                     redirect: (to) => ({
                         name: "owner-catalog",
                         query: {
-                            ctx: "branch",
                             section: to.query.section || "prices",
                         },
                     }),
@@ -68,24 +67,12 @@ const module = {
                 {
                     path: "menu",
                     name: "owner-menu",
-                    redirect: (to) => {
-                        if (String(to.query.ctx) === "branch") {
-                            return {
-                                name: "owner-catalog",
-                                query: {
-                                    ctx: "branch",
-                                    section: to.query.section || "prices",
-                                },
-                            };
-                        }
-                        return {
-                            name: "owner-catalog",
-                            query: {
-                                ctx: "catalog",
-                                ...(to.query.section ? { section: to.query.section } : {}),
-                            },
-                        };
-                    },
+                    redirect: (to) => ({
+                        name: "owner-catalog",
+                        query: {
+                            ...(to.query.section ? { section: to.query.section } : {}),
+                        },
+                    }),
                 },
                 {
                     path: "catalog/products/:id",

@@ -13,7 +13,7 @@ use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\ValueObject\ProductSize;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
 use App\Domain\Supporting\Catalog\ValueObject\TechCardLine;
-use App\Domain\Supporting\Menu\Entity\BranchMenuItem;
+use App\Domain\Supporting\Catalog\Entity\ItemPrice;
 use PHPUnit\Framework\TestCase;
 
 final class ProductSizeGridTest extends TestCase
@@ -79,10 +79,10 @@ final class ProductSizeGridTest extends TestCase
         $this->assertSame(160.0, $large->lines()[0]->quantity());
     }
 
-    public function test_branch_offers_have_distinct_prices_per_size(): void
+    public function test_item_prices_have_distinct_prices_per_size(): void
     {
-        $small = new BranchMenuItem(2, 10, true, 199_00, null, '300g');
-        $large = new BranchMenuItem(2, 10, true, 299_00, null, '500g');
+        $small = new ItemPrice(10, true, 199_00, null, '300g');
+        $large = new ItemPrice(10, true, 299_00, null, '500g');
 
         $this->assertSame('300g', $small->sizeCode());
         $this->assertSame(19900, $small->priceKopecks());

@@ -1,14 +1,12 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from "vue";
-import { listCatalogCategories, listCatalogSets } from "../../../../api/catalog.js";
+import { computed, onMounted, reactive, ref } from "vue";
 import {
-    deleteBranchCategory,
-    listBranchCategories,
-    listBranchSets,
-    reorderBranchCategories,
-    replaceBranchCategoryItems,
-    upsertBranchCategoryPlacement,
-} from "../../../../api/company.js";
+    listCatalogCategories,
+    listCatalogSets,
+    reorderCatalogCategories,
+    replaceCatalogCategoryItems,
+    updateCatalogCategory,
+} from "../../../../api/catalog.js";
 import { useApi } from "../../../../shell/composables/useApi.js";
 import { useToast } from "../../../../shell/composables/useToast.js";
 import ShellIcon from "../../../../shell/components/ShellIcon.vue";
@@ -21,7 +19,6 @@ import UiInput from "../../../../shell/components/ui/UiInput.vue";
 import UiModal from "../../../../shell/components/ui/UiModal.vue";
 import UiToggle from "../../../../shell/components/ui/UiToggle.vue";
 import { fetchAllProducts } from "../../composables/fetchAllProducts.js";
-import { useOwnerBranchContext } from "../../composables/useOwnerBranchContext.js";
 
 defineProps({
     embedded: { type: Boolean, default: false },
@@ -31,7 +28,6 @@ const toast = useToast();
 const loadApi = useApi();
 const saveApi = useApi();
 const reorderApi = useApi();
-const { selectedBranchId, ensureLoaded } = useOwnerBranchContext();
 
 const placements = ref([]);
 const catalogCategories = ref([]);
@@ -63,12 +59,14 @@ const entryOptions = computed(() => [
         entry_id: Number(item.id),
         label: `Товар: ${item.name}`,
     })),
-    ...sets.value.map((item) => ({
-        key: `set:${item.id}`,
-        entry_kind: "set",
-        entry_id: Number(item.id),
-        label: `Набор: ${item.name}`,
-    })),
+    ...sets.value
+        .filter((item) => item.has_price)
+        .map((item) => ({
+            key: `set:${item.id}`,
+            entry_kind: "set",
+            entry_id: Number(item.id),
+            label: `Набор: ${item.name}`,
+        })),
 ]);
 
 const optionByKey = computed(
@@ -82,7 +80,7 @@ const availableOptions = computed(() => {
 
 const confirmMessage = computed(() =>
     deleteTarget.value
-        ? `Убрать «${deleteTarget.value.name}» из витрины филиала? Справочник не удалится.`
+        ? `Убрать «${deleteTarget.value.name}» с витрины? Справочник не удалится.`
         : "",
 );
 
@@ -94,26 +92,16 @@ function itemLabel(item) {
 }
 
 async function load() {
-    const branchId = selectedBranchId.value;
-    if (!branchId) {
-        placements.value = [];
-        return;
-    }
     try {
-        const [placed, catalog, branchSets, allProducts] = await loadApi.run(() =>
-            Promise.all([
-                listBranchCategories(branchId),
-                listCatalogCategories(),
-                listBranchSets(branchId),
-                fetchAllProducts(),
-            ]),
+        const [catalog, catalogSets, allProducts] = await loadApi.run(() =>
+            Promise.all([listCatalogCategories(), listCatalogSets(), fetchAllProducts()]),
         );
-        if (branchId !== selectedBranchId.value) {
-            return;
-        }
-        placements.value = Array.isArray(placed?.items) ? placed.items : [];
         catalogCategories.value = Array.isArray(catalog?.items) ? catalog.items : [];
-        sets.value = Array.isArray(branchSets?.items) ? branchSets.items : [];
+        placements.value = catalogCategories.value
+            .filter((row) => Boolean(row.is_on_vitrine))
+            .slice()
+            .sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
+        sets.value = Array.isArray(catalogSets?.items) ? catalogSets.items : [];
         products.value = allProducts;
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить витрину");
@@ -121,17 +109,19 @@ async function load() {
 }
 
 async function includeCategory() {
-    const branchId = selectedBranchId.value;
     const categoryId = Number(addCategoryId.value);
-    if (!branchId || !categoryId) {
+    const row = catalogCategories.value.find((item) => Number(item.id) === categoryId);
+    if (!row) {
         return;
     }
     try {
         await saveApi.run(() =>
-            upsertBranchCategoryPlacement(branchId, {
-                category_id: categoryId,
+            updateCatalogCategory(categoryId, {
+                name: row.name,
+                slug: row.slug,
                 sort_order: placements.value.length,
-                is_included: true,
+                is_active: Boolean(row.is_active),
+                is_on_vitrine: true,
             }),
         );
         addCategoryId.value = "";
@@ -146,7 +136,7 @@ function openEdit(row) {
     editing.value = row;
     addKey.value = "";
     form.sort_order = String(row.sort_order ?? 0);
-    form.is_included = Boolean(row.is_active);
+    form.is_included = Boolean(row.is_on_vitrine);
     form.items = (row.items ?? [])
         .slice()
         .sort((a, b) => a.sort_order - b.sort_order)
@@ -177,9 +167,8 @@ function moveItem(index, delta) {
 }
 
 async function savePlacement() {
-    const branchId = selectedBranchId.value;
     const row = editing.value;
-    if (!branchId || !row) {
+    if (!row) {
         return;
     }
     const sortOrder = Number(form.sort_order);
@@ -189,13 +178,14 @@ async function savePlacement() {
     }
     try {
         await saveApi.run(async () => {
-            await upsertBranchCategoryPlacement(branchId, {
-                category_id: Number(row.id),
+            await updateCatalogCategory(row.id, {
+                name: row.name,
+                slug: row.slug,
                 sort_order: sortOrder,
-                is_included: Boolean(form.is_included),
+                is_active: Boolean(row.is_active),
+                is_on_vitrine: Boolean(form.is_included),
             });
-            await replaceBranchCategoryItems(
-                branchId,
+            await replaceCatalogCategoryItems(
                 row.id,
                 form.items.map((item, index) => ({
                     entry_kind: item.entry_kind,
@@ -214,13 +204,18 @@ async function savePlacement() {
 
 async function confirmDelete() {
     const target = deleteTarget.value;
-    const branchId = selectedBranchId.value;
     deleteTarget.value = null;
-    if (!target || !branchId) {
+    if (!target) {
         return;
     }
     try {
-        await deleteBranchCategory(branchId, target.id);
+        await updateCatalogCategory(target.id, {
+            name: target.name,
+            slug: target.slug,
+            sort_order: Number(target.sort_order ?? 0),
+            is_active: Boolean(target.is_active),
+            is_on_vitrine: false,
+        });
         toast.success("Убрано из витрины");
         await load();
     } catch (err) {
@@ -229,10 +224,6 @@ async function confirmDelete() {
 }
 
 async function movePlacement(index, delta) {
-    const branchId = selectedBranchId.value;
-    if (!branchId) {
-        return;
-    }
     const target = index + delta;
     if (target < 0 || target >= placements.value.length) {
         return;
@@ -243,10 +234,7 @@ async function movePlacement(index, delta) {
     placements.value = next;
     try {
         await reorderApi.run(() =>
-            reorderBranchCategories(
-                branchId,
-                next.map((row) => Number(row.id)),
-            ),
+            reorderCatalogCategories(next.map((row) => Number(row.id))),
         );
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось сохранить порядок");
@@ -254,17 +242,13 @@ async function movePlacement(index, delta) {
     }
 }
 
-watch(selectedBranchId, load);
-onMounted(async () => {
-    await ensureLoaded();
-    await load();
-});
+onMounted(load);
 </script>
 
 <template>
     <UiCard title="Витрина категорий">
         <p class="mb-4 text-sm text-bo-muted">
-            Включение и порядок глобальных категорий. Имя и роль задаются в справочнике.
+            Включение и порядок категорий на витрине. Имя задаётся в справочнике.
         </p>
 
         <div class="mb-4 flex flex-wrap gap-2">
@@ -299,10 +283,7 @@ onMounted(async () => {
                 <div class="min-w-0 flex-1">
                     <div class="font-medium text-bo-fg">{{ row.name }}</div>
                     <div class="mt-1 flex flex-wrap gap-2 text-xs text-bo-muted">
-                        <UiBadge
-                            :variant="row.is_active ? 'success' : 'neutral'"
-                            :text="row.is_active ? 'включена' : 'скрыта'"
-                        />
+                        <UiBadge variant="success" text="на витрине" />
                         <span>{{ (row.items ?? []).length }} поз.</span>
                     </div>
                 </div>
@@ -325,16 +306,13 @@ onMounted(async () => {
             @close="modalOpen = false"
         >
             <div class="space-y-5">
-                <p class="text-sm text-bo-muted">
-                    Категория — группировка витрины. Роли акций здесь не задаются.
-                </p>
-                <UiFormField label="Порядок на филиале">
+                <UiFormField label="Порядок">
                     <UiInput v-model="form.sort_order" type="number" />
                 </UiFormField>
                 <UiToggle
                     v-model="form.is_included"
-                    label-on="Включена на филиале"
-                    label-off="Скрыта на филиале"
+                    label-on="На витрине"
+                    label-off="Скрыта с витрины"
                 />
 
                 <div class="space-y-3">

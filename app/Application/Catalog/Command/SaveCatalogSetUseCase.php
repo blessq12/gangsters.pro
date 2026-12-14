@@ -3,26 +3,27 @@
 namespace App\Application\Catalog\Command;
 
 use App\Application\Catalog\Presenter\CatalogReferencePresenter;
+use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Entity\Set;
 use App\Domain\Supporting\Catalog\Enum\SetStatus;
+use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
-use App\Domain\Supporting\Menu\Port\MenuCatalogLookupPort;
 use Illuminate\Support\Str;
 
 /**
- * Справочный набор: имя + состав. Без цены филиала.
+ * Справочный набор: имя + состав. Цена — через CAT_set_prices отдельно.
  */
 final class SaveCatalogSetUseCase
 {
     public function __construct(
         private readonly SetRepository $sets,
-        private readonly MenuCatalogLookupPort $catalog,
+        private readonly CatalogItemRepository $catalog,
         private readonly CatalogReferencePresenter $presenter,
     ) {}
 
     /**
-     * @param  list<array{catalog_item_id: int, quantity: int}>  $lines
+     * @param  list<array{catalog_item_id: int, quantity: int, size_code?: string|null}>  $lines
      * @return array<string, mixed>
      */
     public function execute(
@@ -48,12 +49,18 @@ final class SaveCatalogSetUseCase
         $setLines = [];
         foreach ($lines as $line) {
             $productId = (int) $line['catalog_item_id'];
-            if (! $this->catalog->productExists($productId)) {
+            $product = $this->catalog->findProductById($productId);
+            if (! $product instanceof Product) {
                 throw new \InvalidArgumentException('Товар каталога не найден: '.$productId.'.');
             }
             $sizeCode = isset($line['size_code']) ? trim((string) $line['size_code']) : '';
             $sizeCode = $sizeCode !== '' ? $sizeCode : null;
-            $sizeCodes = $this->catalog->activeSizeCodes($productId);
+            $sizeCodes = [];
+            foreach ($product->sizeGrid() as $size) {
+                if ($size->isActive()) {
+                    $sizeCodes[] = $size->code();
+                }
+            }
             if ($sizeCodes !== []) {
                 if ($sizeCode === null || ! in_array($sizeCode, $sizeCodes, true)) {
                     throw new \InvalidArgumentException(

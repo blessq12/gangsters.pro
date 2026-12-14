@@ -6,7 +6,6 @@ use App\Infrastructure\Client\Provider\ClientServiceProvider;
 use App\Infrastructure\Company\Provider\CompanyServiceProvider;
 use App\Infrastructure\Delivery\Provider\DeliveryServiceProvider;
 use App\Infrastructure\Marketing\Provider\MarketingServiceProvider;
-use App\Infrastructure\Menu\Provider\MenuServiceProvider;
 use App\Infrastructure\Notification\Provider\NotificationProvider;
 use App\Infrastructure\Order\Provider\OrderServiceProvider;
 use App\Infrastructure\Payment\Provider\PaymentServiceProvider;
@@ -199,7 +198,6 @@ return [
         CatalogServiceProvider::class,
         CompanyServiceProvider::class,
         BranchServiceProvider::class,
-        MenuServiceProvider::class,
         MarketingServiceProvider::class,
         DeliveryServiceProvider::class,
         ClientServiceProvider::class,

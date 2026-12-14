@@ -20,6 +20,13 @@ interface CategoryRepository
      */
     public function listActive(): array;
 
+    /**
+     * Активные категории на витрине (is_active && is_on_vitrine).
+     *
+     * @return list<Category>
+     */
+    public function listOnVitrine(): array;
+
     public function save(Category $category): void;
 
     public function delete(int $id): void;

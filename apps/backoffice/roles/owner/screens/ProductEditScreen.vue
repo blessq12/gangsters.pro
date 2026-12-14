@@ -222,7 +222,7 @@ async function load() {
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить товар");
         router.push({
             name: "owner-catalog",
-            query: { ctx: "catalog", section: "products" },
+            query: { section: "products" },
         });
     }
 }
@@ -436,7 +436,7 @@ onMounted(load);
                     @click="
                         router.push({
                             name: 'owner-catalog',
-                            query: { ctx: 'catalog', section: 'products' },
+                            query: { section: 'products' },
                         })
                     "
                 >

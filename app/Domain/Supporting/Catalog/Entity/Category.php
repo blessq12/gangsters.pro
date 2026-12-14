@@ -3,8 +3,8 @@
 namespace App\Domain\Supporting\Catalog\Entity;
 
 /**
- * Справочная категория сети (без branchId, без цены).
- * Только группировка витрины: пулы офферов и флаги кухни — теги товара.
+ * Категория каталога: словарь + витрина (is_on_vitrine ≠ is_active).
+ * Цены не владеет; состав — через CategoryEntry.
  */
 final class Category
 {
@@ -13,6 +13,7 @@ final class Category
         private readonly string $name,
         private readonly string $slug,
         private readonly bool $isActive,
+        private readonly bool $isOnVitrine,
         private readonly int $sortOrder,
     ) {
         if (trim($this->name) === '') {
@@ -31,12 +32,14 @@ final class Category
         string $slug,
         bool $isActive = true,
         int $sortOrder = 0,
+        bool $isOnVitrine = false,
     ): self {
         return new self(
             id: null,
             name: trim($name),
             slug: trim($slug),
             isActive: $isActive,
+            isOnVitrine: $isOnVitrine,
             sortOrder: $sortOrder,
         );
     }
@@ -47,6 +50,7 @@ final class Category
         string $slug,
         bool $isActive,
         int $sortOrder = 0,
+        bool $isOnVitrine = false,
     ): self {
         if ($id < 1) {
             throw new \InvalidArgumentException('id категории должен быть положительным.');
@@ -57,6 +61,7 @@ final class Category
             name: trim($name),
             slug: trim($slug),
             isActive: $isActive,
+            isOnVitrine: $isOnVitrine,
             sortOrder: $sortOrder,
         );
     }
@@ -99,6 +104,11 @@ final class Category
     public function isActive(): bool
     {
         return $this->isActive;
+    }
+
+    public function isOnVitrine(): bool
+    {
+        return $this->isOnVitrine;
     }
 
     public function sortOrder(): int

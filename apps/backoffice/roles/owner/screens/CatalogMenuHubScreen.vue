@@ -1,8 +1,6 @@
 <script setup>
 import { computed, defineAsyncComponent, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import OwnerBranchSelector from "../components/branch/OwnerBranchSelector.vue";
-import { useOwnerBranchContext } from "../composables/useOwnerBranchContext.js";
 
 const CatalogScreen = defineAsyncComponent(() => import("./CatalogScreen.vue"));
 const MenuScreen = defineAsyncComponent(() => import("./MenuScreen.vue"));
@@ -27,86 +25,47 @@ const BranchEntryTagsPanel = defineAsyncComponent(
 
 const route = useRoute();
 const router = useRouter();
-const { selectedBranchId, ensureLoaded } = useOwnerBranchContext();
 
-ensureLoaded();
-
-const CTX_CATALOG = "catalog";
-const CTX_BRANCH = "branch";
-
-const catalogSections = [
+const sections = [
     { id: "products", label: "Товары" },
+    { id: "prices", label: "Цены" },
     { id: "sets", label: "Наборы" },
+    { id: "set-prices", label: "Цены наборов" },
     { id: "categories", label: "Категории" },
+    { id: "showcase", label: "Витрина" },
     { id: "tags", label: "Теги" },
+    { id: "entry-tags", label: "Теги на позициях" },
 ];
 
-const branchSections = [
-    { id: "prices", label: "Цены и доступность" },
-    { id: "sets", label: "Наборы в продаже" },
-    { id: "showcase", label: "Витрина категорий" },
-    { id: "tags", label: "Теги на позициях" },
-];
-
-const ctx = computed(() =>
-    String(route.query.ctx) === CTX_BRANCH ? CTX_BRANCH : CTX_CATALOG,
-);
-
-const sectionIds = computed(() =>
-    ctx.value === CTX_BRANCH
-        ? branchSections.map((item) => item.id)
-        : catalogSections.map((item) => item.id),
-);
+const sectionIds = sections.map((item) => item.id);
 
 const section = computed(() => {
     const raw = String(route.query.section || "");
-    if (sectionIds.value.includes(raw)) {
+    if (sectionIds.includes(raw)) {
         return raw;
     }
-    return ctx.value === CTX_BRANCH ? "prices" : "products";
+    return "products";
 });
-
-const sections = computed(() =>
-    ctx.value === CTX_BRANCH ? branchSections : catalogSections,
-);
-
-/**
- * @param {'catalog'|'branch'} nextCtx
- * @param {string} [nextSection]
- */
-function setCtx(nextCtx, nextSection) {
-    const defaultSection = nextCtx === CTX_BRANCH ? "prices" : "products";
-    const sectionId = nextSection || defaultSection;
-    router.replace({
-        name: "owner-catalog",
-        query: { ctx: nextCtx, section: sectionId },
-    });
-}
 
 /**
  * @param {string} id
  */
 function setSection(id) {
-    if (section.value === id && String(route.query.ctx || CTX_CATALOG) === ctx.value) {
+    if (section.value === id) {
         return;
     }
     router.replace({
         name: "owner-catalog",
-        query: { ctx: ctx.value, section: id },
+        query: { section: id },
     });
 }
 
 watch(
-    () => [route.query.ctx, route.query.section],
+    () => route.query.section,
     () => {
-        const nextCtx = String(route.query.ctx) === CTX_BRANCH ? CTX_BRANCH : CTX_CATALOG;
-        const allowed =
-            nextCtx === CTX_BRANCH
-                ? branchSections.map((item) => item.id)
-                : catalogSections.map((item) => item.id);
         const raw = String(route.query.section || "");
-        if (raw && !allowed.includes(raw)) {
-            setCtx(nextCtx);
+        if (raw && !sectionIds.includes(raw)) {
+            setSection("products");
         }
     },
     { immediate: true },
@@ -119,47 +78,14 @@ watch(
             <div class="space-y-1">
                 <h1 class="text-2xl font-semibold tracking-tight text-bo-fg">Каталог</h1>
                 <p class="text-sm text-bo-muted">
-                    {{
-                        ctx === "branch"
-                            ? "Этот филиал: цены, витрина и офферы."
-                            : "Сеть: товары, наборы, категории и теги — без цен."
-                    }}
+                    Товары, цены, наборы, категории и витрина — один каталог сети.
                 </p>
             </div>
-
-            <div class="flex flex-wrap gap-2">
-                <button
-                    type="button"
-                    class="h-11 px-4 text-sm font-medium transition-colors duration-150"
-                    :class="
-                        ctx === 'catalog'
-                            ? 'bg-bo-accent text-white'
-                            : 'bg-white/[0.04] text-bo-muted hover:bg-white/[0.08] hover:text-bo-fg'
-                    "
-                    @click="setCtx('catalog', 'products')"
-                >
-                    Справочник
-                </button>
-                <button
-                    type="button"
-                    class="h-11 px-4 text-sm font-medium transition-colors duration-150"
-                    :class="
-                        ctx === 'branch'
-                            ? 'bg-bo-accent text-white'
-                            : 'bg-white/[0.04] text-bo-muted hover:bg-white/[0.08] hover:text-bo-fg'
-                    "
-                    @click="setCtx('branch', 'prices')"
-                >
-                    Филиал
-                </button>
-            </div>
-
-            <OwnerBranchSelector v-if="ctx === 'branch'" />
 
             <div class="flex flex-wrap gap-2 pt-1">
                 <button
                     v-for="item in sections"
-                    :key="`${ctx}-${item.id}`"
+                    :key="item.id"
                     type="button"
                     class="h-11 px-4 text-sm font-medium transition-colors duration-150"
                     :class="
@@ -174,21 +100,13 @@ watch(
             </div>
         </div>
 
-        <template v-if="ctx === 'catalog'">
-            <CatalogScreen v-if="section === 'products'" embedded />
-            <CatalogSetsPanel v-else-if="section === 'sets'" />
-            <CatalogCategoriesPanel v-else-if="section === 'categories'" />
-            <CatalogTagsPanel v-else />
-        </template>
-
-        <template v-else>
-            <template v-if="selectedBranchId">
-                <MenuScreen v-if="section === 'prices'" embedded />
-                <BranchSetOffersPanel v-else-if="section === 'sets'" embedded />
-                <BranchShowcasePanel v-else-if="section === 'showcase'" embedded />
-                <BranchEntryTagsPanel v-else embedded />
-            </template>
-            <p v-else class="text-sm text-bo-muted">Выбери филиал, чтобы управлять меню.</p>
-        </template>
+        <CatalogScreen v-if="section === 'products'" embedded />
+        <MenuScreen v-else-if="section === 'prices'" embedded />
+        <CatalogSetsPanel v-else-if="section === 'sets'" />
+        <BranchSetOffersPanel v-else-if="section === 'set-prices'" embedded />
+        <CatalogCategoriesPanel v-else-if="section === 'categories'" />
+        <BranchShowcasePanel v-else-if="section === 'showcase'" embedded />
+        <CatalogTagsPanel v-else-if="section === 'tags'" />
+        <BranchEntryTagsPanel v-else embedded />
     </div>
 </template>

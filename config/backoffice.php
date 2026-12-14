@@ -62,34 +62,16 @@ return [
         ['method' => 'GET', 'path' => 'catalog/*', 'roles' => ['owner', 'administrator']],
         ['method' => 'GET', 'path' => 'catalog', 'roles' => ['owner', 'administrator']],
 
-        // company + branch menu / structure / clone
+        // company + clone (каталог без branch menu)
         ['method' => 'POST', 'path' => 'company/branches/clone-settings', 'roles' => ['owner']],
-        ['method' => 'GET', 'path' => 'company/branches/*/menu', 'roles' => ['owner', 'administrator']],
-        ['method' => 'PUT', 'path' => 'company/branches/*/menu/*', 'roles' => ['owner']],
-        ['method' => 'DELETE', 'path' => 'company/branches/*/menu/*', 'roles' => ['owner']],
-        ['method' => 'GET', 'path' => 'company/branches/*/entry-tags', 'roles' => ['owner', 'administrator']],
-        ['method' => 'PUT', 'path' => 'company/branches/*/entry-tags', 'roles' => ['owner']],
-
-        ['method' => 'PUT', 'path' => 'company/branches/*/categories/order', 'roles' => ['owner']],
-        ['method' => 'PUT', 'path' => 'company/branches/*/categories/*/items', 'roles' => ['owner']],
-        ['method' => 'PUT', 'path' => 'company/branches/*/category-placements', 'roles' => ['owner']],
-        ['method' => 'GET', 'path' => 'company/branches/*/categories/*', 'roles' => ['owner', 'administrator']],
-        ['method' => 'GET', 'path' => 'company/branches/*/categories', 'roles' => ['owner', 'administrator']],
-        ['method' => 'POST', 'path' => 'company/branches/*/categories', 'roles' => ['owner']],
-        ['method' => 'PUT', 'path' => 'company/branches/*/categories/*', 'roles' => ['owner']],
-        ['method' => 'DELETE', 'path' => 'company/branches/*/categories/*', 'roles' => ['owner']],
-
-        ['method' => 'GET', 'path' => 'company/branches/*/tags', 'roles' => ['owner', 'administrator']],
-        ['method' => 'POST', 'path' => 'company/branches/*/tags', 'roles' => ['owner']],
-        ['method' => 'PUT', 'path' => 'company/branches/*/tags/*', 'roles' => ['owner']],
-        ['method' => 'DELETE', 'path' => 'company/branches/*/tags/*', 'roles' => ['owner']],
-
-        ['method' => 'GET', 'path' => 'company/branches/*/sets/*', 'roles' => ['owner', 'administrator']],
-        ['method' => 'GET', 'path' => 'company/branches/*/sets', 'roles' => ['owner', 'administrator']],
-        ['method' => 'POST', 'path' => 'company/branches/*/sets', 'roles' => ['owner']],
-        ['method' => 'PUT', 'path' => 'company/branches/*/sets/*/offer', 'roles' => ['owner']],
-        ['method' => 'PUT', 'path' => 'company/branches/*/sets/*', 'roles' => ['owner']],
-        ['method' => 'DELETE', 'path' => 'company/branches/*/sets/*', 'roles' => ['owner']],
+        ['method' => 'GET', 'path' => 'catalog/item-prices', 'roles' => ['owner', 'administrator']],
+        ['method' => 'PUT', 'path' => 'catalog/products/*/prices', 'roles' => ['owner']],
+        ['method' => 'DELETE', 'path' => 'catalog/products/*/prices', 'roles' => ['owner']],
+        ['method' => 'PUT', 'path' => 'catalog/sets/*/price', 'roles' => ['owner']],
+        ['method' => 'PUT', 'path' => 'catalog/categories/order', 'roles' => ['owner']],
+        ['method' => 'PUT', 'path' => 'catalog/categories/*/items', 'roles' => ['owner']],
+        ['method' => 'GET', 'path' => 'catalog/entry-tags', 'roles' => ['owner', 'administrator']],
+        ['method' => 'PUT', 'path' => 'catalog/entry-tags', 'roles' => ['owner']],
 
         ['method' => 'POST', 'path' => 'company/*', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'company/*/*', 'roles' => ['owner']],

@@ -1,6 +1,10 @@
 import { ref } from "vue";
-import { getCatalog } from "../../api/catalog.js";
-import { getBranchMenu, listBranchCategories, listBranchSets } from "../../api/company.js";
+import {
+    getCatalog,
+    getItemPrices,
+    listCatalogCategories,
+    listCatalogSets,
+} from "../../api/catalog.js";
 import { useApi } from "./useApi.js";
 
 /**
@@ -314,11 +318,12 @@ export function useBranchMenu() {
         const [catalog, menu, cats, sets] = await menuApi.run(() =>
             Promise.all([
                 getCatalog(),
-                getBranchMenu(id),
-                listBranchCategories(id),
-                listBranchSets(id),
+                getItemPrices(),
+                listCatalogCategories(),
+                listCatalogSets(),
             ]),
         );
+        void id;
 
         const products = Array.isArray(catalog?.products) ? catalog.products : [];
         const productById = new Map(products.map((item) => [Number(item.id), item]));
@@ -344,7 +349,7 @@ export function useBranchMenu() {
         const built = [];
 
         for (const category of categoryRows) {
-            if (category?.is_active === false) {
+            if (category?.is_on_vitrine === false || category?.is_active === false) {
                 continue;
             }
             /** @type {BranchMenuItem[]} */

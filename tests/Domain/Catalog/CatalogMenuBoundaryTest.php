@@ -3,33 +3,26 @@
 namespace Tests\Domain\Catalog;
 
 use App\Domain\Supporting\Catalog\Entity\Category;
+use App\Domain\Supporting\Catalog\Entity\ItemPrice;
 use App\Domain\Supporting\Catalog\Entity\Set;
+use App\Domain\Supporting\Catalog\Entity\SetPrice;
 use App\Domain\Supporting\Catalog\Entity\Tag;
 use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
-use App\Domain\Supporting\Menu\Entity\BranchCategoryPlacement;
-use App\Domain\Supporting\Menu\Entity\BranchSetOffer;
 use PHPUnit\Framework\TestCase;
 
 final class CatalogMenuBoundaryTest extends TestCase
 {
-    public function test_branch_placement_does_not_own_category_name(): void
+    public function test_category_owns_vitrine_flag_separately_from_active(): void
     {
-        $category = Category::restore(1, 'Роллы', 'rolls', true, 0);
-        $placement = new BranchCategoryPlacement(
-            branchId: 2,
-            categoryId: $category->id(),
-            sortOrder: 3,
-            isIncluded: true,
-        );
+        $category = Category::restore(1, 'Роллы', 'rolls', true, 0, true);
 
-        $this->assertSame(1, $placement->categoryId());
-        $this->assertSame(2, $placement->branchId());
         $this->assertSame('Роллы', $category->name());
-        $this->assertTrue($placement->isIncluded());
+        $this->assertTrue($category->isActive());
+        $this->assertTrue($category->isOnVitrine());
     }
 
-    public function test_set_composition_in_catalog_branch_offer_only_price_availability(): void
+    public function test_set_composition_in_catalog_price_only_availability(): void
     {
         $set = Set::create(
             name: 'Комбо',
@@ -40,8 +33,7 @@ final class CatalogMenuBoundaryTest extends TestCase
         );
         $set->assignId(5);
 
-        $offer = new BranchSetOffer(
-            branchId: 2,
+        $price = new SetPrice(
             setId: $set->id(),
             isAvailable: true,
             priceKopecks: 99_00,
@@ -49,9 +41,23 @@ final class CatalogMenuBoundaryTest extends TestCase
 
         $this->assertCount(2, $set->lines());
         $this->assertSame(10, $set->lines()[0]->productId());
-        $this->assertSame(9900, $offer->priceKopecks());
-        $this->assertTrue($offer->isAvailable());
-        $this->assertSame(5, $offer->setId());
+        $this->assertSame(9900, $price->priceKopecks());
+        $this->assertTrue($price->isAvailable());
+        $this->assertSame(5, $price->setId());
+    }
+
+    public function test_item_price_without_branch_id(): void
+    {
+        $price = new ItemPrice(
+            productId: 7,
+            isAvailable: true,
+            priceKopecks: 450_00,
+            sizeCode: 'std',
+        );
+
+        $this->assertSame(7, $price->productId());
+        $this->assertSame('std', $price->sizeCode());
+        $this->assertSame(45000, $price->priceKopecks());
     }
 
     public function test_tag_dictionary_global_without_branch_id(): void

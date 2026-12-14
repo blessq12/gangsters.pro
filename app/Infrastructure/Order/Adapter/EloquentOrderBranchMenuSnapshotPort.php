@@ -3,35 +3,35 @@
 namespace App\Infrastructure\Order\Adapter;
 
 use App\Domain\Core\Order\Port\OrderBranchMenuSnapshotPort;
+use App\Domain\Supporting\Catalog\Entity\ItemPrice;
 use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Entity\Set;
+use App\Domain\Supporting\Catalog\Entity\SetPrice;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
+use App\Domain\Supporting\Catalog\Repository\ItemPriceRepository;
 use App\Domain\Supporting\Catalog\Repository\ProductTagRepository;
+use App\Domain\Supporting\Catalog\Repository\SetPriceRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
-use App\Domain\Supporting\Menu\Entity\BranchMenuItem;
-use App\Domain\Supporting\Menu\Entity\BranchSetOffer;
-use App\Domain\Supporting\Menu\Repository\BranchMenuRepository;
-use App\Domain\Supporting\Menu\Repository\BranchSetOfferRepository;
 
 /**
- * ACL: Order читает меню через Menu projection + Catalog reference.
- * Состав сета и теги товара — Catalog; price/availability — Menu.
+ * ACL: Order читает цены/сеты из Catalog (branch_id в сигнатуре — legacy guard, не join menu).
  */
 final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapshotPort
 {
     public function __construct(
-        private readonly BranchMenuRepository $menu,
+        private readonly ItemPriceRepository $itemPrices,
         private readonly SetRepository $sets,
-        private readonly BranchSetOfferRepository $setOffers,
+        private readonly SetPriceRepository $setPrices,
         private readonly CatalogItemRepository $catalog,
         private readonly ProductTagRepository $productTags,
     ) {}
 
     public function listAvailableByBranch(int $branchId): array
     {
+        unset($branchId);
         $items = [];
-        foreach ($this->menu->listAvailableByBranch($branchId) as $item) {
-            $items[] = $this->menuItemSnapshot($item);
+        foreach ($this->itemPrices->listAvailable() as $item) {
+            $items[] = $this->itemPriceSnapshot($item);
         }
 
         return $items;
@@ -39,14 +39,16 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
 
     public function findOffer(int $branchId, int $catalogItemId, ?string $sizeCode): ?array
     {
-        $item = $this->menu->findOffer($branchId, $catalogItemId, $sizeCode);
+        unset($branchId);
+        $item = $this->itemPrices->findOffer($catalogItemId, $sizeCode);
 
-        return $item instanceof BranchMenuItem ? $this->menuItemSnapshot($item) : null;
+        return $item instanceof ItemPrice ? $this->itemPriceSnapshot($item) : null;
     }
 
     public function findAvailableSetsByBranchAndIds(int $branchId, array $ids): array
     {
-        $offers = $this->indexOffers($this->setOffers->findByBranchAndSetIds($branchId, $ids));
+        unset($branchId);
+        $offers = $this->setPrices->findBySetIds($ids);
         $sets = $this->indexSets($this->sets->findByIds($ids));
 
         $indexed = [];
@@ -54,7 +56,7 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
             $setId = (int) $rawId;
             $set = $sets[$setId] ?? null;
             $offer = $offers[$setId] ?? null;
-            if (! $set instanceof Set || ! $offer instanceof BranchSetOffer) {
+            if (! $set instanceof Set || ! $offer instanceof SetPrice) {
                 continue;
             }
             if (! $offer->isAvailable() || ! $set->isActive() || $set->lines() === []) {
@@ -68,12 +70,13 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
 
     public function listAvailableSetsByBranch(int $branchId): array
     {
-        $offers = $this->setOffers->listAvailableByBranch($branchId);
+        unset($branchId);
+        $offers = $this->setPrices->listAvailable();
         if ($offers === []) {
             return [];
         }
 
-        $setIds = array_map(static fn (BranchSetOffer $offer): int => $offer->setId(), $offers);
+        $setIds = array_map(static fn (SetPrice $offer): int => $offer->setId(), $offers);
         $sets = $this->indexSets($this->sets->findByIds($setIds));
         $offerBySet = $this->indexOffers($offers);
 
@@ -81,7 +84,7 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
         foreach ($setIds as $setId) {
             $set = $sets[$setId] ?? null;
             $offer = $offerBySet[$setId] ?? null;
-            if (! $set instanceof Set || ! $offer instanceof BranchSetOffer) {
+            if (! $set instanceof Set || ! $offer instanceof SetPrice) {
                 continue;
             }
             if (! $set->isActive() || $set->lines() === []) {
@@ -145,10 +148,10 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
     /**
      * @return array{catalog_item_id: int, is_available: bool, price_kopecks: int, size_code: string|null}
      */
-    private function menuItemSnapshot(BranchMenuItem $item): array
+    private function itemPriceSnapshot(ItemPrice $item): array
     {
         return [
-            'catalog_item_id' => $item->catalogItemId(),
+            'catalog_item_id' => $item->productId(),
             'is_available' => $item->isAvailable(),
             'price_kopecks' => $item->priceKopecks(),
             'size_code' => $item->sizeCode(),
@@ -158,7 +161,7 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
     /**
      * @return array{id: int, name: string, is_available: bool, price_kopecks: int, composition: list<array{product_id: int, quantity: int, size_code: string|null}>}
      */
-    private function setSnapshot(Set $set, BranchSetOffer $offer): array
+    private function setSnapshot(Set $set, SetPrice $offer): array
     {
         $composition = [];
         foreach ($set->lines() as $line) {
@@ -179,8 +182,8 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
     }
 
     /**
-     * @param  list<BranchSetOffer>  $offers
-     * @return array<int, BranchSetOffer>
+     * @param  list<SetPrice>  $offers
+     * @return array<int, SetPrice>
      */
     private function indexOffers(array $offers): array
     {

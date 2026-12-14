@@ -2,25 +2,30 @@
 
 namespace App\Http\Controllers\Api\Backoffice;
 
+use App\Application\Catalog\Command\DeleteSetPriceUseCase;
+use App\Application\Catalog\Command\ReorderCategoriesUseCase;
+use App\Application\Catalog\Command\ReplaceCategoryEntriesUseCase;
 use App\Application\Catalog\Command\SaveCatalogCategoryUseCase;
 use App\Application\Catalog\Command\SaveCatalogSetUseCase;
 use App\Application\Catalog\Command\SaveCatalogTagUseCase;
+use App\Application\Catalog\Command\SaveSetPriceUseCase;
 use App\Application\Catalog\Presenter\CatalogReferencePresenter;
-use App\Domain\Supporting\Catalog\Entity\Category;
-use App\Domain\Supporting\Catalog\Entity\Set;
+use App\Application\Catalog\Query\ListSetsWithPricesUseCase;
+use App\Application\Catalog\Query\ListVitrineCategoriesUseCase;
 use App\Domain\Supporting\Catalog\Entity\Tag;
+use App\Domain\Supporting\Catalog\Enum\CatalogEntryKind;
 use App\Domain\Supporting\Catalog\Repository\CategoryRepository;
+use App\Domain\Supporting\Catalog\Repository\EntryTagRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
 use App\Domain\Supporting\Catalog\Repository\TagRepository;
 use App\Domain\Supporting\Catalog\SystemTagCodes;
-use App\Domain\Supporting\Menu\Repository\BranchEntryTagRepository;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 
 /**
- * Справочник сети: Category / Tag / Set без branch.
+ * Справочник + витрина каталога: Category / Tag / Set / prices / entries / entry-tags.
  */
 final class CatalogReferenceController extends Controller
 {
@@ -28,14 +33,9 @@ final class CatalogReferenceController extends Controller
         private readonly CatalogReferencePresenter $presenter,
     ) {}
 
-    public function indexCategories(CategoryRepository $categories): JsonResponse
+    public function indexCategories(ListVitrineCategoriesUseCase $useCase): JsonResponse
     {
-        return response()->json([
-            'items' => array_map(
-                fn (Category $row): array => $this->presenter->category($row),
-                $categories->listAll(),
-            ),
-        ]);
+        return response()->json($useCase->execute());
     }
 
     public function storeCategory(Request $request, SaveCatalogCategoryUseCase $useCase): JsonResponse
@@ -53,6 +53,42 @@ final class CatalogReferenceController extends Controller
         $categories->delete($id);
 
         return response()->json(['ok' => true]);
+    }
+
+    public function reorderCategories(Request $request, ReorderCategoriesUseCase $useCase): JsonResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['required', 'integer', 'min:1'],
+        ]);
+
+        try {
+            return response()->json($useCase->execute(array_map(
+                static fn ($id): int => (int) $id,
+                $validated['ids'],
+            )));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function replaceCategoryItems(
+        int $id,
+        Request $request,
+        ReplaceCategoryEntriesUseCase $useCase,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'items' => ['required', 'array'],
+            'items.*.entry_kind' => ['required', 'string', 'in:product,set'],
+            'items.*.entry_id' => ['required', 'integer', 'min:1'],
+            'items.*.sort_order' => ['sometimes', 'integer', 'min:0'],
+        ]);
+
+        try {
+            return response()->json($useCase->execute($id, $validated['items']));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
     }
 
     public function indexTags(TagRepository $tags): JsonResponse
@@ -78,7 +114,7 @@ final class CatalogReferenceController extends Controller
     public function destroyTag(
         int $id,
         TagRepository $tags,
-        BranchEntryTagRepository $entryTags,
+        EntryTagRepository $entryTags,
     ): JsonResponse {
         $tag = $tags->findById($id);
         if ($tag !== null && SystemTagCodes::isSystem($tag->code())) {
@@ -91,24 +127,21 @@ final class CatalogReferenceController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function indexSets(SetRepository $sets): JsonResponse
+    public function indexSets(ListSetsWithPricesUseCase $useCase): JsonResponse
     {
-        return response()->json([
-            'items' => array_map(
-                fn (Set $row): array => $this->presenter->set($row),
-                $sets->listAll(),
-            ),
-        ]);
+        return response()->json($useCase->execute());
     }
 
-    public function showSet(int $id, SetRepository $sets): JsonResponse
+    public function showSet(int $id, SetRepository $sets, EntryTagRepository $entryTags): JsonResponse
     {
         $set = $sets->findById($id);
         if ($set === null) {
             return response()->json(['message' => 'Набор не найден.'], 404);
         }
+        $row = $this->presenter->set($set);
+        $row['tag_ids'] = $entryTags->findTagIdsForEntry(CatalogEntryKind::Set, $set->id());
 
-        return response()->json($this->presenter->set($set));
+        return response()->json($row);
     }
 
     public function storeSet(Request $request, SaveCatalogSetUseCase $useCase): JsonResponse
@@ -121,11 +154,69 @@ final class CatalogReferenceController extends Controller
         return $this->saveSet($request, $useCase, $id);
     }
 
-    public function destroySet(int $id, SetRepository $sets): JsonResponse
+    public function destroySet(int $id, DeleteSetPriceUseCase $useCase, SetRepository $sets): JsonResponse
     {
-        $sets->delete($id);
+        try {
+            $useCase->execute($id);
+            $sets->delete($id);
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 404);
+        }
 
         return response()->json(['ok' => true]);
+    }
+
+    public function upsertSetPrice(int $id, Request $request, SaveSetPriceUseCase $useCase): JsonResponse
+    {
+        $validated = $request->validate([
+            'is_available' => ['required', 'boolean'],
+            'price_kopecks' => ['required', 'integer', 'min:0'],
+        ]);
+
+        try {
+            return response()->json($useCase->execute(
+                setId: $id,
+                isAvailable: (bool) $validated['is_available'],
+                priceKopecks: (int) $validated['price_kopecks'],
+            ));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function showEntryTags(Request $request, EntryTagRepository $entryTags): JsonResponse
+    {
+        $validated = $request->validate([
+            'entry_kind' => ['required', 'string', 'in:product,set'],
+            'entry_id' => ['required', 'integer', 'min:1'],
+        ]);
+        $kind = CatalogEntryKind::from((string) $validated['entry_kind']);
+
+        return response()->json([
+            'entry_kind' => $kind->value,
+            'entry_id' => (int) $validated['entry_id'],
+            'tag_ids' => $entryTags->findTagIdsForEntry($kind, (int) $validated['entry_id']),
+        ]);
+    }
+
+    public function syncEntryTags(Request $request, EntryTagRepository $entryTags): JsonResponse
+    {
+        $validated = $request->validate([
+            'entry_kind' => ['required', 'string', 'in:product,set'],
+            'entry_id' => ['required', 'integer', 'min:1'],
+            'tag_ids' => ['required', 'array'],
+            'tag_ids.*' => ['integer', 'min:1'],
+        ]);
+        $kind = CatalogEntryKind::from((string) $validated['entry_kind']);
+        $entryId = (int) $validated['entry_id'];
+        $tagIds = array_map(static fn ($id): int => (int) $id, $validated['tag_ids']);
+        $entryTags->syncEntryTags($kind, $entryId, $tagIds);
+
+        return response()->json([
+            'entry_kind' => $kind->value,
+            'entry_id' => $entryId,
+            'tag_ids' => $entryTags->findTagIdsForEntry($kind, $entryId),
+        ]);
     }
 
     private function saveCategory(Request $request, SaveCatalogCategoryUseCase $useCase, ?int $id): JsonResponse
@@ -135,6 +226,7 @@ final class CatalogReferenceController extends Controller
             'slug' => ['nullable', 'string', 'max:255'],
             'sort_order' => ['required', 'integer', 'min:0'],
             'is_active' => ['required', 'boolean'],
+            'is_on_vitrine' => ['sometimes', 'boolean'],
         ]);
 
         try {
@@ -144,6 +236,7 @@ final class CatalogReferenceController extends Controller
                 slug: isset($validated['slug']) ? (string) $validated['slug'] : null,
                 sortOrder: (int) $validated['sort_order'],
                 isActive: (bool) $validated['is_active'],
+                isOnVitrine: (bool) ($validated['is_on_vitrine'] ?? false),
             ), $id === null ? 201 : 200);
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
@@ -184,6 +277,7 @@ final class CatalogReferenceController extends Controller
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.catalog_item_id' => ['required', 'integer', 'min:1'],
             'lines.*.quantity' => ['required', 'integer', 'min:1'],
+            'lines.*.size_code' => ['sometimes', 'nullable', 'string', 'max:64'],
         ]);
 
         try {
@@ -197,6 +291,7 @@ final class CatalogReferenceController extends Controller
                     static fn (array $line): array => [
                         'catalog_item_id' => (int) $line['catalog_item_id'],
                         'quantity' => (int) $line['quantity'],
+                        'size_code' => $line['size_code'] ?? null,
                     ],
                     $validated['lines'],
                 ),

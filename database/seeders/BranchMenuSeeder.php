@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Справочник Catalog + Menu projection филиала из снапшота branch_menu.json.
+ * Справочник Catalog (цены/витрина/entries) из снапшота branch_menu.json.
  */
 class BranchMenuSeeder extends Seeder
 {
@@ -46,16 +46,15 @@ class BranchMenuSeeder extends Seeder
             $setLines,
             $catalogIdSet,
         ): void {
-            DB::table('CMP_branch_entry_tag_assigns')->delete();
-            DB::table('CMP_branch_category_entries')->delete();
-            DB::table('CMP_branch_set_offers')->delete();
-            DB::table('CMP_branch_category_placements')->delete();
+            DB::table('CAT_entry_tag_assigns')->delete();
+            DB::table('CAT_category_entries')->delete();
+            DB::table('CAT_set_prices')->delete();
+            DB::table('CAT_item_prices')->delete();
             DB::table('CAT_set_lines')->delete();
             DB::table('CAT_sets')->delete();
             DB::table('CAT_tags')->whereNotIn('code', SystemTagCodes::all())->delete();
             DB::table('CAT_categories')->delete();
             $systemTagIds = SystemCatalogTags::ensure();
-            DB::table('CMP_branch_menu_items')->delete();
 
             foreach ($menuItems as $row) {
                 if (! is_array($row)) {
@@ -65,10 +64,12 @@ class BranchMenuSeeder extends Seeder
                 if (! isset($catalogIdSet[$catalogItemId])) {
                     continue;
                 }
-                DB::table('CMP_branch_menu_items')->insert([
+                DB::table('CAT_item_prices')->insert([
                     'id' => (int) $row['id'],
-                    'branch_id' => (int) $row['branch_id'],
-                    'catalog_item_id' => $catalogItemId,
+                    'product_id' => $catalogItemId,
+                    'size_code' => isset($row['size_code']) && trim((string) $row['size_code']) !== ''
+                        ? trim((string) $row['size_code'])
+                        : null,
                     'is_available' => (bool) ($row['is_available'] ?? true),
                     'price_kopecks' => (int) $row['price_kopecks'],
                     'created_at' => $row['created_at'] ?? now(),
@@ -105,9 +106,8 @@ class BranchMenuSeeder extends Seeder
                 $globalId = $setIdBySlug[$slug];
                 $legacySetToGlobal[$legacyId] = $globalId;
 
-                DB::table('CMP_branch_set_offers')->updateOrInsert(
+                DB::table('CAT_set_prices')->updateOrInsert(
                     [
-                        'branch_id' => $branchId,
                         'set_id' => $globalId,
                     ],
                     [
@@ -181,29 +181,23 @@ class BranchMenuSeeder extends Seeder
                         'name' => (string) $row['name'],
                         'slug' => $slug,
                         'is_active' => true,
+                        'is_on_vitrine' => (bool) ($row['is_active'] ?? true),
                         'sort_order' => (int) ($row['sort_order'] ?? 0),
                         'created_at' => $row['created_at'] ?? now(),
                         'updated_at' => $row['updated_at'] ?? now(),
                     ]);
                     $categoryIdBySlug[$slug] = $legacyId;
+                } else {
+                    DB::table('CAT_categories')->where('id', $categoryIdBySlug[$slug])->update([
+                        'is_on_vitrine' => (bool) ($row['is_active'] ?? true),
+                        'sort_order' => (int) ($row['sort_order'] ?? 0),
+                        'updated_at' => $row['updated_at'] ?? now(),
+                    ]);
                 }
 
                 $globalId = $categoryIdBySlug[$slug];
                 $legacyCategoryToGlobal[$legacyId] = $globalId;
                 $categoryBranch[$legacyId] = $branchId;
-
-                DB::table('CMP_branch_category_placements')->updateOrInsert(
-                    [
-                        'branch_id' => $branchId,
-                        'category_id' => $globalId,
-                    ],
-                    [
-                        'sort_order' => (int) ($row['sort_order'] ?? 0),
-                        'is_included' => (bool) ($row['is_active'] ?? true),
-                        'created_at' => $row['created_at'] ?? now(),
-                        'updated_at' => $row['updated_at'] ?? now(),
-                    ],
-                );
             }
 
             /** @var array<string, list<int>> $poolProductIds */
@@ -232,9 +226,8 @@ class BranchMenuSeeder extends Seeder
                     $entryId = $legacySetToGlobal[$entryId] ?? $entryId;
                 }
 
-                DB::table('CMP_branch_category_entries')->updateOrInsert(
+                DB::table('CAT_category_entries')->updateOrInsert(
                     [
-                        'branch_id' => $branchId,
                         'category_id' => $globalCategoryId,
                         'entry_kind' => $entryKind,
                         'entry_id' => $entryId,
@@ -304,9 +297,8 @@ class BranchMenuSeeder extends Seeder
                     $entryId = $legacySetToGlobal[$entryId] ?? $entryId;
                 }
 
-                DB::table('CMP_branch_entry_tag_assigns')->updateOrInsert(
+                DB::table('CAT_entry_tag_assigns')->updateOrInsert(
                     [
-                        'branch_id' => $branchId,
                         'tag_id' => $globalTagId,
                         'entry_kind' => $entryKind,
                         'entry_id' => $entryId,

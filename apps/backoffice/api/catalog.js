@@ -159,3 +159,65 @@ export function updateCatalogSet(id, data) {
 export function deleteCatalogSet(id) {
     return request("DELETE", `/catalog/sets/${id}`);
 }
+
+/** Цены товаров (CAT_item_prices) */
+export function getItemPrices() {
+    return request("GET", "/catalog/item-prices");
+}
+
+/**
+ * @param {number|string} productId
+ * @param {{ is_available: boolean, price_kopecks: number, size_code?: string|null }} data
+ */
+export function saveItemPrice(productId, data) {
+    return request("PUT", `/catalog/products/${productId}/prices`, data);
+}
+
+/** @param {number|string} productId @param {{ size_code?: string|null }} [query] */
+export function deleteItemPrice(productId, query = {}) {
+    const params = new URLSearchParams();
+    if (query.size_code != null && String(query.size_code) !== "") {
+        params.set("size_code", String(query.size_code));
+    }
+    const qs = params.toString();
+    return request("DELETE", `/catalog/products/${productId}/prices${qs ? `?${qs}` : ""}`);
+}
+
+/** @param {number[]} ids */
+export function reorderCatalogCategories(ids) {
+    return request("PUT", "/catalog/categories/order", { ids });
+}
+
+/**
+ * @param {number|string} categoryId
+ * @param {Array<{ entry_kind: 'product'|'set', entry_id: number, sort_order?: number }>} items
+ */
+export function replaceCatalogCategoryItems(categoryId, items) {
+    return request("PUT", `/catalog/categories/${categoryId}/items`, { items });
+}
+
+/**
+ * @param {number|string} setId
+ * @param {{ is_available: boolean, price_kopecks: number }} data
+ */
+export function saveSetPrice(setId, data) {
+    return request("PUT", `/catalog/sets/${setId}/price`, data);
+}
+
+/**
+ * @param {{ entry_kind: 'product'|'set', entry_id: number }} query
+ */
+export function getEntryTags(query) {
+    const params = new URLSearchParams({
+        entry_kind: query.entry_kind,
+        entry_id: String(query.entry_id),
+    });
+    return request("GET", `/catalog/entry-tags?${params}`);
+}
+
+/**
+ * @param {{ entry_kind: 'product'|'set', entry_id: number, tag_ids: number[] }} data
+ */
+export function syncEntryTags(data) {
+    return request("PUT", "/catalog/entry-tags", data);
+}

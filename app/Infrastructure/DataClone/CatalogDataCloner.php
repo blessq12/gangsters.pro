@@ -8,7 +8,7 @@ use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * PRD_* → Catalog (CAT_items/categories/tags/sets) + Menu projection филиала.
+ * PRD_* → Catalog (CAT_items/categories/tags/sets/prices/entries).
  * meta_counts_as_roll → тег roll; товары категорий is_addon/is_accompanying → complement_pool/accompanying_pool.
  */
 final class CatalogDataCloner
@@ -67,11 +67,10 @@ final class CatalogDataCloner
         ): void {
             DB::statement('SET FOREIGN_KEY_CHECKS=0');
 
-            DB::table('CMP_branch_entry_tag_assigns')->where('branch_id', $branchId)->delete();
-            DB::table('CMP_branch_category_entries')->where('branch_id', $branchId)->delete();
-            DB::table('CMP_branch_set_offers')->where('branch_id', $branchId)->delete();
-            DB::table('CMP_branch_category_placements')->where('branch_id', $branchId)->delete();
-            DB::table('CMP_branch_menu_items')->where('branch_id', $branchId)->delete();
+            DB::table('CAT_entry_tag_assigns')->delete();
+            DB::table('CAT_category_entries')->delete();
+            DB::table('CAT_set_prices')->delete();
+            DB::table('CAT_item_prices')->delete();
             DB::table('CAT_set_lines')->delete();
             DB::table('CAT_sets')->delete();
             DB::table('CAT_product_tags')->delete();
@@ -102,8 +101,7 @@ final class CatalogDataCloner
                         'created_at' => $product->created_at,
                         'updated_at' => $product->updated_at,
                     ]);
-                    DB::table('CMP_branch_set_offers')->insert([
-                        'branch_id' => $branchId,
+                    DB::table('CAT_set_prices')->insert([
                         'set_id' => $id,
                         'is_available' => (string) $product->status === 'active',
                         'price_kopecks' => $this->rublesToKopecks($product->price),
@@ -141,9 +139,9 @@ final class CatalogDataCloner
                 }
 
                 if ($product->price !== null) {
-                    DB::table('CMP_branch_menu_items')->insert([
-                        'branch_id' => $branchId,
-                        'catalog_item_id' => $id,
+                    DB::table('CAT_item_prices')->insert([
+                        'product_id' => $id,
+                        'size_code' => null,
                         'is_available' => (string) $product->status === 'active',
                         'price_kopecks' => $this->rublesToKopecks($product->price),
                         'created_at' => $product->created_at,
@@ -192,15 +190,8 @@ final class CatalogDataCloner
                     'name' => (string) $category->name,
                     'slug' => (string) $category->slug,
                     'is_active' => (bool) $category->is_active,
+                    'is_on_vitrine' => (bool) $category->is_active,
                     'sort_order' => (int) $category->sort_order,
-                    'created_at' => $category->created_at,
-                    'updated_at' => $category->updated_at,
-                ]);
-                DB::table('CMP_branch_category_placements')->insert([
-                    'branch_id' => $branchId,
-                    'category_id' => (int) $category->id,
-                    'sort_order' => (int) $category->sort_order,
-                    'is_included' => (bool) $category->is_active,
                     'created_at' => $category->created_at,
                     'updated_at' => $category->updated_at,
                 ]);
@@ -214,8 +205,7 @@ final class CatalogDataCloner
                     continue;
                 }
 
-                DB::table('CMP_branch_category_entries')->insert([
-                    'branch_id' => $branchId,
+                DB::table('CAT_category_entries')->insert([
                     'category_id' => (int) $link->category_id,
                     'entry_kind' => $kind === 'set' ? 'set' : 'product',
                     'entry_id' => $productId,
@@ -273,8 +263,7 @@ final class CatalogDataCloner
                     continue;
                 }
 
-                DB::table('CMP_branch_entry_tag_assigns')->insert([
-                    'branch_id' => $branchId,
+                DB::table('CAT_entry_tag_assigns')->insert([
                     'tag_id' => (int) $link->tag_id,
                     'entry_kind' => $kind === 'set' ? 'set' : 'product',
                     'entry_id' => $productId,

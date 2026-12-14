@@ -20,6 +20,7 @@ final class CatalogReferencePresenter
             'slug' => $category->slug(),
             'sort_order' => $category->sortOrder(),
             'is_active' => $category->isActive(),
+            'is_on_vitrine' => $category->isOnVitrine(),
         ];
     }
 

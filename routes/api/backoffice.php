@@ -1,13 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\Backoffice\AuthController;
-use App\Http\Controllers\Api\Backoffice\BranchMenuController;
-use App\Http\Controllers\Api\Backoffice\BranchEntryTagController;
-use App\Http\Controllers\Api\Backoffice\BranchMenuStructureController;
 use App\Http\Controllers\Api\Backoffice\CatalogReferenceController;
 use App\Http\Controllers\Api\Backoffice\CatalogController;
 use App\Http\Controllers\Api\Backoffice\ClientController;
+use App\Http\Controllers\Api\Backoffice\CloneBranchSettingsController;
 use App\Http\Controllers\Api\Backoffice\CompanyController;
+use App\Http\Controllers\Api\Backoffice\MenuGoneController;
 use App\Http\Controllers\Api\Backoffice\CourierController;
 use App\Http\Controllers\Api\Backoffice\DashboardController;
 use App\Http\Controllers\Api\Backoffice\OwnerAnalyticsController;
@@ -136,11 +135,20 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                 ->whereNumber('id')
                 ->whereNumber('imageId');
 
+            Route::get('catalog/item-prices', [CatalogController::class, 'indexItemPrices']);
+            Route::put('catalog/products/{id}/prices', [CatalogController::class, 'upsertItemPrice'])
+                ->whereNumber('id');
+            Route::delete('catalog/products/{id}/prices', [CatalogController::class, 'destroyItemPrice'])
+                ->whereNumber('id');
+
             Route::get('catalog/categories', [CatalogReferenceController::class, 'indexCategories']);
             Route::post('catalog/categories', [CatalogReferenceController::class, 'storeCategory']);
+            Route::put('catalog/categories/order', [CatalogReferenceController::class, 'reorderCategories']);
             Route::put('catalog/categories/{id}', [CatalogReferenceController::class, 'updateCategory'])
                 ->whereNumber('id');
             Route::delete('catalog/categories/{id}', [CatalogReferenceController::class, 'destroyCategory'])
+                ->whereNumber('id');
+            Route::put('catalog/categories/{id}/items', [CatalogReferenceController::class, 'replaceCategoryItems'])
                 ->whereNumber('id');
 
             Route::get('catalog/tags', [CatalogReferenceController::class, 'indexTags']);
@@ -156,8 +164,13 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                 ->whereNumber('id');
             Route::put('catalog/sets/{id}', [CatalogReferenceController::class, 'updateSet'])
                 ->whereNumber('id');
+            Route::put('catalog/sets/{id}/price', [CatalogReferenceController::class, 'upsertSetPrice'])
+                ->whereNumber('id');
             Route::delete('catalog/sets/{id}', [CatalogReferenceController::class, 'destroySet'])
                 ->whereNumber('id');
+
+            Route::get('catalog/entry-tags', [CatalogReferenceController::class, 'showEntryTags']);
+            Route::put('catalog/entry-tags', [CatalogReferenceController::class, 'syncEntryTags']);
 
             Route::get('company', [CompanyController::class, 'show']);
             Route::post('company', [CompanyController::class, 'store']);
@@ -170,51 +183,25 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
             Route::put('company/branches/{id}', [CompanyController::class, 'updateBranch'])
                 ->whereNumber('id');
 
-            Route::post('company/branches/clone-settings', [BranchMenuController::class, 'cloneSettings']);
-            Route::get('company/branches/{branchId}/menu', [BranchMenuController::class, 'index'])
+            Route::post('company/branches/clone-settings', [CloneBranchSettingsController::class, 'cloneSettings']);
+
+            Route::any('company/branches/{branchId}/menu', MenuGoneController::class)->whereNumber('branchId');
+            Route::any('company/branches/{branchId}/menu/{catalogItemId}', MenuGoneController::class)
+                ->whereNumber('branchId')
+                ->whereNumber('catalogItemId');
+            Route::any('company/branches/{branchId}/categories/{path?}', MenuGoneController::class)
+                ->whereNumber('branchId')
+                ->where('path', '.*');
+            Route::any('company/branches/{branchId}/category-placements', MenuGoneController::class)
                 ->whereNumber('branchId');
-            Route::put('company/branches/{branchId}/menu/{catalogItemId}', [BranchMenuController::class, 'upsert'])
+            Route::any('company/branches/{branchId}/tags/{path?}', MenuGoneController::class)
                 ->whereNumber('branchId')
-                ->whereNumber('catalogItemId');
-            Route::delete('company/branches/{branchId}/menu/{catalogItemId}', [BranchMenuController::class, 'destroy'])
+                ->where('path', '.*');
+            Route::any('company/branches/{branchId}/sets/{path?}', MenuGoneController::class)
                 ->whereNumber('branchId')
-                ->whereNumber('catalogItemId');
-
-            Route::prefix('company/branches/{branchId}')->whereNumber('branchId')->group(function (): void {
-                Route::get('categories', [BranchMenuStructureController::class, 'indexCategories']);
-                Route::post('categories', [BranchMenuStructureController::class, 'storeCategory']);
-                Route::put('categories/order', [BranchMenuStructureController::class, 'reorderCategories']);
-                Route::get('categories/{id}', [BranchMenuStructureController::class, 'showCategory'])
-                    ->whereNumber('id');
-                Route::put('categories/{id}', [BranchMenuStructureController::class, 'updateCategory'])
-                    ->whereNumber('id');
-                Route::delete('categories/{id}', [BranchMenuStructureController::class, 'destroyCategory'])
-                    ->whereNumber('id');
-                Route::put('categories/{id}/items', [BranchMenuStructureController::class, 'replaceCategoryItems'])
-                    ->whereNumber('id');
-                Route::put('category-placements', [BranchMenuStructureController::class, 'upsertCategoryPlacement']);
-
-                Route::get('tags', [BranchMenuStructureController::class, 'indexTags']);
-                Route::post('tags', [BranchMenuStructureController::class, 'storeTag']);
-                Route::put('tags/{id}', [BranchMenuStructureController::class, 'updateTag'])
-                    ->whereNumber('id');
-                Route::delete('tags/{id}', [BranchMenuStructureController::class, 'destroyTag'])
-                    ->whereNumber('id');
-
-                Route::get('sets', [BranchMenuStructureController::class, 'indexSets']);
-                Route::post('sets', [BranchMenuStructureController::class, 'storeSet']);
-                Route::get('sets/{id}', [BranchMenuStructureController::class, 'showSet'])
-                    ->whereNumber('id');
-                Route::put('sets/{id}', [BranchMenuStructureController::class, 'updateSet'])
-                    ->whereNumber('id');
-                Route::put('sets/{id}/offer', [BranchMenuStructureController::class, 'upsertSetOffer'])
-                    ->whereNumber('id');
-                Route::delete('sets/{id}', [BranchMenuStructureController::class, 'destroySet'])
-                    ->whereNumber('id');
-
-                Route::get('entry-tags', [BranchEntryTagController::class, 'show']);
-                Route::put('entry-tags', [BranchEntryTagController::class, 'sync']);
-            });
+                ->where('path', '.*');
+            Route::any('company/branches/{branchId}/entry-tags', MenuGoneController::class)
+                ->whereNumber('branchId');
 
             Route::get('company/documents', [CompanyController::class, 'listDocuments']);
             Route::get('company/documents/{id}', [CompanyController::class, 'showDocument'])

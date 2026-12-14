@@ -1,14 +1,17 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from "vue";
-import { listCatalogSets, listCatalogTags } from "../../../../api/catalog.js";
-import { getBranchEntryTags, syncBranchEntryTags } from "../../../../api/company.js";
+import {
+    getEntryTags,
+    listCatalogSets,
+    listCatalogTags,
+    syncEntryTags,
+} from "../../../../api/catalog.js";
 import { useApi } from "../../../../shell/composables/useApi.js";
 import { useToast } from "../../../../shell/composables/useToast.js";
 import UiBadge from "../../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../../shell/components/ui/UiCard.vue";
 import { fetchAllProducts } from "../../composables/fetchAllProducts.js";
-import { useOwnerBranchContext } from "../../composables/useOwnerBranchContext.js";
 import { isSystemEligibilityCode } from "../../../../shell/menu/eligibilityTags.js";
 
 defineProps({
@@ -18,7 +21,6 @@ defineProps({
 const toast = useToast();
 const loadApi = useApi();
 const saveApi = useApi();
-const { selectedBranchId, ensureLoaded } = useOwnerBranchContext();
 
 const tags = ref([]);
 const products = ref([]);
@@ -61,15 +63,14 @@ async function loadDictionaries() {
 }
 
 async function loadAssign() {
-    const branchId = selectedBranchId.value;
     const entryId = Number(form.entry_id);
-    if (!branchId || !entryId) {
+    if (!entryId) {
         form.tag_ids = [];
         return;
     }
     try {
         const payload = await loadApi.run(() =>
-            getBranchEntryTags(branchId, {
+            getEntryTags({
                 entry_kind: form.entry_kind,
                 entry_id: entryId,
             }),
@@ -88,19 +89,14 @@ function toggleTag(id) {
 }
 
 async function save() {
-    const branchId = selectedBranchId.value;
     const entryId = Number(form.entry_id);
-    if (!branchId) {
-        toast.error("Выбери филиал");
-        return;
-    }
     if (!entryId) {
         toast.error("Выбери позицию");
         return;
     }
     try {
         await saveApi.run(() =>
-            syncBranchEntryTags(branchId, {
+            syncEntryTags({
                 entry_kind: form.entry_kind,
                 entry_id: entryId,
                 tag_ids: form.tag_ids,
@@ -114,7 +110,7 @@ async function save() {
 }
 
 watch(
-    () => [selectedBranchId.value, form.entry_kind, form.entry_id],
+    () => [form.entry_kind, form.entry_id],
     () => {
         loadAssign();
     },
@@ -128,88 +124,53 @@ watch(
     },
 );
 
-onMounted(async () => {
-    await ensureLoaded();
-    await loadDictionaries();
-});
+onMounted(loadDictionaries);
 </script>
 
 <template>
     <UiCard title="Теги на позициях">
         <p class="mb-4 text-sm text-bo-muted">
-            Витринные tag-assign на позиции филиала. Eligibility (complement/gift/accompanying) —
-            только на карточке товара в справочнике, здесь их нет.
+            Витринные tag-assign на позиции каталога. Eligibility (complement/gift/accompanying) —
+            на товаре, не здесь.
         </p>
 
-        <div class="grid gap-4 md:grid-cols-2">
-            <label class="space-y-1 text-sm">
-                <span class="text-bo-muted">Тип позиции</span>
-                <select
-                    v-model="form.entry_kind"
-                    class="h-11 w-full border border-bo-border bg-bo-bg px-3 text-bo-fg"
-                >
-                    <option value="product">Товар</option>
-                    <option value="set">Набор</option>
-                </select>
-            </label>
-            <label class="space-y-1 text-sm">
-                <span class="text-bo-muted">Позиция</span>
-                <select
-                    v-model="form.entry_id"
-                    class="h-11 w-full border border-bo-border bg-bo-bg px-3 text-bo-fg"
-                >
-                    <option value="">Выбери…</option>
-                    <option
-                        v-for="option in entryOptions"
-                        :key="option.id"
-                        :value="String(option.id)"
-                    >
-                        {{ option.label }}
-                    </option>
-                </select>
-            </label>
-        </div>
-
-        <div class="mt-6 space-y-3">
-            <div class="text-sm font-medium text-bo-fg">Теги словаря</div>
-            <div v-if="tags.length === 0" class="text-sm text-bo-muted">
-                В справочнике пока нет тегов.
-            </div>
-            <div v-else class="flex flex-wrap gap-2">
-                <button
-                    v-for="tag in tags"
-                    :key="tag.id"
-                    type="button"
-                    class="inline-flex items-center gap-2 border px-3 py-2 text-sm transition-colors"
-                    :class="
-                        selectedTagSet.has(Number(tag.id))
-                            ? 'border-bo-accent bg-bo-accent/15 text-bo-fg'
-                            : 'border-bo-border bg-white/[0.03] text-bo-muted hover:text-bo-fg'
-                    "
-                    :disabled="!form.entry_id"
-                    @click="toggleTag(tag.id)"
-                >
-                    <span
-                        class="inline-block h-3 w-3 border border-bo-border"
-                        :style="{ backgroundColor: tag.color }"
-                    />
-                    {{ tag.label }}
-                    <UiBadge
-                        v-if="!tag.is_active"
-                        variant="neutral"
-                        text="выкл"
-                    />
-                </button>
-            </div>
-        </div>
-
-        <div class="mt-6">
-            <UiButton
-                :disabled="!form.entry_id || saveApi.loading"
-                @click="save"
+        <div class="mb-4 flex flex-wrap gap-3">
+            <select
+                v-model="form.entry_kind"
+                class="h-11 border border-bo-border bg-bo-bg px-3 text-sm text-bo-fg"
             >
-                Сохранить назначения
-            </UiButton>
+                <option value="product">Товар</option>
+                <option value="set">Набор</option>
+            </select>
+            <select
+                v-model="form.entry_id"
+                class="h-11 min-w-[16rem] flex-1 border border-bo-border bg-bo-bg px-3 text-sm text-bo-fg"
+            >
+                <option value="">Выбери позицию…</option>
+                <option v-for="row in entryOptions" :key="row.id" :value="String(row.id)">
+                    {{ row.label }}
+                </option>
+            </select>
         </div>
+
+        <div class="mb-4 flex flex-wrap gap-2">
+            <button
+                v-for="tag in tags"
+                :key="tag.id"
+                type="button"
+                class="inline-flex items-center gap-2 border px-3 py-2 text-sm transition-colors"
+                :class="
+                    selectedTagSet.has(Number(tag.id))
+                        ? 'border-bo-accent bg-bo-accent/20 text-bo-fg'
+                        : 'border-bo-border bg-black/20 text-bo-muted hover:text-bo-fg'
+                "
+                @click="toggleTag(tag.id)"
+            >
+                <UiBadge :text="tag.label || tag.code" />
+            </button>
+            <p v-if="tags.length === 0" class="text-sm text-bo-muted">Нет коммерческих тегов.</p>
+        </div>
+
+        <UiButton :disabled="saveApi.loading || !form.entry_id" @click="save">Сохранить</UiButton>
     </UiCard>
 </template>

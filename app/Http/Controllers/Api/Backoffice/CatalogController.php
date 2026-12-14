@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Api\Backoffice;
 
 use App\Application\Catalog\Command\AddCatalogItemImageUseCase;
 use App\Application\Catalog\Command\DeleteCatalogItemImageUseCase;
+use App\Application\Catalog\Command\DeleteItemPriceUseCase;
 use App\Application\Catalog\Command\DeleteProductUseCase;
+use App\Application\Catalog\Command\SaveItemPriceUseCase;
 use App\Application\Catalog\Command\SaveProductUseCase;
 use App\Application\Catalog\Command\UpdateCatalogItemImageUseCase;
 use App\Application\Catalog\Command\UpdateProductActiveUseCase;
 use App\Application\Catalog\DTO\SaveProductDto;
 use App\Application\Catalog\DTO\UpdateProductActiveDto;
 use App\Application\Catalog\Query\GetAdminCatalogUseCase;
+use App\Application\Catalog\Query\GetAdminItemPricesUseCase;
 use App\Application\Catalog\Query\GetAdminProductUseCase;
 use App\Application\Catalog\Query\ListAdminProductsUseCase;
 use App\Http\Controllers\Controller;
@@ -85,6 +88,48 @@ final class CatalogController extends Controller
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
+    }
+
+    public function indexItemPrices(GetAdminItemPricesUseCase $useCase): JsonResponse
+    {
+        return response()->json($useCase->execute());
+    }
+
+    public function upsertItemPrice(
+        Request $request,
+        int $id,
+        SaveItemPriceUseCase $useCase,
+    ): JsonResponse {
+        $validated = $request->validate([
+            'is_available' => ['required', 'boolean'],
+            'price_kopecks' => ['required', 'integer', 'min:0'],
+            'size_code' => ['sometimes', 'nullable', 'string', 'max:64'],
+        ]);
+
+        try {
+            return response()->json($useCase->execute(
+                productId: $id,
+                isAvailable: (bool) $validated['is_available'],
+                priceKopecks: (int) $validated['price_kopecks'],
+                sizeCode: isset($validated['size_code']) ? (string) $validated['size_code'] : null,
+            ));
+        } catch (InvalidArgumentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function destroyItemPrice(
+        int $id,
+        Request $request,
+        DeleteItemPriceUseCase $useCase,
+    ): JsonResponse {
+        $sizeCode = $request->query('size_code');
+        $useCase->execute(
+            productId: $id,
+            sizeCode: is_string($sizeCode) ? $sizeCode : null,
+        );
+
+        return response()->json(['ok' => true]);
     }
 
     public function storeItemImage(

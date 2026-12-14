@@ -5,30 +5,39 @@ namespace Tests\Application\Company;
 use App\Application\Branch\Command\CloneBranchCommercialSettingsUseCase;
 use App\Application\Company\Command\CloneBranchSettingsUseCase;
 use App\Application\Company\DTO\CloneBranchSettingsDto;
-use App\Application\Menu\Command\CloneBranchMenuUseCase;
 use App\Domain\Supporting\Branch\Entity\Branch;
 use App\Domain\Supporting\Branch\Port\BranchCommercialRulesClonePort;
 use App\Domain\Supporting\Branch\Port\BranchDeliveryConfigClonePort;
 use App\Domain\Supporting\Branch\Repository\BranchRepository;
-use App\Domain\Supporting\Menu\Entity\BranchMenuItem;
-use App\Domain\Supporting\Menu\Port\MenuBranchLookupPort;
-use App\Domain\Supporting\Menu\Repository\BranchCategoryEntryRepository;
-use App\Domain\Supporting\Menu\Repository\BranchCategoryPlacementRepository;
-use App\Domain\Supporting\Menu\Repository\BranchEntryTagRepository;
-use App\Domain\Supporting\Menu\Repository\BranchMenuRepository;
-use App\Domain\Supporting\Menu\Repository\BranchSetOfferRepository;
 use PHPUnit\Framework\TestCase;
 use Tests\Application\Core\Support\ImmediateTransactionManager;
 
 final class CloneBranchSettingsUseCaseTest extends TestCase
 {
-    public function test_facade_clones_menu_and_commercial_blocks(): void
+    public function test_facade_rejects_menu_copy(): void
     {
-        $menu = $this->menuRepo([
-            1 => [new BranchMenuItem(1, 10, true, 15_000)],
-            2 => [],
-        ]);
+        $useCase = new CloneBranchSettingsUseCase(
+            commercialClone: new CloneBranchCommercialSettingsUseCase(
+                branches: $this->branchRepo([1, 2]),
+                commercialRulesClone: $this->noopRules(),
+                deliveryClone: $this->noopDelivery(),
+            ),
+            transaction: new ImmediateTransactionManager,
+        );
 
+        $this->expectException(\InvalidArgumentException::class);
+        $useCase->execute(new CloneBranchSettingsDto(
+            sourceBranchId: 1,
+            targetBranchIds: [2],
+            copyMenu: true,
+            copyPromotions: false,
+            copyDelivery: false,
+            mode: 'overwrite',
+        ));
+    }
+
+    public function test_facade_clones_commercial_blocks_without_menu(): void
+    {
         $rules = new class implements BranchCommercialRulesClonePort
         {
             /** @var array<int, array<string, mixed>> */
@@ -74,7 +83,6 @@ final class CloneBranchSettingsUseCaseTest extends TestCase
         };
 
         $useCase = new CloneBranchSettingsUseCase(
-            menuClone: $this->menuClone($menu),
             commercialClone: new CloneBranchCommercialSettingsUseCase(
                 branches: $this->branchRepo([1, 2]),
                 commercialRulesClone: $rules,
@@ -86,84 +94,18 @@ final class CloneBranchSettingsUseCaseTest extends TestCase
         $result = $useCase->execute(new CloneBranchSettingsDto(
             sourceBranchId: 1,
             targetBranchIds: [2],
-            copyMenu: true,
+            copyMenu: false,
             copyPromotions: true,
             copyDelivery: true,
             mode: 'overwrite',
         ));
 
-        $this->assertSame(1, $result['targets'][0]['menu']['copied']);
+        $this->assertSame(0, $result['targets'][0]['menu']['copied']);
+        $this->assertTrue($result['targets'][0]['structure']['skipped']);
         $this->assertSame('copied', $result['targets'][0]['promotions']['policy']);
         $this->assertSame('copied', $result['targets'][0]['delivery']);
         $this->assertArrayHasKey(2, $rules->imported);
         $this->assertArrayHasKey(2, $delivery->imported);
-    }
-
-    public function test_facade_skips_unused_commercial_blocks(): void
-    {
-        $menu = $this->menuRepo([
-            1 => [new BranchMenuItem(1, 10, true, 15_000)],
-            2 => [],
-        ]);
-
-        $rules = new class implements BranchCommercialRulesClonePort
-        {
-            public function exportFlatFields(int $branchId): ?array
-            {
-                self::fail('commercial rules не должны вызываться');
-            }
-
-            public function importFlatFields(int $branchId, array $fields): void
-            {
-                self::fail('commercial rules не должны вызываться');
-            }
-
-            public function existsForBranch(int $branchId): bool
-            {
-                self::fail('commercial rules не должны вызываться');
-            }
-        };
-
-        $delivery = new class implements BranchDeliveryConfigClonePort
-        {
-            public function export(int $branchId): ?array
-            {
-                self::fail('delivery clone не должен вызываться');
-            }
-
-            public function import(int $branchId, array $snapshot): void
-            {
-                self::fail('delivery clone не должен вызываться');
-            }
-
-            public function existsForBranch(int $branchId): bool
-            {
-                self::fail('delivery clone не должен вызываться');
-            }
-        };
-
-        $useCase = new CloneBranchSettingsUseCase(
-            menuClone: $this->menuClone($menu),
-            commercialClone: new CloneBranchCommercialSettingsUseCase(
-                branches: $this->branchRepo([1, 2]),
-                commercialRulesClone: $rules,
-                deliveryClone: $delivery,
-            ),
-            transaction: new ImmediateTransactionManager,
-        );
-
-        $result = $useCase->execute(new CloneBranchSettingsDto(
-            sourceBranchId: 1,
-            targetBranchIds: [2],
-            copyMenu: true,
-            copyPromotions: false,
-            copyDelivery: false,
-            mode: 'overwrite',
-        ));
-
-        $this->assertSame(1, $result['targets'][0]['menu']['copied']);
-        $this->assertSame('skipped', $result['targets'][0]['delivery']);
-        $this->assertSame('skipped', $result['targets'][0]['promotions']['policy']);
     }
 
     /**
@@ -171,183 +113,81 @@ final class CloneBranchSettingsUseCaseTest extends TestCase
      */
     private function branchRepo(array $ids): BranchRepository
     {
-        $map = [];
-        foreach ($ids as $id) {
-            $map[$id] = new Branch(
-                id: $id,
-                companyId: 1,
-                name: 'Филиал '.$id,
-                isActive: true,
-                schedule: [],
-            );
-        }
-
-        return new class($map) implements BranchRepository
+        return new class($ids) implements BranchRepository
         {
-            /** @param  array<int, Branch>  $map */
-            public function __construct(private array $map) {}
+            /** @param  list<int>  $ids */
+            public function __construct(private array $ids) {}
 
             public function findById(int $id): ?Branch
             {
-                return $this->map[$id] ?? null;
+                if (! in_array($id, $this->ids, true)) {
+                    return null;
+                }
+
+                return new Branch(
+                    id: $id,
+                    companyId: Branch::DEFAULT_COMPANY_ID,
+                    name: 'B'.$id,
+                    isActive: true,
+                    schedule: [],
+                );
             }
 
             public function listByCompany(int $companyId): array
             {
-                return array_values($this->map);
+                return [];
             }
 
             public function listPageByCompany(int $companyId, int $offset, int $limit): array
             {
-                return array_slice($this->listByCompany($companyId), $offset, $limit);
+                return [];
             }
 
             public function countByCompany(int $companyId): int
             {
-                return count($this->map);
+                return 0;
             }
 
             public function save(Branch $branch): Branch
             {
-                $this->map[$branch->id()] = $branch;
-
                 return $branch;
             }
         };
     }
 
-    /**
-     * @param  array<int, list<BranchMenuItem>>  $byBranch
-     */
-    private function menuRepo(array $byBranch): BranchMenuRepository
+    private function noopRules(): BranchCommercialRulesClonePort
     {
-        return new class($byBranch) implements BranchMenuRepository
+        return new class implements BranchCommercialRulesClonePort
         {
-            /** @param  array<int, list<BranchMenuItem>>  $byBranch */
-            public function __construct(private array $byBranch) {}
-
-            public function listByBranch(int $branchId): array
+            public function exportFlatFields(int $branchId): ?array
             {
-                return $this->byBranch[$branchId] ?? [];
-            }
-
-            public function listAvailableByBranch(int $branchId): array
-            {
-                return array_values(array_filter(
-                    $this->listByBranch($branchId),
-                    static fn (BranchMenuItem $item): bool => $item->isAvailable(),
-                ));
-            }
-
-            public function findByBranchAndItemIds(int $branchId, array $catalogItemIds): array
-            {
-                $out = [];
-                foreach ($this->listByBranch($branchId) as $item) {
-                    if ($item->sizeCode() !== null) {
-                        continue;
-                    }
-                    if (in_array($item->catalogItemId(), $catalogItemIds, true)) {
-                        $out[$item->catalogItemId()] = $item;
-                    }
-                }
-
-                return $out;
-            }
-
-            public function listByBranchAndProduct(int $branchId, int $catalogItemId): array
-            {
-                return array_values(array_filter(
-                    $this->listByBranch($branchId),
-                    static fn (BranchMenuItem $item): bool => $item->catalogItemId() === $catalogItemId,
-                ));
-            }
-
-            public function findOffer(int $branchId, int $catalogItemId, ?string $sizeCode): ?BranchMenuItem
-            {
-                foreach ($this->listByBranch($branchId) as $item) {
-                    if ($item->catalogItemId() === $catalogItemId && $item->sizeCode() === $sizeCode) {
-                        return $item;
-                    }
-                }
-
                 return null;
             }
 
-            public function upsert(BranchMenuItem $item): BranchMenuItem
+            public function importFlatFields(int $branchId, array $fields): void {}
+
+            public function existsForBranch(int $branchId): bool
             {
-                $list = $this->byBranch[$item->branchId()] ?? [];
-                $replaced = false;
-                foreach ($list as $index => $existing) {
-                    if ($existing->catalogItemId() === $item->catalogItemId()
-                        && $existing->sizeCode() === $item->sizeCode()
-                    ) {
-                        $list[$index] = $item;
-                        $replaced = true;
-                        break;
-                    }
-                }
-                if (! $replaced) {
-                    $list[] = $item;
-                }
-                $this->byBranch[$item->branchId()] = $list;
-
-                return $item;
-            }
-
-            public function upsertMany(int $branchId, array $items): void
-            {
-                foreach ($items as $item) {
-                    $this->upsert($item);
-                }
-            }
-
-            public function delete(int $branchId, int $catalogItemId, ?string $sizeCode = null): void
-            {
-                $this->byBranch[$branchId] = array_values(array_filter(
-                    $this->listByBranch($branchId),
-                    static function (BranchMenuItem $item) use ($catalogItemId, $sizeCode): bool {
-                        if ($item->catalogItemId() !== $catalogItemId) {
-                            return true;
-                        }
-                        if ($sizeCode === null) {
-                            return false;
-                        }
-
-                        return $item->sizeCode() !== $sizeCode;
-                    },
-                ));
+                return false;
             }
         };
     }
 
-    private function menuClone(BranchMenuRepository $menu): CloneBranchMenuUseCase
+    private function noopDelivery(): BranchDeliveryConfigClonePort
     {
-        $branches = $this->createMock(MenuBranchLookupPort::class);
-        $branches->method('assertBranchExists');
+        return new class implements BranchDeliveryConfigClonePort
+        {
+            public function export(int $branchId): ?array
+            {
+                return null;
+            }
 
-        $placements = $this->createMock(BranchCategoryPlacementRepository::class);
-        $placements->method('listByBranch')->willReturn([]);
-        $placements->method('replaceForBranch');
+            public function import(int $branchId, array $snapshot): void {}
 
-        $entries = $this->createMock(BranchCategoryEntryRepository::class);
-        $entries->method('listByBranch')->willReturn([]);
-        $entries->method('replaceForBranchCategory');
-
-        $offers = $this->createMock(BranchSetOfferRepository::class);
-        $offers->method('listByBranch')->willReturn([]);
-        $offers->method('save');
-
-        $entryTags = $this->createMock(BranchEntryTagRepository::class);
-        $entryTags->method('findTagIdsForEntries')->willReturn([]);
-        $entryTags->method('syncEntryTags');
-
-        return new CloneBranchMenuUseCase(
-            branches: $branches,
-            menu: $menu,
-            placements: $placements,
-            entries: $entries,
-            setOffers: $offers,
-            entryTags: $entryTags,
-        );
+            public function existsForBranch(int $branchId): bool
+            {
+                return false;
+            }
+        };
     }
 }

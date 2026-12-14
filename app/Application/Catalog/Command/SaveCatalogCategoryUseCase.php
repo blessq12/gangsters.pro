@@ -23,6 +23,7 @@ final class SaveCatalogCategoryUseCase
         ?string $slug,
         int $sortOrder,
         bool $isActive,
+        bool $isOnVitrine = false,
     ): array {
         $name = trim($name);
         if ($name === '') {
@@ -39,13 +40,13 @@ final class SaveCatalogCategoryUseCase
         $slugValue = $this->uniqueSlug($slugValue, $id);
 
         if ($id === null) {
-            $category = Category::create($name, $slugValue, $isActive, $sortOrder);
+            $category = Category::create($name, $slugValue, $isActive, $sortOrder, $isOnVitrine);
         } else {
             $existing = $this->categories->findById($id);
             if ($existing === null) {
                 throw new \InvalidArgumentException('Категория не найдена.');
             }
-            $category = Category::restore($id, $name, $slugValue, $isActive, $sortOrder);
+            $category = Category::restore($id, $name, $slugValue, $isActive, $sortOrder, $isOnVitrine);
         }
         $this->categories->save($category);
 

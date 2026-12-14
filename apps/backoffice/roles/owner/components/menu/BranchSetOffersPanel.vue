@@ -1,11 +1,6 @@
 <script setup>
-import { computed, onMounted, ref, watch } from "vue";
-import { listCatalogSets } from "../../../../api/catalog.js";
-import {
-    deleteBranchSet,
-    listBranchSets,
-    upsertBranchSetOffer,
-} from "../../../../api/company.js";
+import { computed, onMounted, ref } from "vue";
+import { deleteCatalogSet, listCatalogSets, saveSetPrice } from "../../../../api/catalog.js";
 import { useApi } from "../../../../shell/composables/useApi.js";
 import { useClientList } from "../../../../shell/composables/useClientList.js";
 import { useToast } from "../../../../shell/composables/useToast.js";
@@ -17,7 +12,6 @@ import UiInput from "../../../../shell/components/ui/UiInput.vue";
 import UiPagination from "../../../../shell/components/ui/UiPagination.vue";
 import UiTable from "../../../../shell/components/ui/UiTable.vue";
 import UiToggle from "../../../../shell/components/ui/UiToggle.vue";
-import { useOwnerBranchContext } from "../../composables/useOwnerBranchContext.js";
 
 defineProps({
     embedded: { type: Boolean, default: false },
@@ -25,7 +19,6 @@ defineProps({
 
 const toast = useToast();
 const loadApi = useApi();
-const { selectedBranchId, ensureLoaded } = useOwnerBranchContext();
 
 const { searchQuery, page, perPage, total, pageItems, setItems } = useClientList({
     perPage: 20,
@@ -37,12 +30,12 @@ const removeTarget = ref(null);
 const columns = [
     { key: "name", label: "Набор" },
     { key: "isAvailable", label: "В продаже", width: "170px" },
-    { key: "priceRubles", label: "Цена в филиале (₽)", width: "190px" },
+    { key: "priceRubles", label: "Цена (₽)", width: "190px" },
     { key: "actions", label: "", width: "220px" },
 ];
 
 const confirmMessage = computed(() =>
-    removeTarget.value ? `Убрать «${removeTarget.value.name}» из продажи филиала?` : "",
+    removeTarget.value ? `Удалить набор «${removeTarget.value.name}»?` : "",
 );
 
 function kopecksToRubles(kopecks) {
@@ -75,15 +68,14 @@ function compositionLabel(set) {
         .join(", ");
 }
 
-function buildRow(set, offerById) {
-    const offer = offerById.get(Number(set.id));
-    const priceRubles = offer ? kopecksToRubles(offer.price_kopecks) : "";
-    const isAvailable = offer ? Boolean(offer.is_available) : false;
+function buildRow(set) {
+    const priceRubles = set.has_price ? kopecksToRubles(set.price_kopecks) : "";
+    const isAvailable = Boolean(set.is_available);
     return {
         id: Number(set.id),
         name: set.name ?? `#${set.id}`,
         composition: compositionLabel(set),
-        inSale: Boolean(offer),
+        inSale: Boolean(set.has_price),
         isAvailable,
         priceRubles,
         saved: { isAvailable, priceRubles },
@@ -93,31 +85,11 @@ function buildRow(set, offerById) {
 }
 
 async function load() {
-    const branchId = selectedBranchId.value;
-    if (!branchId) {
-        setItems([]);
-        return;
-    }
     try {
-        const [catalogSets, branchSets] = await loadApi.run(() =>
-            Promise.all([listCatalogSets(), listBranchSets(branchId)]),
-        );
-        if (branchId !== selectedBranchId.value) {
-            return;
-        }
-        const offerById = new Map(
-            (Array.isArray(branchSets?.items) ? branchSets.items : []).map((row) => [
-                Number(row.id),
-                row,
-            ]),
-        );
-        setItems(
-            (Array.isArray(catalogSets?.items) ? catalogSets.items : []).map((set) =>
-                buildRow(set, offerById),
-            ),
-        );
+        const payload = await loadApi.run(() => listCatalogSets());
+        setItems((Array.isArray(payload?.items) ? payload.items : []).map((set) => buildRow(set)));
     } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Не удалось загрузить офферы наборов");
+        toast.error(err instanceof Error ? err.message : "Не удалось загрузить цены наборов");
     }
 }
 
@@ -126,11 +98,6 @@ function isDirty(row) {
 }
 
 async function saveRow(row) {
-    const branchId = selectedBranchId.value;
-    if (!branchId) {
-        toast.error("Выбери филиал");
-        return;
-    }
     const priceKopecks = rublesToKopecks(row.priceRubles);
     if (priceKopecks === null) {
         row.error = "Укажите цену ≥ 0";
@@ -139,7 +106,7 @@ async function saveRow(row) {
     row.error = "";
     row.saving = true;
     try {
-        const saved = await upsertBranchSetOffer(branchId, row.id, {
+        const saved = await saveSetPrice(row.id, {
             is_available: row.isAvailable,
             price_kopecks: priceKopecks,
         });
@@ -147,7 +114,7 @@ async function saveRow(row) {
         row.isAvailable = Boolean(saved?.is_available ?? row.isAvailable);
         row.priceRubles = kopecksToRubles(saved?.price_kopecks ?? priceKopecks);
         row.saved = { isAvailable: row.isAvailable, priceRubles: row.priceRubles };
-        toast.success("Оффер сохранён");
+        toast.success("Цена сохранена");
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Ошибка сохранения");
     } finally {
@@ -157,19 +124,15 @@ async function saveRow(row) {
 
 async function confirmRemove() {
     const row = removeTarget.value;
-    const branchId = selectedBranchId.value;
     removeTarget.value = null;
-    if (!row || !branchId) {
+    if (!row) {
         return;
     }
     row.saving = true;
     try {
-        await deleteBranchSet(branchId, row.id);
-        row.inSale = false;
-        row.isAvailable = false;
-        row.priceRubles = "";
-        row.saved = { isAvailable: false, priceRubles: "" };
-        toast.success("Набор убран из продажи филиала");
+        await deleteCatalogSet(row.id);
+        toast.success("Набор удалён");
+        await load();
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Ошибка удаления");
     } finally {
@@ -177,18 +140,12 @@ async function confirmRemove() {
     }
 }
 
-watch(selectedBranchId, load);
-onMounted(async () => {
-    await ensureLoaded();
-    await load();
-});
+onMounted(load);
 </script>
 
 <template>
-    <UiCard title="Наборы в продаже">
-        <p class="mb-4 text-sm text-bo-muted">
-            Цена и доступность на филиале. Состав — в режиме «Справочник».
-        </p>
+    <UiCard title="Цены наборов">
+        <p class="mb-4 text-sm text-bo-muted">Цена и доступность набора в каталоге.</p>
 
         <div class="mb-4 max-w-md">
             <UiInput v-model="searchQuery" type="search" placeholder="Поиск по названию" />
@@ -206,7 +163,7 @@ onMounted(async () => {
                         <span>{{ row.name }}</span>
                         <UiBadge
                             :variant="row.inSale ? 'success' : 'neutral'"
-                            :text="row.inSale ? 'в продаже' : 'не продаётся'"
+                            :text="row.inSale ? 'с ценой' : 'без цены'"
                         />
                     </div>
                     <p v-if="row.composition" class="text-xs text-bo-muted">
@@ -236,7 +193,7 @@ onMounted(async () => {
                         :disabled="row.saving"
                         @click="removeTarget = row"
                     >
-                        Убрать
+                        Удалить набор
                     </UiButton>
                 </div>
             </template>
@@ -253,7 +210,7 @@ onMounted(async () => {
 
         <UiConfirmDialog
             :open="removeTarget !== null"
-            title="Убрать из продажи"
+            title="Удалить набор"
             :message="confirmMessage"
             @confirm="confirmRemove"
             @cancel="removeTarget = null"

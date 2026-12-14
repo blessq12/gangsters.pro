@@ -50,6 +50,19 @@ final class EloquentCategoryRepository implements CategoryRepository
             ->all();
     }
 
+    public function listOnVitrine(): array
+    {
+        return CategoryModel::query()
+            ->where('is_active', true)
+            ->where('is_on_vitrine', true)
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (CategoryModel $row): Category => $this->mapper->toDomain($row))
+            ->values()
+            ->all();
+    }
+
     public function save(Category $category): void
     {
         if (! $category->hasId()) {
