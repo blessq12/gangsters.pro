@@ -121,24 +121,42 @@ function formatActivityTime(value) {
 }
 
 /**
- * @param {{ actor?: { name?: string|null, type?: string|null, id?: number|null }|null }} row
+ * @param {{ actor?: { label?: string|null, name?: string|null, type?: string|null }|null }} row
  */
 function actorLabel(row) {
     const actor = row?.actor;
     if (!actor) {
         return "система";
     }
-    const name = String(actor.name ?? "").trim();
-    if (name) {
-        return name;
+    const label = String(actor.label ?? "").trim();
+    if (label) {
+        return label;
     }
-    if (actor.type === "employee" && actor.id) {
-        return `сотрудник #${actor.id}`;
+    const type = String(actor.type ?? "").trim();
+    const byType = {
+        client: "клиент",
+        administrator: "администратор",
+        employee: "администратор",
+        owner: "владелец",
+        kitchen: "кухня",
+        courier: "курьер",
+        system: "система",
+    };
+    return byType[type] || "система";
+}
+
+/**
+ * @param {{ minutes_from_created?: number|null }} row
+ */
+function minutesFromCreatedLabel(row) {
+    const minutes = Number(row?.minutes_from_created);
+    if (!Number.isFinite(minutes) || minutes < 0) {
+        return null;
     }
-    if (actor.type === "client") {
-        return "клиент";
+    if (minutes === 0) {
+        return "в момент создания";
     }
-    return "система";
+    return `${minutes} мин от создания`;
 }
 
 watch(orderId, () => {
@@ -214,7 +232,11 @@ onMounted(async () => {
                         >
                             <span class="text-sm text-bo-fg">{{ row.summary }}</span>
                             <span class="text-xs text-bo-muted">
-                                {{ formatActivityTime(row.occurred_at) }} · {{ actorLabel(row) }}
+                                {{ formatActivityTime(row.occurred_at) }}
+                                <template v-if="minutesFromCreatedLabel(row)">
+                                    · {{ minutesFromCreatedLabel(row) }}
+                                </template>
+                                · {{ actorLabel(row) }}
                             </span>
                         </button>
                         <pre

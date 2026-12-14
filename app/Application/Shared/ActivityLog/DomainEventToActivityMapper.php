@@ -15,13 +15,19 @@ use App\Domain\Core\Order\Event\OrderPlaced;
 use App\Domain\Core\Order\Event\OrderStatusChanged;
 use App\Domain\Core\Production\Event\KitchenTicketCompleted;
 use App\Domain\Core\Production\Event\KitchenTicketStarted;
+use App\Domain\Supporting\Staff\Enum\StaffRole;
 use DateTimeImmutable;
 
 /**
  * Strategy: domain event → ActivityEntry (или null, если вне каталога v1).
+ * Actor резолвится при записи через ActivityActorResolver.
  */
 final class DomainEventToActivityMapper
 {
+    public function __construct(
+        private readonly ActivityActorResolver $actors,
+    ) {}
+
     public function map(object $event): ?ActivityEntry
     {
         return match (true) {
@@ -36,7 +42,7 @@ final class DomainEventToActivityMapper
             $event instanceof KitchenTicketStarted => $this->ticketStarted($event),
             $event instanceof KitchenTicketCompleted => $this->ticketCompleted($event),
             $event instanceof OrderAddedToRoute => $this->addedToRoute($event),
-            $event instanceof RouteSheetTaken => null, // разворачивается в per-order в listener
+            $event instanceof RouteSheetTaken => null,
             $event instanceof RouteStopSettled => $this->stopSettled($event),
             default => null,
         };
@@ -58,13 +64,17 @@ final class DomainEventToActivityMapper
 
     private function orderPlaced(OrderPlaced $event): ActivityEntry
     {
+        $actor = $event->actorEmployeeId !== null && $event->actorEmployeeId > 0
+            ? $this->actors->resolveEmployee($event->actorEmployeeId, $this->preferAdmin())
+            : $this->actors->client();
+
         return $this->entry(
             subjectId: $event->orderId,
             action: 'order.placed',
             occurredAt: $event->occurredAt,
-            summary: 'Заказ оформлен',
-            actorEmployeeId: $event->actorEmployeeId,
-            source: $event->actorEmployeeId !== null ? 'backoffice' : 'public',
+            baseSummary: 'Заказ создан',
+            actor: $actor,
+            source: ($actor['type'] ?? null) === ActivityEntry::ACTOR_CLIENT ? 'public' : 'backoffice',
             consequences: [
                 'status' => $event->status,
                 'branch_id' => $event->branchId,
@@ -79,8 +89,9 @@ final class DomainEventToActivityMapper
             subjectId: $event->orderId,
             action: 'order.confirmed',
             occurredAt: new DateTimeImmutable,
-            summary: 'Заказ подтверждён',
-            actorEmployeeId: $event->actorEmployeeId,
+            baseSummary: 'Заказ подтверждён',
+            actor: $this->actors->resolveEmployee($event->actorEmployeeId, $this->preferAdmin())
+                ?? $this->actors->system(),
             source: 'backoffice',
             consequences: [
                 'branch_id' => $event->branchId,
@@ -93,12 +104,19 @@ final class DomainEventToActivityMapper
 
     private function orderStatusChanged(OrderStatusChanged $event): ActivityEntry
     {
+        $prefer = match ($event->status) {
+            'preparing', 'ready', 'packed' => $this->preferKitchen(),
+            'assigned_to_route', 'in_transit', 'delivered', 'written_off' => $this->preferCourier(),
+            default => $this->preferAdmin(),
+        };
+
         return $this->entry(
             subjectId: $event->orderId,
             action: 'order.status_changed',
             occurredAt: $event->occurredAt,
-            summary: sprintf('Статус: %s → %s', $event->fromStatus, $event->status),
-            actorEmployeeId: $event->actorEmployeeId,
+            baseSummary: sprintf('Статус: %s → %s', $event->fromStatus, $event->status),
+            actor: $this->actors->resolveEmployee($event->actorEmployeeId, $prefer)
+                ?? $this->actors->system(),
             source: $event->actorEmployeeId !== null ? 'backoffice' : 'listener',
             before: ['status' => $event->fromStatus],
             after: ['status' => $event->status],
@@ -121,8 +139,8 @@ final class DomainEventToActivityMapper
             subjectId: $event->orderId,
             action: 'order.lines_changed',
             occurredAt: new DateTimeImmutable,
-            summary: sprintf('Состав изменён (%d поз.)', $count),
-            actorType: ActivityEntry::ACTOR_SYSTEM,
+            baseSummary: sprintf('Состав изменён (%d поз.)', $count),
+            actor: $this->actors->system(),
             source: 'listener',
             consequences: [
                 'production_lines_count' => count($event->productionLines),
@@ -143,10 +161,11 @@ final class DomainEventToActivityMapper
             subjectId: $event->orderId,
             action: 'order.admin_updated',
             occurredAt: $event->occurredAt,
-            summary: $fields === []
-                ? 'Админ-правка заказа'
-                : 'Админ-правка: '.implode(', ', $fields),
-            actorEmployeeId: $event->actorEmployeeId,
+            baseSummary: $fields === []
+                ? 'Заказ изменён'
+                : 'Заказ изменён: '.implode(', ', $fields),
+            actor: $this->actors->resolveEmployee($event->actorEmployeeId, $this->preferAdmin())
+                ?? $this->actors->system(),
             source: 'backoffice',
             changes: $event->changes,
             correlationId: sprintf(
@@ -163,8 +182,9 @@ final class DomainEventToActivityMapper
             subjectId: $event->orderId,
             action: 'order.cancelled',
             occurredAt: new DateTimeImmutable,
-            summary: sprintf('Заказ отменён (было: %s)', $event->fromStatus),
-            actorEmployeeId: $event->actorEmployeeId,
+            baseSummary: sprintf('Заказ отменён (было: %s)', $event->fromStatus),
+            actor: $this->actors->resolveEmployee($event->actorEmployeeId, $this->preferAdmin())
+                ?? $this->actors->system(),
             source: $event->actorEmployeeId !== null ? 'backoffice' : 'listener',
             before: ['status' => $event->fromStatus],
             after: ['status' => 'cancelled'],
@@ -182,8 +202,9 @@ final class DomainEventToActivityMapper
             subjectId: $event->orderId,
             action: 'order.picked_up',
             occurredAt: new DateTimeImmutable,
-            summary: 'Самовывоз выдан',
-            actorEmployeeId: $event->actorEmployeeId,
+            baseSummary: 'Самовывоз выдан',
+            actor: $this->actors->resolveEmployee($event->actorEmployeeId, $this->preferAdmin())
+                ?? $this->actors->system(),
             source: $event->actorEmployeeId !== null ? 'backoffice' : 'listener',
             consequences: [
                 'amount_kopecks' => $event->amountKopecks,
@@ -202,8 +223,9 @@ final class DomainEventToActivityMapper
             subjectId: $event->orderId,
             action: 'order.note_added',
             occurredAt: $event->occurredAt,
-            summary: 'Добавлена заметка',
-            actorEmployeeId: $event->actorEmployeeId,
+            baseSummary: 'Добавлена заметка',
+            actor: $this->actors->resolveEmployee($event->actorEmployeeId, $this->preferAdmin())
+                ?? $this->actors->system(),
             source: 'backoffice',
             consequences: [
                 'note_id' => $noteId > 0 ? $noteId : null,
@@ -222,8 +244,9 @@ final class DomainEventToActivityMapper
             subjectId: $event->orderId,
             action: 'production.ticket_started',
             occurredAt: $event->startedAt,
-            summary: 'Кухня взяла в работу',
-            actorEmployeeId: $event->employeeId,
+            baseSummary: 'Кухня взяла в работу',
+            actor: $this->actors->resolveEmployee($event->employeeId, $this->preferKitchen())
+                ?? $this->actors->system(),
             source: 'backoffice',
             consequences: ['ticket_id' => $event->ticketId],
             correlationId: sprintf('production.ticket_started:%d:%d', $event->orderId, $event->ticketId),
@@ -236,8 +259,9 @@ final class DomainEventToActivityMapper
             subjectId: $event->orderId,
             action: 'production.ticket_completed',
             occurredAt: $event->completedAt,
-            summary: 'Кухня завершила',
-            actorEmployeeId: $event->employeeId,
+            baseSummary: 'Кухня завершила',
+            actor: $this->actors->resolveEmployee($event->employeeId, $this->preferKitchen())
+                ?? $this->actors->system(),
             source: 'backoffice',
             consequences: ['ticket_id' => $event->ticketId],
             correlationId: sprintf('production.ticket_completed:%d:%d', $event->orderId, $event->ticketId),
@@ -250,8 +274,8 @@ final class DomainEventToActivityMapper
             subjectId: $event->orderId,
             action: 'delivery.added_to_route',
             occurredAt: new DateTimeImmutable,
-            summary: 'Заказ добавлен в маршрутный лист',
-            actorType: ActivityEntry::ACTOR_SYSTEM,
+            baseSummary: 'Заказ добавлен в маршрутный лист',
+            actor: $this->actors->system(),
             source: 'listener',
             consequences: ['route_sheet_id' => $event->routeSheetId],
             meta: ['route_sheet_id' => $event->routeSheetId],
@@ -268,6 +292,10 @@ final class DomainEventToActivityMapper
      */
     private function routeTakenEntries(RouteSheetTaken $event): array
     {
+        $actor = $this->actors->resolveEmployee($event->actorEmployeeId, $this->preferCourier())
+            ?? $this->actors->resolveEmployee($event->courierId, $this->preferCourier())
+            ?? $this->actors->system();
+
         $entries = [];
         foreach ($event->orderIds as $orderId) {
             $orderId = (int) $orderId;
@@ -278,8 +306,8 @@ final class DomainEventToActivityMapper
                 subjectId: $orderId,
                 action: 'delivery.route_taken',
                 occurredAt: new DateTimeImmutable,
-                summary: 'Маршрут взят курьером',
-                actorEmployeeId: $event->actorEmployeeId,
+                baseSummary: 'Маршрут взят в доставку',
+                actor: $actor,
                 source: 'backoffice',
                 consequences: [
                     'route_sheet_id' => $event->routeSheetId,
@@ -309,8 +337,9 @@ final class DomainEventToActivityMapper
             subjectId: $event->orderId,
             action: 'delivery.stop_settled',
             occurredAt: new DateTimeImmutable,
-            summary: 'Остановка закрыта: '.$outcomeLabel,
-            actorEmployeeId: $event->authorEmployeeId,
+            baseSummary: 'Остановка закрыта: '.$outcomeLabel,
+            actor: $this->actors->resolveEmployee($event->authorEmployeeId, $this->preferCourier())
+                ?? $this->actors->system(),
             source: 'backoffice',
             consequences: [
                 'outcome' => $event->outcome,
@@ -328,6 +357,7 @@ final class DomainEventToActivityMapper
     }
 
     /**
+     * @param  array{type: string, id: int, name: string|null, label: string}  $actor
      * @param  list<array{field: string, old: mixed, new: mixed}>|null  $changes
      * @param  array<string, mixed>|null  $consequences
      * @param  array<string, mixed>|null  $meta
@@ -336,9 +366,8 @@ final class DomainEventToActivityMapper
         int $subjectId,
         string $action,
         DateTimeImmutable $occurredAt,
-        string $summary,
-        ?int $actorEmployeeId = null,
-        ?string $actorType = null,
+        string $baseSummary,
+        array $actor,
         ?string $source = null,
         mixed $before = null,
         mixed $after = null,
@@ -347,16 +376,28 @@ final class DomainEventToActivityMapper
         ?array $meta = null,
         ?string $correlationId = null,
     ): ActivityEntry {
-        $resolvedActorType = $actorType;
-        $resolvedActorId = null;
-        if ($actorEmployeeId !== null && $actorEmployeeId > 0) {
-            $resolvedActorType = ActivityEntry::ACTOR_EMPLOYEE;
-            $resolvedActorId = $actorEmployeeId;
-        } elseif ($resolvedActorType === null) {
-            $resolvedActorType = ActivityEntry::ACTOR_SYSTEM;
+        $actorType = (string) ($actor['type'] ?? ActivityEntry::ACTOR_SYSTEM);
+        $actorLabel = (string) ($actor['label'] ?? ActivityEntry::actorLabel($actorType));
+        $actorName = isset($actor['name']) && is_string($actor['name']) && trim($actor['name']) !== ''
+            ? trim($actor['name'])
+            : null;
+        $actorId = isset($actor['id']) ? (int) $actor['id'] : 0;
+        if ($actorId < 1) {
+            $actorId = null;
         }
 
-        $payload = ['summary' => $summary];
+        $summary = $baseSummary.': '.$actorLabel;
+        if ($actorName !== null) {
+            $summary .= ' ('.$actorName.')';
+        }
+
+        $payload = [
+            'summary' => $summary,
+            'actor_label' => $actorLabel,
+        ];
+        if ($actorName !== null) {
+            $payload['actor_name'] = $actorName;
+        }
         if ($before !== null) {
             $payload['before'] = $before;
         }
@@ -379,10 +420,47 @@ final class DomainEventToActivityMapper
             action: $action,
             occurredAt: $occurredAt,
             payload: $payload,
-            actorType: $resolvedActorType,
-            actorId: $resolvedActorId,
+            actorType: $actorType,
+            actorId: $actorId,
             source: $source,
             correlationId: $correlationId,
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function preferAdmin(): array
+    {
+        return [
+            StaffRole::Administrator->value,
+            StaffRole::Owner->value,
+            StaffRole::Kitchen->value,
+            StaffRole::Courier->value,
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function preferKitchen(): array
+    {
+        return [
+            StaffRole::Kitchen->value,
+            StaffRole::Administrator->value,
+            StaffRole::Owner->value,
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function preferCourier(): array
+    {
+        return [
+            StaffRole::Courier->value,
+            StaffRole::Administrator->value,
+            StaffRole::Owner->value,
+        ];
     }
 }

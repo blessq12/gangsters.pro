@@ -3,11 +3,13 @@
 namespace App\Shared\Provider;
 
 use App\Application\Dashboard\Port\DashboardSummaryPort;
+use App\Application\Shared\ActivityLog\ActivityActorResolver;
 use App\Application\Shared\ActivityLog\ActivityLogRecorder;
 use App\Application\Shared\ActivityLog\ActivityLogRepository;
 use App\Application\Shared\ActivityLog\DomainEventToActivityMapper;
 use App\Application\Shared\DomainEventPublisher;
 use App\Application\Shared\IntegrationEventPublisher;
+use App\Infrastructure\Shared\ActivityLog\EloquentActivityActorResolver;
 use App\Infrastructure\Shared\ActivityLog\EloquentActivityLogRepository;
 use App\Infrastructure\Shared\Adapter\EloquentDashboardSummaryPort;
 use App\Infrastructure\Shared\Event\LaravelDomainEventPublisher;
@@ -27,6 +29,7 @@ final class SharedProvider extends ServiceProvider
         $this->app->bind(IntegrationEventPublisher::class, LaravelIntegrationEventPublisher::class);
         $this->app->bind(DashboardSummaryPort::class, EloquentDashboardSummaryPort::class);
         $this->app->bind(ActivityLogRepository::class, EloquentActivityLogRepository::class);
+        $this->app->bind(ActivityActorResolver::class, EloquentActivityActorResolver::class);
         $this->app->singleton(DomainEventToActivityMapper::class);
         $this->app->singleton(ActivityLogRecorder::class);
     }

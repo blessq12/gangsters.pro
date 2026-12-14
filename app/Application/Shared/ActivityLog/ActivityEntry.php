@@ -20,11 +20,20 @@ final readonly class ActivityEntry
 {
     public const SUBJECT_ORDER = 'order';
 
+    /** @deprecated используй ролевые ACTOR_* */
     public const ACTOR_EMPLOYEE = 'employee';
 
     public const ACTOR_SYSTEM = 'system';
 
     public const ACTOR_CLIENT = 'client';
+
+    public const ACTOR_ADMINISTRATOR = 'administrator';
+
+    public const ACTOR_OWNER = 'owner';
+
+    public const ACTOR_KITCHEN = 'kitchen';
+
+    public const ACTOR_COURIER = 'courier';
 
     /**
      * @param  ActivityPayload  $payload
@@ -40,4 +49,17 @@ final readonly class ActivityEntry
         public ?string $source = null,
         public ?string $correlationId = null,
     ) {}
+
+    public static function actorLabel(string $actorType): string
+    {
+        return match ($actorType) {
+            self::ACTOR_CLIENT => 'клиент',
+            self::ACTOR_ADMINISTRATOR, self::ACTOR_EMPLOYEE => 'администратор',
+            self::ACTOR_OWNER => 'владелец',
+            self::ACTOR_KITCHEN => 'кухня',
+            self::ACTOR_COURIER => 'курьер',
+            self::ACTOR_SYSTEM => 'система',
+            default => 'система',
+        };
+    }
 }

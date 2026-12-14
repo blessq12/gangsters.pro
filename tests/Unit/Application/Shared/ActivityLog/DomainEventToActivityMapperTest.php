@@ -2,6 +2,8 @@
 
 namespace Tests\Unit\Application\Shared\ActivityLog;
 
+use App\Application\Shared\ActivityLog\ActivityActorResolver;
+use App\Application\Shared\ActivityLog\ActivityEntry;
 use App\Application\Shared\ActivityLog\DomainEventToActivityMapper;
 use App\Domain\Core\Delivery\Event\RouteSheetTaken;
 use App\Domain\Core\Delivery\Event\RouteStopSettled;
@@ -15,29 +17,38 @@ use PHPUnit\Framework\TestCase;
 
 final class DomainEventToActivityMapperTest extends TestCase
 {
-    public function test_map_order_placed(): void
+    public function test_order_placed_client_vs_admin(): void
     {
-        $mapper = new DomainEventToActivityMapper;
-        $entry = $mapper->map(new OrderPlaced(
+        $mapper = new DomainEventToActivityMapper($this->resolver());
+
+        $client = $mapper->map(new OrderPlaced(
             orderId: 10,
+            branchId: 2,
+            status: 'new',
+            occurredAt: new DateTimeImmutable('2026-12-14T10:00:00+07:00'),
+            actorEmployeeId: null,
+        ));
+        $this->assertNotNull($client);
+        $this->assertSame(ActivityEntry::ACTOR_CLIENT, $client->actorType);
+        $this->assertSame('Заказ создан: клиент', $client->payload['summary']);
+
+        $admin = $mapper->map(new OrderPlaced(
+            orderId: 11,
             branchId: 2,
             status: 'new',
             occurredAt: new DateTimeImmutable('2026-12-14T10:00:00+07:00'),
             actorEmployeeId: 7,
         ));
-
-        $this->assertNotNull($entry);
-        $this->assertSame('order', $entry->subjectType);
-        $this->assertSame(10, $entry->subjectId);
-        $this->assertSame('order.placed', $entry->action);
-        $this->assertSame('employee', $entry->actorType);
-        $this->assertSame(7, $entry->actorId);
-        $this->assertSame('Заказ оформлен', $entry->payload['summary']);
+        $this->assertNotNull($admin);
+        $this->assertSame(ActivityEntry::ACTOR_ADMINISTRATOR, $admin->actorType);
+        $this->assertSame(7, $admin->actorId);
+        $this->assertSame('Заказ создан: администратор (Анна)', $admin->payload['summary']);
     }
 
-    public function test_map_status_changed_and_note(): void
+    public function test_kitchen_and_status_and_note(): void
     {
-        $mapper = new DomainEventToActivityMapper;
+        $mapper = new DomainEventToActivityMapper($this->resolver());
+
         $status = $mapper->map(new OrderStatusChanged(
             orderId: 3,
             clientId: 1,
@@ -48,8 +59,18 @@ final class DomainEventToActivityMapperTest extends TestCase
             actorEmployeeId: null,
         ));
         $this->assertNotNull($status);
-        $this->assertSame('order.status_changed', $status->action);
-        $this->assertSame('system', $status->actorType);
+        $this->assertSame(ActivityEntry::ACTOR_SYSTEM, $status->actorType);
+        $this->assertStringContainsString('система', $status->payload['summary']);
+
+        $started = $mapper->map(new KitchenTicketStarted(
+            orderId: 5,
+            ticketId: 88,
+            startedAt: new DateTimeImmutable('2026-12-14T12:00:00+07:00'),
+            employeeId: 11,
+        ));
+        $this->assertNotNull($started);
+        $this->assertSame(ActivityEntry::ACTOR_KITCHEN, $started->actorType);
+        $this->assertSame('Кухня взяла в работу: кухня (Повар)', $started->payload['summary']);
 
         $note = $mapper->map(new OrderNoteAdded(
             orderId: 3,
@@ -67,13 +88,12 @@ final class DomainEventToActivityMapperTest extends TestCase
             occurredAt: new DateTimeImmutable('2026-12-14T11:01:00+07:00'),
         ));
         $this->assertNotNull($note);
-        $this->assertSame('order.note_added', $note->action);
-        $this->assertSame(4, $note->actorId);
+        $this->assertSame('Добавлена заметка: администратор (Анна)', $note->payload['summary']);
     }
 
-    public function test_map_admin_edited_and_kitchen_and_delivery(): void
+    public function test_delivery_and_admin_edit(): void
     {
-        $mapper = new DomainEventToActivityMapper;
+        $mapper = new DomainEventToActivityMapper($this->resolver());
 
         $edited = $mapper->map(new OrderAdminEdited(
             orderId: 5,
@@ -82,35 +102,92 @@ final class DomainEventToActivityMapperTest extends TestCase
         ));
         $this->assertNotNull($edited);
         $this->assertSame('order.admin_updated', $edited->action);
-
-        $started = $mapper->map(new KitchenTicketStarted(
-            orderId: 5,
-            ticketId: 88,
-            startedAt: new DateTimeImmutable('2026-12-14T12:00:00+07:00'),
-            employeeId: 11,
-        ));
-        $this->assertNotNull($started);
-        $this->assertSame('production.ticket_started', $started->action);
+        $this->assertStringContainsString('администратор', $edited->payload['summary']);
 
         $settled = $mapper->map(new RouteStopSettled(
             routeSheetId: 1,
             orderId: 5,
             outcome: RouteStopSettled::OUTCOME_DELIVERED,
             paymentMethod: 'cash',
-            authorEmployeeId: 3,
+            authorEmployeeId: 9,
         ));
         $this->assertNotNull($settled);
-        $this->assertSame('delivery.stop_settled', $settled->action);
+        $this->assertSame(ActivityEntry::ACTOR_COURIER, $settled->actorType);
 
         $taken = $mapper->mapMany(new RouteSheetTaken(
             routeSheetId: 1,
             orderIds: [5, 6],
             courierId: 9,
-            actorEmployeeId: 3,
+            actorEmployeeId: null,
         ));
         $this->assertCount(2, $taken);
-        $this->assertSame('delivery.route_taken', $taken[0]->action);
-        $this->assertSame(5, $taken[0]->subjectId);
-        $this->assertSame(6, $taken[1]->subjectId);
+        $this->assertSame(ActivityEntry::ACTOR_COURIER, $taken[0]->actorType);
+        $this->assertSame(9, $taken[0]->actorId);
+    }
+
+    private function resolver(): ActivityActorResolver
+    {
+        return new class implements ActivityActorResolver
+        {
+            public function resolveEmployee(?int $employeeId, array $preferRoles = []): ?array
+            {
+                if ($employeeId === null || $employeeId < 1) {
+                    return null;
+                }
+
+                // Эмулируем роли сотрудников: 11=kitchen, 9=courier, остальные=administrator.
+                $owned = match ($employeeId) {
+                    11 => ['kitchen'],
+                    9 => ['courier'],
+                    default => ['administrator'],
+                };
+
+                $type = ActivityEntry::ACTOR_ADMINISTRATOR;
+                foreach ($preferRoles as $prefer) {
+                    if (in_array($prefer, $owned, true)) {
+                        $type = match ($prefer) {
+                            'kitchen' => ActivityEntry::ACTOR_KITCHEN,
+                            'courier' => ActivityEntry::ACTOR_COURIER,
+                            'owner' => ActivityEntry::ACTOR_OWNER,
+                            default => ActivityEntry::ACTOR_ADMINISTRATOR,
+                        };
+                        break;
+                    }
+                }
+
+                $name = match ($type) {
+                    ActivityEntry::ACTOR_KITCHEN => 'Повар',
+                    ActivityEntry::ACTOR_COURIER => 'Курьер',
+                    default => 'Анна',
+                };
+
+                return [
+                    'type' => $type,
+                    'id' => $employeeId,
+                    'name' => $name,
+                    'label' => ActivityEntry::actorLabel($type),
+                ];
+            }
+
+            public function client(): array
+            {
+                return [
+                    'type' => ActivityEntry::ACTOR_CLIENT,
+                    'id' => 0,
+                    'name' => null,
+                    'label' => ActivityEntry::actorLabel(ActivityEntry::ACTOR_CLIENT),
+                ];
+            }
+
+            public function system(): array
+            {
+                return [
+                    'type' => ActivityEntry::ACTOR_SYSTEM,
+                    'id' => 0,
+                    'name' => null,
+                    'label' => ActivityEntry::actorLabel(ActivityEntry::ACTOR_SYSTEM),
+                ];
+            }
+        };
     }
 }
