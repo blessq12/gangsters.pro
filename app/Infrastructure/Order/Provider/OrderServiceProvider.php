@@ -2,6 +2,7 @@
 
 namespace App\Infrastructure\Order\Provider;
 
+use App\Application\Order\Port\DeadLegacyOrderPurgePort;
 use App\Application\Order\Sla\ComputeOrderSla;
 use App\Domain\Core\Order\Port\OrderBranchCommercialRulesPort;
 use App\Domain\Core\Order\Port\OrderBranchLookupPort;
@@ -13,6 +14,7 @@ use App\Domain\Core\Order\Port\OrderPaymentSnapshotPort;
 use App\Domain\Core\Order\Repository\OrderAuditRepository;
 use App\Domain\Core\Order\Repository\OrderNoteRepository;
 use App\Domain\Core\Order\Repository\OrderRepository;
+use App\Infrastructure\Order\Adapter\EloquentDeadLegacyOrderPurgePort;
 use App\Infrastructure\Order\Adapter\EloquentOrderBranchCommercialRulesPort;
 use App\Infrastructure\Order\Adapter\EloquentOrderBranchLookupPort;
 use App\Infrastructure\Order\Adapter\EloquentOrderBranchMenuSnapshotPort;
@@ -39,6 +41,7 @@ final class OrderServiceProvider extends ServiceProvider
         $this->app->bind(OrderBranchLookupPort::class, EloquentOrderBranchLookupPort::class);
         $this->app->bind(OrderBranchCommercialRulesPort::class, EloquentOrderBranchCommercialRulesPort::class);
         $this->app->bind(OrderEmployeeNamesPort::class, EloquentOrderEmployeeNamesPort::class);
+        $this->app->bind(DeadLegacyOrderPurgePort::class, EloquentDeadLegacyOrderPurgePort::class);
 
         $this->app->singleton(ComputeOrderSla::class, function (): ComputeOrderSla {
             return new ComputeOrderSla(
