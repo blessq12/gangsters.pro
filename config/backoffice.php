@@ -40,6 +40,9 @@ return [
         // dashboard
         ['method' => 'GET', 'path' => 'dashboard/summary', 'roles' => ['owner', 'administrator']],
 
+        // owner analytics (Application query поверх Order, не Analytics BC)
+        ['method' => 'GET', 'path' => 'analytics/summary', 'roles' => ['owner']],
+
         // payments — refund только owner; paid доступен admin
         ['method' => 'POST', 'path' => 'payments/*/refund', 'roles' => ['owner']],
         ['method' => 'POST', 'path' => 'payments/*/paid', 'roles' => ['owner', 'administrator']],

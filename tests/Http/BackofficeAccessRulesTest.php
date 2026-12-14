@@ -25,6 +25,14 @@ final class BackofficeAccessRulesTest extends TestCase
         $this->assertSame(['administrator'], $roles);
     }
 
+    public function test_analytics_summary_только_owner(): void
+    {
+        $roles = $this->matchRoles('GET', 'analytics/summary');
+
+        $this->assertSame(['owner'], $roles);
+        $this->assertNotContains('administrator', $roles);
+    }
+
     public function test_tickets_catch_all_не_перехватывает_line_start(): void
     {
         $path = 'production/tickets/12/lines/34/start';

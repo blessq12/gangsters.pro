@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\Backoffice\ClientController;
 use App\Http\Controllers\Api\Backoffice\CompanyController;
 use App\Http\Controllers\Api\Backoffice\CourierController;
 use App\Http\Controllers\Api\Backoffice\DashboardController;
+use App\Http\Controllers\Api\Backoffice\OwnerAnalyticsController;
 use App\Http\Controllers\Api\Backoffice\DeliveryController;
 use App\Http\Controllers\Api\Backoffice\EmployeeController;
 use App\Http\Controllers\Api\Backoffice\MarketingController;
@@ -102,6 +103,7 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                 ->whereNumber('orderId');
 
             Route::get('dashboard/summary', [DashboardController::class, 'summary']);
+            Route::get('analytics/summary', [OwnerAnalyticsController::class, 'summary']);
 
             Route::get('payments', [PaymentController::class, 'index']);
             Route::get('payments/summary', [PaymentController::class, 'summary']);

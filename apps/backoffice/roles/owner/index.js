@@ -15,6 +15,7 @@ const module = {
         { label: "Клиенты", routeName: "owner-clients", icon: "clients", order: 8 },
         { label: "Склад", routeName: "owner-warehouse", icon: "warehouse", order: 9 },
         { label: "Финансы", routeName: "owner-finance", icon: "finance", order: 10 },
+        { label: "Аналитика", routeName: "owner-analytics", icon: "analytics", order: 11 },
     ],
     routes: [
         {
@@ -180,6 +181,12 @@ const module = {
                     path: "finance",
                     name: "owner-finance",
                     component: () => import("./screens/FinanceScreen.vue"),
+                    meta: { role: "owner" },
+                },
+                {
+                    path: "analytics",
+                    name: "owner-analytics",
+                    component: () => import("./screens/AnalyticsScreen.vue"),
                     meta: { role: "owner" },
                 },
             ],
