@@ -63,7 +63,7 @@ final class CatalogFilterTagController extends Controller
         ReplaceProductFilterTagsUseCase $useCase,
     ): JsonResponse {
         $validated = $request->validate([
-            'filter_tag_ids' => ['required', 'array'],
+            'filter_tag_ids' => ['present', 'array'],
             'filter_tag_ids.*' => ['integer', 'min:1'],
         ]);
 
