@@ -6,12 +6,13 @@ use App\Domain\Core\Order\Enum\OrderStatus;
 use DateTimeImmutable;
 
 /**
- * GoF Specification: dead legacy = past Order-only waiting + пустые соседние BC + cutoff.
+ * GoF Specification: dead legacy = не hard-waiting (preorder/confirmed_preorder)
+ * + пустые соседние BC + cutoff. Статус `new` при пустых BC и before — кандидат.
  */
 final class DeadLegacyOrderSpecification
 {
     /**
-     * @param  list<string>|null  $statusWhitelist  сужение внутри past-статусов (значения enum)
+     * @param  list<string>|null  $statusWhitelist  сужение кандидатов (значения enum)
      */
     public function __construct(
         private readonly DateTimeImmutable $before,
@@ -20,12 +21,14 @@ final class DeadLegacyOrderSpecification
     ) {}
 
     /**
+     * Hard-guard waiting без тикета: только preorder / confirmed_preorder.
+     * `new` сюда не входит — старые без PRD/DLV/PAY идут в purge.
+     *
      * @return list<string>
      */
     public static function orderOnlyWaitingValues(): array
     {
         return [
-            OrderStatus::New->value,
             OrderStatus::Preorder->value,
             OrderStatus::ConfirmedPreorder->value,
         ];

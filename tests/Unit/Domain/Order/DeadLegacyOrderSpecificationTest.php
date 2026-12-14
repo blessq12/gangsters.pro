@@ -16,16 +16,47 @@ final class DeadLegacyOrderSpecificationTest extends TestCase
         $this->before = new DateTimeImmutable('2026-06-01 00:00:00');
     }
 
-    public function test_order_only_waiting_не_кандидат_даже_без_связанных(): void
+    public function test_preorder_waiting_не_кандидат_даже_без_связанных(): void
     {
         $spec = new DeadLegacyOrderSpecification($this->before);
 
-        foreach ([OrderStatus::New, OrderStatus::Preorder, OrderStatus::ConfirmedPreorder] as $status) {
+        foreach ([OrderStatus::Preorder, OrderStatus::ConfirmedPreorder] as $status) {
             $this->assertFalse(
                 $spec->isSatisfiedBy($this->row($status->value)),
                 $status->value.' должен быть waiting guard',
             );
         }
+    }
+
+    public function test_new_без_связанных_и_старый_кандидат(): void
+    {
+        $spec = new DeadLegacyOrderSpecification($this->before);
+
+        $this->assertTrue($spec->isSatisfiedBy($this->row(OrderStatus::New->value)));
+    }
+
+    public function test_new_со_связанными_не_кандидат(): void
+    {
+        $spec = new DeadLegacyOrderSpecification($this->before);
+
+        $this->assertFalse($spec->isSatisfiedBy($this->row(
+            OrderStatus::New->value,
+            hasTicket: true,
+        )));
+        $this->assertFalse($spec->isSatisfiedBy($this->row(
+            OrderStatus::New->value,
+            hasPayment: true,
+        )));
+    }
+
+    public function test_new_свежий_не_кандидат(): void
+    {
+        $spec = new DeadLegacyOrderSpecification($this->before);
+
+        $this->assertFalse($spec->isSatisfiedBy($this->row(
+            OrderStatus::New->value,
+            createdAt: new DateTimeImmutable('2026-06-01 00:00:00'),
+        )));
     }
 
     public function test_confirmed_без_связанных_и_старый_кандидат(): void

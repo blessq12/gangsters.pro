@@ -37,6 +37,7 @@ final class PurgeDeadLegacyOrdersUseCaseTest extends TestCase
         $this->purge->seed($this->order(4, OrderStatus::Confirmed->value));
         $this->purge->seed($this->order(5, OrderStatus::Preparing->value, hasTicket: true));
         $this->purge->seed($this->order(6, OrderStatus::Ready->value));
+        $this->purge->seed($this->order(7, OrderStatus::New->value, hasTicket: true));
 
         $result = $this->useCase->execute(new PurgeDeadLegacyOrdersDto(
             before: $this->before,
@@ -44,29 +45,35 @@ final class PurgeDeadLegacyOrdersUseCaseTest extends TestCase
         ));
 
         $this->assertTrue($result['dry_run']);
-        $this->assertSame(2, $result['matched']);
+        $this->assertSame(3, $result['matched']);
         $this->assertSame(0, $result['deleted']);
+        $this->assertTrue($this->purge->exists(1));
         $this->assertTrue($this->purge->exists(4));
         $this->assertTrue($this->purge->exists(6));
+        $this->assertTrue($this->purge->exists(7));
 
         $actions = array_column($result['items'], 'action', 'order_id');
+        $this->assertSame('would_delete', $actions[1]);
         $this->assertSame('would_delete', $actions[4]);
         $this->assertSame('would_delete', $actions[6]);
+        $this->assertArrayNotHasKey(7, $actions);
     }
 
     public function test_execute_удаляет_и_повтор_идемпотентен(): void
     {
         $this->purge->seed($this->order(10, OrderStatus::Confirmed->value));
         $this->purge->seed($this->order(11, OrderStatus::New->value));
+        $this->purge->seed($this->order(12, OrderStatus::Preorder->value));
 
         $first = $this->useCase->execute(new PurgeDeadLegacyOrdersDto(
             before: $this->before,
             execute: true,
         ));
 
-        $this->assertSame(1, $first['deleted']);
+        $this->assertSame(2, $first['deleted']);
         $this->assertFalse($this->purge->exists(10));
-        $this->assertTrue($this->purge->exists(11));
+        $this->assertFalse($this->purge->exists(11));
+        $this->assertTrue($this->purge->exists(12));
 
         $second = $this->useCase->execute(new PurgeDeadLegacyOrdersDto(
             before: $this->before,
