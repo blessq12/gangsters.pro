@@ -11,6 +11,8 @@ interface RouteSheetRepository
     public function findOpenByOrderId(int $orderId): ?RouteSheet;
 
     /**
+     * Листы филиала: released / in_delivery / completed.
+     *
      * @return list<RouteSheet>
      */
     public function listActivePageByBranch(int $branchId, int $offset, int $limit): array;

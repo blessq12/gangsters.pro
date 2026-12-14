@@ -6,6 +6,9 @@ use App\Application\Delivery\Presenter\RouteSheetPresenter;
 use App\Application\Shared\PageParams;
 use App\Domain\Core\Delivery\Routing\Repository\RouteSheetRepository;
 
+/**
+ * Листинг маршрутных листов филиала: открытые + завершённые.
+ */
 final class ListActiveRouteSheetsUseCase
 {
     public function __construct(

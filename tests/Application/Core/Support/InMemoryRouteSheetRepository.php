@@ -38,12 +38,12 @@ final class InMemoryRouteSheetRepository implements RouteSheetRepository
 
     public function listActivePageByBranch(int $branchId, int $offset, int $limit): array
     {
-        return array_slice($this->listActiveByBranch($branchId), $offset, $limit);
+        return array_slice($this->listVisibleByBranch($branchId), $offset, $limit);
     }
 
     public function countActiveByBranch(int $branchId): int
     {
-        return count($this->listActiveByBranch($branchId));
+        return count($this->listVisibleByBranch($branchId));
     }
 
     public function countOpen(?int $branchId = null): int
@@ -52,7 +52,10 @@ final class InMemoryRouteSheetRepository implements RouteSheetRepository
             return count($this->listOpenSheets());
         }
 
-        return $this->countActiveByBranch($branchId);
+        return count(array_values(array_filter(
+            $this->listOpenSheets(),
+            static fn (RouteSheet $sheet): bool => $sheet->branchId() === $branchId,
+        )));
     }
 
     /**
@@ -73,11 +76,16 @@ final class InMemoryRouteSheetRepository implements RouteSheetRepository
     /**
      * @return list<RouteSheet>
      */
-    private function listActiveByBranch(int $branchId): array
+    private function listVisibleByBranch(int $branchId): array
     {
         return array_values(array_filter(
-            $this->listOpenSheets(),
-            static fn (RouteSheet $sheet): bool => $sheet->branchId() === $branchId,
+            array_values($this->sheets),
+            static fn (RouteSheet $sheet): bool => $sheet->branchId() === $branchId
+                && in_array(
+                    $sheet->status(),
+                    [RouteSheetStatus::Released, RouteSheetStatus::InDelivery, RouteSheetStatus::Completed],
+                    true,
+                ),
         ));
     }
 

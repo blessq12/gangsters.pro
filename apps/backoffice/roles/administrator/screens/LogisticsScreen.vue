@@ -184,7 +184,7 @@ onMounted(async () => {
                 :columns="columns"
                 :rows="sheetRows"
                 :loading="listApi.loading"
-                empty-text="Активных маршрутных листов нет"
+                empty-text="Маршрутных листов нет"
                 @row-click="openSheet"
             >
                 <template #cell-id="{ value }">#{{ value }}</template>

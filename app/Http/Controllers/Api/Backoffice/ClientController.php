@@ -41,14 +41,24 @@ final class ClientController extends Controller
 
     public function index(Request $request, ListAdminClientsUseCase $useCase): JsonResponse
     {
-        $offset = (int) $request->query('offset', 0);
-        $limit = (int) $request->query('limit', 20);
-        $q = $request->query('q');
+        $validated = $request->validate([
+            'offset' => ['sometimes', 'integer', 'min:0'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'q' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'branch_id' => ['sometimes', 'nullable', 'integer', 'min:1'],
+            'activity' => ['sometimes', 'nullable', 'string', 'in:active,inactive'],
+        ]);
+
+        $q = $validated['q'] ?? null;
+        $branchId = isset($validated['branch_id']) ? (int) $validated['branch_id'] : null;
+        $activity = $validated['activity'] ?? null;
 
         return response()->json($useCase->execute(
-            offset: $offset,
-            limit: $limit,
+            offset: (int) ($validated['offset'] ?? 0),
+            limit: (int) ($validated['limit'] ?? 20),
             q: is_string($q) ? $q : null,
+            branchId: $branchId !== null && $branchId > 0 ? $branchId : null,
+            activity: is_string($activity) ? $activity : null,
         ));
     }
 

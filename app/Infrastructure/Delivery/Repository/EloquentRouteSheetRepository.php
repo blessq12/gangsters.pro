@@ -42,17 +42,17 @@ final class EloquentRouteSheetRepository implements RouteSheetRepository
 
     public function listActivePageByBranch(int $branchId, int $offset, int $limit): array
     {
-        return $this->mapPage($this->activeQuery()->where('branch_id', $branchId), $offset, $limit);
+        return $this->mapPage($this->branchVisibleQuery()->where('branch_id', $branchId), $offset, $limit);
     }
 
     public function countActiveByBranch(int $branchId): int
     {
-        return (int) $this->activeQuery()->where('branch_id', $branchId)->count();
+        return (int) $this->branchVisibleQuery()->where('branch_id', $branchId)->count();
     }
 
     public function countOpen(?int $branchId = null): int
     {
-        $query = $this->activeQuery();
+        $query = $this->openQuery();
         if ($branchId !== null && $branchId > 0) {
             $query->where('branch_id', $branchId);
         }
@@ -75,12 +75,26 @@ final class EloquentRouteSheetRepository implements RouteSheetRepository
     }
 
     /**
+     * Открытые листы (без completed) — для операционных счётчиков.
+     *
      * @return Builder<RouteSheetModel>
      */
-    private function activeQuery(): Builder
+    private function openQuery(): Builder
     {
         return RouteSheetModel::query()
             ->whereIn('status', ['released', 'in_delivery'])
+            ->orderByDesc('id');
+    }
+
+    /**
+     * Листинг админа/логистики: открытые + завершённые.
+     *
+     * @return Builder<RouteSheetModel>
+     */
+    private function branchVisibleQuery(): Builder
+    {
+        return RouteSheetModel::query()
+            ->whereIn('status', ['released', 'in_delivery', 'completed'])
             ->orderByDesc('id');
     }
 

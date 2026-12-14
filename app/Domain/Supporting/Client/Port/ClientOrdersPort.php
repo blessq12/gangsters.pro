@@ -29,4 +29,11 @@ interface ClientOrdersPort
      * @return array<int, array{orders_count: int, last_order_at: string|null}>
      */
     public function summariesByClientIds(array $clientIds): array;
+
+    /**
+     * Клиенты с хотя бы одним заказом в филиале.
+     *
+     * @return list<int>
+     */
+    public function clientIdsByBranchId(int $branchId): array;
 }

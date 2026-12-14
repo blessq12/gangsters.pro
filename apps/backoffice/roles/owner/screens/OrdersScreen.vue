@@ -68,7 +68,7 @@ let searchTimer = null;
 /** @type {ReturnType<typeof setTimeout> | null} */
 let countsTimer = null;
 
-const STATUS_CHIPS = [
+const STATUS_OPTIONS = [
     { value: "", label: "Все" },
     ...ORDER_STATUSES.map((status) => ({
         value: status,
@@ -92,11 +92,18 @@ const allCount = computed(() =>
     Object.values(statusCounts.value).reduce((sum, value) => sum + Number(value || 0), 0),
 );
 
-function chipCount(value) {
+function statusCount(value) {
     if (value === "") {
         return allCount.value;
     }
     return Number(statusCounts.value[value] || 0);
+}
+
+/**
+ * @param {{ value: string, label: string }} item
+ */
+function statusOptionLabel(item) {
+    return `${item.label} · ${statusCount(item.value)}`;
 }
 
 function statusFromQuery() {
@@ -557,6 +564,19 @@ onUnmounted(() => {
                 </div>
                 <div class="ml-auto flex shrink-0 flex-wrap items-center gap-2">
                     <select
+                        v-model="statusFilter"
+                        class="h-11 max-w-[16rem] border border-bo-border bg-bo-field px-3 text-sm text-bo-fg transition-colors hover:border-bo-border-strong focus:border-bo-accent focus:outline-none"
+                        aria-label="Статус заказа"
+                    >
+                        <option
+                            v-for="item in STATUS_OPTIONS"
+                            :key="item.value || 'all'"
+                            :value="item.value"
+                        >
+                            {{ statusOptionLabel(item) }}
+                        </option>
+                    </select>
+                    <select
                         v-model="branchFilter"
                         class="h-11 max-w-[10rem] border border-bo-border bg-bo-field px-3 text-sm text-bo-fg"
                     >
@@ -600,33 +620,6 @@ onUnmounted(() => {
                         <ShellIcon name="search" class="h-5 w-5" />
                     </button>
                 </div>
-            </div>
-
-            <div class="bo-chip-scroll mb-4 lg:mb-6">
-                <button
-                    v-for="item in STATUS_CHIPS"
-                    :key="item.value || 'all'"
-                    type="button"
-                    class="inline-flex h-11 items-center gap-2 px-4 text-sm font-medium transition-colors duration-150"
-                    :class="
-                        statusFilter === item.value
-                            ? 'bg-bo-accent text-white'
-                            : 'bg-white/[0.04] text-bo-muted hover:bg-white/[0.08] hover:text-bo-fg'
-                    "
-                    @click="statusFilter = item.value"
-                >
-                    <span>{{ item.label }}</span>
-                    <span
-                        class="min-w-[1.25rem] rounded-sm px-1.5 text-center text-xs font-semibold tabular-nums"
-                        :class="
-                            statusFilter === item.value
-                                ? 'bg-white/20 text-white'
-                                : 'bg-white/10 text-bo-fg'
-                        "
-                    >
-                        {{ chipCount(item.value) }}
-                    </span>
-                </button>
             </div>
 
             <div class="overflow-hidden">

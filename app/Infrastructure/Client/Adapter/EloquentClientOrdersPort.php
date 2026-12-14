@@ -85,4 +85,29 @@ final class EloquentClientOrdersPort implements ClientOrdersPort
 
         return $result;
     }
+
+    public function clientIdsByBranchId(int $branchId): array
+    {
+        if ($branchId < 1) {
+            return [];
+        }
+
+        /** @var list<int|string|null> $raw */
+        $raw = OrderModel::query()
+            ->where('branch_id', $branchId)
+            ->whereNotNull('client_id')
+            ->distinct()
+            ->pluck('client_id')
+            ->all();
+
+        $ids = [];
+        foreach ($raw as $value) {
+            $id = (int) $value;
+            if ($id > 0) {
+                $ids[] = $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
 }
