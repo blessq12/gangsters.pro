@@ -16,13 +16,12 @@ const props = defineProps({
     entrance: { type: String, default: "" },
     floor: { type: String, default: "" },
     apartment: { type: String, default: "" },
-    comment: { type: String, default: "" },
     latitude: { type: [String, Number], default: "" },
     longitude: { type: [String, Number], default: "" },
     /** Город филиала — единственный источник города + bias ДаДата. */
     branchCity: { type: String, default: "" },
-    streetError: { type: String, default: "" },
-    houseError: { type: String, default: "" },
+    /** Ошибка поля «Адрес» (street/house/coords/zone). */
+    addressError: { type: String, default: "" },
     /** Статус зоны из quote после выбора адреса. */
     zoneStatus: { type: String, default: "" },
 });
@@ -33,7 +32,7 @@ const toast = useToast();
 const suggestDraft = ref("");
 
 /**
- * @param {'street'|'house'|'entrance'|'floor'|'apartment'|'comment'} key
+ * @param {'entrance'|'floor'|'apartment'} key
  */
 function fieldModel(key) {
     return computed({
@@ -42,12 +41,9 @@ function fieldModel(key) {
     });
 }
 
-const streetModel = fieldModel("street");
-const houseModel = fieldModel("house");
 const entranceModel = fieldModel("entrance");
 const floorModel = fieldModel("floor");
 const apartmentModel = fieldModel("apartment");
-const commentModel = fieldModel("comment");
 
 const hasCoordinates = computed(() => {
     const lat = toCoordOrNull(props.latitude);
@@ -68,16 +64,11 @@ const searchLabel = computed(() => {
     });
 });
 
-const suggestModel = computed({
-    get: () => {
-        if (hasCoordinates.value) {
-            return searchLabel.value;
-        }
-        return suggestDraft.value;
-    },
-    set: (value) => {
-        suggestDraft.value = String(value ?? "");
-    },
+const suggestModel = computed(() => {
+    if (hasCoordinates.value) {
+        return searchLabel.value;
+    }
+    return suggestDraft.value;
 });
 
 const coordsStatus = computed(() => {
@@ -101,7 +92,6 @@ function emitAddress(patch) {
         entrance: patch.entrance !== undefined ? String(patch.entrance ?? "") : props.entrance,
         floor: patch.floor !== undefined ? String(patch.floor ?? "") : props.floor,
         apartment: patch.apartment !== undefined ? String(patch.apartment ?? "") : props.apartment,
-        comment: patch.comment !== undefined ? String(patch.comment ?? "") : props.comment,
         latitude: patch.latitude === undefined ? props.latitude : patch.latitude,
         longitude: patch.longitude === undefined ? props.longitude : patch.longitude,
     });
@@ -111,17 +101,27 @@ function emitAddress(patch) {
  * @param {Record<string, string>} patch
  */
 function patchManual(patch) {
-    const keys = Object.keys(patch);
-    const clearsCoords = keys.some((key) => key === "street" || key === "house");
-    emitAddress({
-        ...patch,
-        ...(clearsCoords
-            ? {
-                  latitude: "",
-                  longitude: "",
-              }
-            : {}),
-    });
+    emitAddress(patch);
+}
+
+/**
+ * Ручной ввод в suggest без выбора hit — сбрасываем coords и street/house.
+ * @param {string} value
+ */
+function onSuggestInput(value) {
+    const next = String(value ?? "");
+    suggestDraft.value = next;
+    if (next.trim() === searchLabel.value.trim() && hasCoordinates.value) {
+        return;
+    }
+    if (hasCoordinates.value || props.street || props.house) {
+        emitAddress({
+            street: "",
+            house: "",
+            latitude: "",
+            longitude: "",
+        });
+    }
 }
 
 /**
@@ -132,9 +132,9 @@ function onSelectSuggestion(hit) {
     const payload = {
         street: address.street,
         house: address.house,
-        entrance: address.entrance || "",
-        floor: address.floor || "",
-        apartment: address.apartment || "",
+        entrance: address.entrance || props.entrance || "",
+        floor: address.floor || props.floor || "",
+        apartment: address.apartment || props.apartment || "",
         latitude: address.latitude === null ? "" : address.latitude,
         longitude: address.longitude === null ? "" : address.longitude,
     };
@@ -170,33 +170,29 @@ watch(
     <div class="space-y-3">
         <p v-if="branchCity" class="text-xs text-bo-muted">Город: {{ branchCity }}</p>
 
-        <AddressSuggestField
-            v-model="suggestModel"
-            :city="branchCity"
-            @select="onSelectSuggestion"
-        />
-
-        <div class="grid gap-3 sm:grid-cols-2">
-            <UiFormField label="Улица" required :error="streetError">
-                <UiInput v-model="streetModel" />
-            </UiFormField>
-            <UiFormField label="Дом" required :error="houseError">
-                <UiInput v-model="houseModel" />
-            </UiFormField>
-            <UiFormField label="Подъезд">
-                <UiInput v-model="entranceModel" />
-            </UiFormField>
-            <UiFormField label="Этаж">
-                <UiInput v-model="floorModel" />
-            </UiFormField>
-            <UiFormField label="Квартира">
-                <UiInput v-model="apartmentModel" />
-            </UiFormField>
+        <div>
+            <AddressSuggestField
+                :model-value="suggestModel"
+                :city="branchCity"
+                label="Адрес"
+                placeholder="Улица, дом"
+                @update:model-value="onSuggestInput"
+                @select="onSelectSuggestion"
+            />
+            <p v-if="addressError" class="mt-1 text-xs text-red-300">{{ addressError }}</p>
         </div>
 
-        <UiFormField label="Комментарий к адресу">
-            <UiInput v-model="commentModel" />
-        </UiFormField>
+        <div class="grid gap-3 sm:grid-cols-3">
+            <UiFormField label="Подъезд">
+                <UiInput v-model="entranceModel" placeholder="1" />
+            </UiFormField>
+            <UiFormField label="Этаж">
+                <UiInput v-model="floorModel" placeholder="3" />
+            </UiFormField>
+            <UiFormField label="Кв.">
+                <UiInput v-model="apartmentModel" placeholder="45" />
+            </UiFormField>
+        </div>
 
         <p class="text-xs text-bo-muted">
             {{ coordsStatus }}

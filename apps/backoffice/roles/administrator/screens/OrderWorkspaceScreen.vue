@@ -23,6 +23,7 @@ import OrderPackChecklist from "../components/order/OrderPackChecklist.vue";
 import OrderPaymentBlock from "../components/order/OrderPaymentBlock.vue";
 import OrderQuoteTotals from "../components/order/OrderQuoteTotals.vue";
 import OrderWorkspaceHeader from "../components/order/OrderWorkspaceHeader.vue";
+import OrderWorkspacePrint from "../components/order/OrderWorkspacePrint.vue";
 import { OrderNotesTrigger } from "../../../shell/modules/orderNotes/index.js";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
@@ -88,6 +89,8 @@ const ticket = ref(null);
 const giftModalOpen = ref(false);
 /** После выбора подарка на submit — продолжить create/save без mid-edit цикла. */
 const awaitingGiftSubmit = ref(false);
+/** @type {import('vue').Ref<'goods'|'fiscal'|null>} */
+const printMode = ref(null);
 const PICKUP_PAYMENT_OPTIONS = [
     { value: "cash", label: "Наличные" },
     { value: "card_courier", label: "Карта курьеру" },
@@ -162,8 +165,19 @@ const commands = computed(() => {
 
 const showPack = computed(() => mode.value === "edit" && sourceOrder.value?.status === "ready");
 const showNotesButton = computed(() => mode.value !== "create" && orderId.value != null);
+const showPrintActions = computed(() => mode.value !== "create" && sourceOrder.value != null);
 const showRepeat = computed(
     () => mode.value !== "create" && isClosedOrder(sourceOrder.value?.status),
+);
+
+/** Ошибка поля «Адрес» (street/house/coords/zone) — одно поле как на public. */
+const addressError = computed(
+    () => fieldErrors.street || fieldErrors.house || fieldErrors.address || "",
+);
+
+/** Геокод есть — quote может отдать итоговую доставку. */
+const deliveryReady = computed(
+    () => form.value.method === "courier" && form.value.lat !== "" && form.value.lng !== "",
 );
 
 /** Слот предзаказа: form или snapshot заказа. */
@@ -325,8 +339,7 @@ const addressZoneStatus = computed(() => {
         return quoteApi.loading ? "Проверяем зону…" : "";
     }
     if (quoteInZone.value === true) {
-        const zoneId = quote.value?.delivery?.zone_id;
-        return zoneId ? `В зоне доставки · ${zoneId}` : "В зоне доставки";
+        return "В зоне доставки";
     }
     if (quoteInZone.value === false) {
         return "Адрес вне зоны доставки";
@@ -462,7 +475,6 @@ async function onApplyClientAddress(address) {
         entrance: String(address.entrance ?? ""),
         floor: String(address.floor ?? ""),
         apartment: String(address.apartment ?? ""),
-        comment: String(address.comment ?? ""),
         latitude: lat === null ? "" : lat,
         longitude: lng === null ? "" : lng,
     });
@@ -505,9 +517,6 @@ function onAddressUpdate(address) {
     }
     if (address.apartment !== undefined) {
         form.value.apartment = address.apartment || "";
-    }
-    if (address.comment !== undefined) {
-        form.value.comment = address.comment || "";
     }
     if (address.latitude !== undefined) {
         form.value.lat =
@@ -709,7 +718,7 @@ async function commitOrderAfterGift() {
     const quoteCartLines = Array.isArray(fresh?.cart?.lines) ? fresh.cart.lines : [];
     const lines = mapQuoteLinesToUpdate(quoteCartLines);
     if (lines.length === 0) {
-        toast.error("Quote не вернул линии", { context: "orders" });
+        toast.error("Не удалось пересчитать состав заказа", { context: "orders" });
         return;
     }
 
@@ -742,7 +751,7 @@ async function commitOrderAfterGift() {
                 entrance: form.value.entrance.trim() || null,
                 floor: form.value.floor.trim() || null,
                 apartment: form.value.apartment.trim() || null,
-                comment: form.value.comment.trim() || null,
+                comment: null,
                 lat: form.value.lat === "" ? null : Number(form.value.lat),
                 lng: form.value.lng === "" ? null : Number(form.value.lng),
             },
@@ -761,6 +770,34 @@ async function commitOrderAfterGift() {
         suppressWatchers = false;
         scheduleQuote();
     });
+}
+
+/**
+ * @param {'goods'|'fiscal'} mode
+ */
+function printReceipt(mode) {
+    if (!sourceOrder.value) {
+        toast.error("Сохрани заказ перед печатью", { context: "orders" });
+        return;
+    }
+    printMode.value = mode;
+    const clear = () => {
+        printMode.value = null;
+        window.removeEventListener("afterprint", clear);
+    };
+    window.addEventListener("afterprint", clear);
+    requestAnimationFrame(() => {
+        window.print();
+        window.setTimeout(clear, 1000);
+    });
+}
+
+function printGoodsReceipt() {
+    printReceipt("goods");
+}
+
+function printFiscalReceipt() {
+    printReceipt("fiscal");
 }
 
 function goBack() {
@@ -1033,7 +1070,7 @@ onUnmounted(() => {
             @secondary="repeatOrder"
             @command="onCommand"
         >
-            <template v-if="showPack || showNotesButton" #actions>
+            <template v-if="showPack || showNotesButton || showPrintActions" #actions>
                 <OrderPackChecklist
                     v-if="showPack"
                     :lines="ticket?.lines ?? []"
@@ -1049,8 +1086,24 @@ onUnmounted(() => {
                     :initial-notes="initialNotes"
                     :notes-count="initialNotes.length"
                 />
+                <UiButton
+                    v-if="showPrintActions"
+                    class="!bg-white/10 !text-bo-fg"
+                    @click="printGoodsReceipt"
+                >
+                    Товарный чек
+                </UiButton>
+                <UiButton
+                    v-if="showPrintActions"
+                    class="!bg-white/10 !text-bo-fg"
+                    @click="printFiscalReceipt"
+                >
+                    Кассовый бланк
+                </UiButton>
             </template>
         </OrderWorkspaceHeader>
+
+        <OrderWorkspacePrint :mode="printMode" :order="sourceOrder" :branch="branch" />
 
         <p
             v-if="detailApi.loading && mode !== 'create' && !sourceOrder"
@@ -1083,12 +1136,10 @@ onUnmounted(() => {
                         :entrance="form.entrance"
                         :floor="form.floor"
                         :apartment="form.apartment"
-                        :comment="form.comment"
                         :latitude="form.lat"
                         :longitude="form.lng"
                         :branch-city="branchCity"
-                        :street-error="fieldErrors.street || ''"
-                        :house-error="fieldErrors.house || ''"
+                        :address-error="addressError"
                         :zone-status="addressZoneStatus"
                         :readonly="isReadonly"
                         @update:method="
@@ -1152,6 +1203,7 @@ onUnmounted(() => {
                             :grand-rubles="totals.grand"
                             :loading="quoteApi.loading"
                             :show-delivery="form.method === 'courier'"
+                            :delivery-ready="deliveryReady && quote != null"
                         />
                     </UiCard>
                 </div>

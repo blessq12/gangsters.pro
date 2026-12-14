@@ -338,7 +338,7 @@ function onComplementDecrement(row) {
                 <p class="pt-1 text-[11px] font-medium uppercase tracking-wide text-bo-muted">
                     Комплект
                     <span v-if="entitled > 0" class="normal-case tracking-normal">
-                        · до {{ entitled }} free на SKU
+                        · до {{ entitled }} бесплатно на товар
                     </span>
                 </p>
                 <div
@@ -351,9 +351,9 @@ function onComplementDecrement(row) {
                             {{ row.name }}
                         </div>
                         <div class="text-xs text-bo-muted">
-                            <template v-if="row.freeQty > 0">free × {{ row.freeQty }}</template>
+                            <template v-if="row.freeQty > 0">бесплатно × {{ row.freeQty }}</template>
                             <template v-if="row.freeQty > 0 && row.paidQty > 0"> · </template>
-                            <template v-if="row.paidQty > 0">paid × {{ row.paidQty }}</template>
+                            <template v-if="row.paidQty > 0">платно × {{ row.paidQty }}</template>
                             <template v-if="row.quantity === 0">0 ₽</template>
                         </div>
                     </div>

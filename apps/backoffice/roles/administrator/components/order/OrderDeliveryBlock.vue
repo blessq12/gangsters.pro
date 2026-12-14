@@ -9,12 +9,10 @@ defineProps({
     entrance: { type: String, default: "" },
     floor: { type: String, default: "" },
     apartment: { type: String, default: "" },
-    comment: { type: String, default: "" },
     latitude: { type: [String, Number], default: "" },
     longitude: { type: [String, Number], default: "" },
     branchCity: { type: String, default: "" },
-    streetError: { type: String, default: "" },
-    houseError: { type: String, default: "" },
+    addressError: { type: String, default: "" },
     zoneStatus: { type: String, default: "" },
     readonly: { type: Boolean, default: false },
 });
@@ -43,12 +41,9 @@ function onAddressUpdate(patch) {
                     {{ [street, house].filter(Boolean).join(", ") || "—" }}
                 </p>
                 <p v-if="apartment || entrance || floor" class="text-bo-muted">
-                    <template v-if="entrance">под. {{ entrance }}</template>
-                    <template v-if="floor">эт. {{ floor }}</template>
+                    <template v-if="entrance">под. {{ entrance }} </template>
+                    <template v-if="floor">эт. {{ floor }} </template>
                     <template v-if="apartment">кв. {{ apartment }}</template>
-                </p>
-                <p v-if="comment" class="text-bo-muted">
-                    {{ comment }}
                 </p>
             </template>
         </div>
@@ -87,12 +82,10 @@ function onAddressUpdate(patch) {
                 :entrance="entrance"
                 :floor="floor"
                 :apartment="apartment"
-                :comment="comment"
                 :latitude="latitude"
                 :longitude="longitude"
                 :branch-city="branchCity"
-                :street-error="streetError"
-                :house-error="houseError"
+                :address-error="addressError"
                 :zone-status="zoneStatus"
                 @update="onAddressUpdate"
             />

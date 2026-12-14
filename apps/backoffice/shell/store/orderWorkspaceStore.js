@@ -395,7 +395,7 @@ export const useOrderWorkspaceStore = defineStore("order-workspace", {
                     ? String(item.size_code).trim()
                     : null;
             if (kind === "product" && item.has_sizes && !sizeCode) {
-                throw new Error("Для товара с размерами нужен size_code.");
+                throw new Error("Для товара с размерами нужен размер.");
             }
             const key =
                 kind === "product" && sizeCode
@@ -557,7 +557,8 @@ export const useOrderWorkspaceStore = defineStore("order-workspace", {
                     entrance: this.form.entrance.trim() || null,
                     floor: this.form.floor.trim() || null,
                     apartment: this.form.apartment.trim() || null,
-                    comment: this.form.comment.trim() || null,
+                    // Workspace не пишет comment к адресу (паритет public → OrderNote).
+                    comment: null,
                     lat: this.form.lat === "" ? null : Number(this.form.lat),
                     lng: this.form.lng === "" ? null : Number(this.form.lng),
                 };
