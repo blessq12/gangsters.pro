@@ -25,6 +25,7 @@ import OrderQuoteTotals from "../components/order/OrderQuoteTotals.vue";
 import OrderWorkspaceHeader from "../components/order/OrderWorkspaceHeader.vue";
 import OrderWorkspacePrint from "../components/order/OrderWorkspacePrint.vue";
 import { OrderNotesTrigger } from "../../../shell/modules/orderNotes/index.js";
+import ShellIcon from "../../../shell/components/ShellIcon.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
 import UiConfirmDialog from "../../../shell/components/ui/UiConfirmDialog.vue";
@@ -91,6 +92,8 @@ const giftModalOpen = ref(false);
 const awaitingGiftSubmit = ref(false);
 /** @type {import('vue').Ref<'goods'|'fiscal'|null>} */
 const printMode = ref(null);
+const printMenuOpen = ref(false);
+const printMenuRoot = ref(/** @type {HTMLElement|null} */ (null));
 const PICKUP_PAYMENT_OPTIONS = [
     { value: "cash", label: "Наличные" },
     { value: "card_courier", label: "Карта курьеру" },
@@ -776,6 +779,7 @@ async function commitOrderAfterGift() {
  * @param {'goods'|'fiscal'} mode
  */
 function printReceipt(mode) {
+    printMenuOpen.value = false;
     if (!sourceOrder.value) {
         toast.error("Сохрани заказ перед печатью", { context: "orders" });
         return;
@@ -792,12 +796,25 @@ function printReceipt(mode) {
     });
 }
 
-function printGoodsReceipt() {
-    printReceipt("goods");
+function togglePrintMenu() {
+    printMenuOpen.value = !printMenuOpen.value;
 }
 
-function printFiscalReceipt() {
-    printReceipt("fiscal");
+/**
+ * @param {MouseEvent} event
+ */
+function onPrintMenuDocumentClick(event) {
+    if (!printMenuOpen.value) {
+        return;
+    }
+    const target = event.target;
+    if (!(target instanceof Node)) {
+        return;
+    }
+    if (printMenuRoot.value?.contains(target)) {
+        return;
+    }
+    printMenuOpen.value = false;
 }
 
 function goBack() {
@@ -1038,12 +1055,14 @@ onMounted(() => {
     slaTickTimer = setInterval(() => {
         nowTick.value = Date.now();
     }, SLA_TICK_MS);
+    document.addEventListener("click", onPrintMenuDocumentClick);
 });
 onUnmounted(() => {
     if (slaTickTimer) {
         clearInterval(slaTickTimer);
         slaTickTimer = null;
     }
+    document.removeEventListener("click", onPrintMenuDocumentClick);
 });
 </script>
 
@@ -1086,20 +1105,41 @@ onUnmounted(() => {
                     :initial-notes="initialNotes"
                     :notes-count="initialNotes.length"
                 />
-                <UiButton
-                    v-if="showPrintActions"
-                    class="!bg-white/10 !text-bo-fg"
-                    @click="printGoodsReceipt"
-                >
-                    Товарный чек
-                </UiButton>
-                <UiButton
-                    v-if="showPrintActions"
-                    class="!bg-white/10 !text-bo-fg"
-                    @click="printFiscalReceipt"
-                >
-                    Кассовый бланк
-                </UiButton>
+                <div v-if="showPrintActions" ref="printMenuRoot" class="relative">
+                    <button
+                        type="button"
+                        class="inline-flex h-11 w-11 items-center justify-center border border-bo-border bg-white/10 text-bo-fg hover:bg-white/[0.08]"
+                        :aria-expanded="printMenuOpen"
+                        aria-haspopup="menu"
+                        aria-label="Печать"
+                        @click.stop="togglePrintMenu"
+                    >
+                        <ShellIcon name="printer" class="h-5 w-5" />
+                    </button>
+                    <div
+                        v-if="printMenuOpen"
+                        class="absolute right-0 z-40 mt-2 w-52 border border-bo-border bg-bo-elevated py-1 shadow-bo-lg"
+                        role="menu"
+                        @click.stop
+                    >
+                        <button
+                            type="button"
+                            class="block w-full px-3 py-2.5 text-left text-sm text-bo-fg hover:bg-white/[0.06]"
+                            role="menuitem"
+                            @click="printReceipt('goods')"
+                        >
+                            Товарный чек
+                        </button>
+                        <button
+                            type="button"
+                            class="block w-full px-3 py-2.5 text-left text-sm text-bo-fg hover:bg-white/[0.06]"
+                            role="menuitem"
+                            @click="printReceipt('fiscal')"
+                        >
+                            Кассовый бланк
+                        </button>
+                    </div>
+                </div>
             </template>
         </OrderWorkspaceHeader>
 

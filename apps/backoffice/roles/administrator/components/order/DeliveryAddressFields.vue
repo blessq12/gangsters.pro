@@ -194,15 +194,15 @@ watch(
             </UiFormField>
         </div>
 
-        <p class="text-xs text-bo-muted">
-            {{ coordsStatus }}
-        </p>
-        <p
-            v-if="zoneStatus"
-            class="text-xs"
-            :class="zoneStatus.includes('вне') ? 'text-red-300' : 'text-bo-muted'"
-        >
-            {{ zoneStatus }}
-        </p>
+        <div class="flex items-center justify-between gap-3 text-xs">
+            <span class="min-w-0 truncate text-bo-muted">{{ coordsStatus }}</span>
+            <span
+                v-if="zoneStatus"
+                class="shrink-0 text-right"
+                :class="zoneStatus.includes('вне') ? 'text-red-300' : 'text-bo-muted'"
+            >
+                {{ zoneStatus }}
+            </span>
+        </div>
     </div>
 </template>

@@ -343,6 +343,18 @@ function formatOrderDate(value) {
         return String(value);
     }
 }
+
+/**
+ * @param {{ name?: string, quantity?: number, line_type?: string }} line
+ */
+function lineTitle(line) {
+    const name = String(line?.name || "").trim() || "Позиция";
+    const qty = Math.max(1, Number(line?.quantity) || 1);
+    const type = String(line?.line_type || "regular");
+    const suffix =
+        type === "gift" ? " · подарок" : type === "complement" ? " · комплект" : type === "set" ? " · набор" : "";
+    return `${name} × ${qty}${suffix}`;
+}
 </script>
 
 <template>
@@ -480,7 +492,7 @@ function formatOrderDate(value) {
                             <li v-for="order in orders" :key="String(order.id)" class="min-w-0">
                                 <button
                                     type="button"
-                                    class="flex w-full min-w-0 flex-col gap-1 overflow-hidden border border-bo-border bg-black/20 px-3 py-2 text-left text-sm transition-colors hover:border-bo-accent hover:bg-white/[0.04] disabled:opacity-50"
+                                    class="flex w-full min-w-0 flex-col gap-1.5 overflow-hidden border border-bo-border bg-black/20 px-3 py-2 text-left text-sm transition-colors hover:border-bo-accent hover:bg-white/[0.04] disabled:opacity-50"
                                     :disabled="orderApi.loading"
                                     @click="onPickOrder(order)"
                                 >
@@ -499,6 +511,20 @@ function formatOrderDate(value) {
                                         }}</span>
                                         <span class="shrink-0">{{ order.total }}</span>
                                     </span>
+                                    <ul
+                                        v-if="order.lines?.length"
+                                        class="min-w-0 space-y-0.5 border-t border-bo-border/60 pt-1.5 text-xs text-bo-muted"
+                                    >
+                                        <li
+                                            v-for="(line, idx) in order.lines"
+                                            :key="`${order.id}-${idx}`"
+                                            class="truncate"
+                                            :title="lineTitle(line)"
+                                        >
+                                            {{ lineTitle(line) }}
+                                        </li>
+                                    </ul>
+                                    <p v-else class="text-xs text-bo-muted">Без позиций</p>
                                 </button>
                             </li>
                         </ul>

@@ -42,6 +42,31 @@ defineEmits(["back", "primary", "secondary", "command"]);
                 {{ title }}
             </h1>
             <UiBadge v-if="statusLabel" :variant="statusVariant" :text="statusLabel" />
+            <span
+                v-if="preorderLabel || preorderTime || preorderRemaining"
+                class="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5"
+            >
+                <UiBadge v-if="preorderLabel" variant="warning" :text="preorderLabel" />
+                <span
+                    v-if="preorderTime || preorderRemaining"
+                    class="inline-flex flex-wrap items-baseline gap-x-1 text-sm tabular-nums text-bo-fg"
+                >
+                    <span v-if="preorderTime" class="font-medium">{{ preorderTime }}</span>
+                    <span
+                        v-if="preorderTime && preorderRemaining"
+                        class="text-bo-muted"
+                        aria-hidden="true"
+                        >·</span
+                    >
+                    <span
+                        v-if="preorderRemaining"
+                        class="text-xs"
+                        :class="preorderOverdue ? 'text-red-300' : 'text-bo-muted'"
+                    >
+                        {{ preorderRemaining }}
+                    </span>
+                </span>
+            </span>
             <SlaCountdownChip
                 v-if="orderSlaText"
                 :text="orderSlaText"
@@ -49,26 +74,6 @@ defineEmits(["back", "primary", "secondary", "command"]);
                 size="lg"
                 title="Осталось по заказу"
             />
-            <UiBadge v-if="preorderLabel" variant="warning" :text="preorderLabel" />
-            <span
-                v-if="preorderTime || preorderRemaining"
-                class="inline-flex flex-wrap items-baseline gap-x-1 text-sm tabular-nums text-bo-fg"
-            >
-                <span v-if="preorderTime" class="font-medium">{{ preorderTime }}</span>
-                <span
-                    v-if="preorderTime && preorderRemaining"
-                    class="text-bo-muted"
-                    aria-hidden="true"
-                    >·</span
-                >
-                <span
-                    v-if="preorderRemaining"
-                    class="text-xs"
-                    :class="preorderOverdue ? 'text-red-300' : 'text-bo-muted'"
-                >
-                    {{ preorderRemaining }}
-                </span>
-            </span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <slot name="actions" />
