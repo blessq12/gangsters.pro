@@ -1,7 +1,5 @@
 <?php
 
-use App\Domain\Supporting\Catalog\SystemTagCodes;
-use App\Infrastructure\Catalog\Support\SystemCatalogTags;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -13,11 +11,21 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
+    private const TAG_ROLL = 'roll';
+
+    private const TAG_HOT = 'hot';
+
+    private const TAG_COMPLEMENT_POOL = 'complement_pool';
+
+    private const TAG_GIFT_POOL = 'gift_pool';
+
+    private const TAG_ACCOMPANYING_POOL = 'accompanying_pool';
+
     /** @var array<string, string> роль категории → тег пула */
     private const ROLE_TO_POOL = [
-        'complement' => SystemTagCodes::COMPLEMENT_POOL,
-        'gift' => SystemTagCodes::GIFT_POOL,
-        'accompanying' => SystemTagCodes::ACCOMPANYING_POOL,
+        'complement' => self::TAG_COMPLEMENT_POOL,
+        'gift' => self::TAG_GIFT_POOL,
+        'accompanying' => self::TAG_ACCOMPANYING_POOL,
     ];
 
     public function up(): void
@@ -35,17 +43,17 @@ return new class extends Migration
             });
         }
 
-        $tagIds = SystemCatalogTags::ensure();
+        $tagIds = $this->ensureSystemTags();
 
         if (Schema::hasColumn('CAT_items', 'is_roll')) {
-            SystemCatalogTags::assign(
-                $tagIds[SystemTagCodes::ROLL],
+            $this->assignProductTag(
+                $tagIds[self::TAG_ROLL],
                 $this->pluckIds(DB::table('CAT_items')->where('is_roll', true)),
             );
         }
         if (Schema::hasColumn('CAT_items', 'is_hot')) {
-            SystemCatalogTags::assign(
-                $tagIds[SystemTagCodes::HOT],
+            $this->assignProductTag(
+                $tagIds[self::TAG_HOT],
                 $this->pluckIds(DB::table('CAT_items')->where('is_hot', true)),
             );
         }
@@ -64,7 +72,7 @@ return new class extends Migration
                     ->pluck('entry_id')
                     ->map(static fn (mixed $id): int => (int) $id)
                     ->all();
-                SystemCatalogTags::assign($tagIds[$poolCode], $productIds);
+                $this->assignProductTag($tagIds[$poolCode], $productIds);
             }
         }
 
@@ -103,10 +111,10 @@ return new class extends Migration
 
         if (Schema::hasTable('CAT_product_tags')) {
             DB::table('CAT_items')
-                ->whereIn('id', $this->productIdsWithTag(SystemTagCodes::ROLL))
+                ->whereIn('id', $this->productIdsWithTag(self::TAG_ROLL))
                 ->update(['is_roll' => true]);
             DB::table('CAT_items')
-                ->whereIn('id', $this->productIdsWithTag(SystemTagCodes::HOT))
+                ->whereIn('id', $this->productIdsWithTag(self::TAG_HOT))
                 ->update(['is_hot' => true]);
         }
 
@@ -128,9 +136,9 @@ return new class extends Migration
             if ($toTags) {
                 $units = (int) ($complement['units_per_set'] ?? $complement['rolls_per_set'] ?? 1);
                 unset($complement['rolls_per_set']);
-                $complement['trigger_tag'] = (string) ($complement['trigger_tag'] ?? SystemTagCodes::ROLL);
+                $complement['trigger_tag'] = (string) ($complement['trigger_tag'] ?? self::TAG_ROLL);
                 $complement['units_per_set'] = max(1, $units);
-                $complement['offer_tag'] = (string) ($complement['offer_tag'] ?? SystemTagCodes::COMPLEMENT_POOL);
+                $complement['offer_tag'] = (string) ($complement['offer_tag'] ?? self::TAG_COMPLEMENT_POOL);
             } else {
                 $units = (int) ($complement['units_per_set'] ?? $complement['rolls_per_set'] ?? 1);
                 unset($complement['trigger_tag'], $complement['units_per_set'], $complement['offer_tag']);
@@ -143,7 +151,7 @@ return new class extends Migration
                     continue;
                 }
                 if ($toTags) {
-                    $rule['offer_tag'] = (string) ($rule['offer_tag'] ?? SystemTagCodes::GIFT_POOL);
+                    $rule['offer_tag'] = (string) ($rule['offer_tag'] ?? self::TAG_GIFT_POOL);
                 } else {
                     unset($rule['offer_tag']);
                 }
@@ -193,5 +201,59 @@ return new class extends Migration
         return $query->pluck('id')
             ->map(static fn (mixed $id): int => (int) $id)
             ->all();
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function ensureSystemTags(): array
+    {
+        $definitions = [
+            self::TAG_ROLL => ['label' => 'Ролл', 'color' => 'emerald', 'sort_order' => 10],
+            self::TAG_HOT => ['label' => 'Горячее', 'color' => 'rose', 'sort_order' => 20],
+            self::TAG_COMPLEMENT_POOL => ['label' => 'Доп. к заказу', 'color' => 'sky', 'sort_order' => 30],
+            self::TAG_GIFT_POOL => ['label' => 'Подарок', 'color' => 'amber', 'sort_order' => 40],
+            self::TAG_ACCOMPANYING_POOL => ['label' => 'Сопутствующее', 'color' => 'violet', 'sort_order' => 50],
+        ];
+
+        $ids = [];
+        foreach ($definitions as $code => $definition) {
+            $existingId = DB::table('CAT_tags')->where('code', $code)->value('id');
+            if ($existingId !== null) {
+                $ids[$code] = (int) $existingId;
+
+                continue;
+            }
+
+            $ids[$code] = (int) DB::table('CAT_tags')->insertGetId([
+                'code' => $code,
+                'label' => $definition['label'],
+                'color' => $definition['color'],
+                'is_active' => true,
+                'sort_order' => $definition['sort_order'],
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return $ids;
+    }
+
+    /**
+     * @param  list<int>  $productIds
+     */
+    private function assignProductTag(int $tagId, array $productIds): void
+    {
+        $rows = [];
+        foreach (array_unique($productIds) as $productId) {
+            $productId = (int) $productId;
+            if ($productId > 0) {
+                $rows[] = ['product_id' => $productId, 'tag_id' => $tagId];
+            }
+        }
+
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DB::table('CAT_product_tags')->insertOrIgnore($chunk);
+        }
     }
 };

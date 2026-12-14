@@ -9,9 +9,9 @@ use App\Application\Catalog\Command\DeleteProductUseCase;
 use App\Application\Catalog\Command\ReplaceProductRelationsUseCase;
 use App\Application\Catalog\Command\SaveItemPriceUseCase;
 use App\Application\Catalog\Command\SaveProductUseCase;
-use App\Application\Catalog\Command\ToggleProductTagUseCase;
 use App\Application\Catalog\Command\UpdateCatalogItemImageUseCase;
 use App\Application\Catalog\Command\UpdateProductActiveUseCase;
+use App\Application\Catalog\Command\UpdateProductFlagsUseCase;
 use App\Application\Catalog\DTO\SaveProductDto;
 use App\Application\Catalog\DTO\UpdateProductActiveDto;
 use App\Application\Catalog\Query\GetAdminCatalogUseCase;
@@ -92,24 +92,32 @@ final class CatalogController extends Controller
         }
     }
 
-    public function toggleProductTag(
+    public function updateProductFlags(
         Request $request,
         int $id,
-        ToggleProductTagUseCase $useCase,
+        UpdateProductFlagsUseCase $useCase,
     ): JsonResponse {
         $validated = $request->validate([
-            'tag_id' => ['required', 'integer', 'min:1'],
-            'enabled' => ['required', 'boolean'],
+            'is_roll' => ['required', 'boolean'],
+            'is_hot' => ['required', 'boolean'],
+            'is_complement' => ['required', 'boolean'],
+            'is_gift' => ['required', 'boolean'],
+            'is_accompanying' => ['required', 'boolean'],
+            'is_on_vitrine' => ['required', 'boolean'],
         ]);
 
         try {
             return response()->json($useCase->execute(
                 productId: $id,
-                tagId: (int) $validated['tag_id'],
-                enabled: (bool) $validated['enabled'],
+                isRoll: (bool) $validated['is_roll'],
+                isHot: (bool) $validated['is_hot'],
+                isComplement: (bool) $validated['is_complement'],
+                isGift: (bool) $validated['is_gift'],
+                isAccompanying: (bool) $validated['is_accompanying'],
+                isOnVitrine: (bool) $validated['is_on_vitrine'],
             ));
         } catch (InvalidArgumentException $exception) {
-            $status = str_contains($exception->getMessage(), 'не найден') ? 404 : 422;
+            $status = $exception->getMessage() === 'Товар не найден.' ? 404 : 422;
 
             return response()->json(['message' => $exception->getMessage()], $status);
         }
@@ -404,15 +412,6 @@ final class CatalogController extends Controller
             }
         }
 
-        $tagIds = [];
-        if (isset($payload['tag_ids']) && is_array($payload['tag_ids'])) {
-            foreach ($payload['tag_ids'] as $tagId) {
-                if (is_numeric($tagId) && (int) $tagId > 0) {
-                    $tagIds[(int) $tagId] = (int) $tagId;
-                }
-            }
-        }
-
         try {
             $result = $useCase->execute(new SaveProductDto(
                 id: $id,
@@ -431,7 +430,12 @@ final class CatalogController extends Controller
                 techCardLines: $techCardLines,
                 sizeGrid: $sizeGrid,
                 techCards: $techCards,
-                tagIds: array_values($tagIds),
+                isRoll: $this->payloadBool($payload, 'is_roll'),
+                isHot: $this->payloadBool($payload, 'is_hot'),
+                isComplement: $this->payloadBool($payload, 'is_complement'),
+                isGift: $this->payloadBool($payload, 'is_gift'),
+                isAccompanying: $this->payloadBool($payload, 'is_accompanying'),
+                isOnVitrine: $this->payloadBool($payload, 'is_on_vitrine'),
             ));
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
@@ -473,5 +477,17 @@ final class CatalogController extends Controller
         }
 
         return array_values($decoded);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function payloadBool(array $payload, string $key): bool
+    {
+        if (! array_key_exists($key, $payload)) {
+            return false;
+        }
+
+        return filter_var($payload[$key], FILTER_VALIDATE_BOOLEAN);
     }
 }

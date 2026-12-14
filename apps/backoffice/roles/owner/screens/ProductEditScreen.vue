@@ -2,14 +2,15 @@
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
+    deleteItemPrice,
+    getItemPrices,
     getProduct,
-    listCatalogTags,
     replaceProductRelations,
+    saveItemPrice,
     storeProduct,
     updateProduct,
 } from "../../../api/catalog.js";
 import { listIngredients } from "../../../api/warehouse.js";
-import { isSystemEligibilityCode } from "../../../shell/menu/eligibilityTags.js";
 import CatalogProductImagesDraft from "../components/catalog/CatalogProductImagesDraft.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
@@ -50,20 +51,24 @@ const sizeGrid = ref([]);
 const techCardsBySize = ref({});
 const selectedSizeCode = ref("");
 const addIngredientId = ref("");
-/** @type {import('vue').Ref<Array<{ id: number, code: string, label: string, color: string }>>} */
-const catalogTags = ref([]);
-/** @type {import('vue').Ref<number[]>} */
-const selectedTagIds = ref([]);
 /** @type {import('vue').Ref<Array<{ id: number, name: string }>>} */
 const allProducts = ref([]);
 /** @type {import('vue').Ref<number[]>} */
 const relatedProductIds = ref([]);
 const addRelatedId = ref("");
+/** @type {import('vue').Ref<Array<{ sizeCode: string|null, label: string, isAvailable: boolean, priceRubles: string }>>} */
+const priceRows = ref([]);
 const fieldErrors = reactive({});
 const form = reactive({
     name: "",
     weight: "",
     isActive: true,
+    isOnVitrine: false,
+    isRoll: false,
+    isHot: false,
+    isComplement: false,
+    isGift: false,
+    isAccompanying: false,
     description: "",
     ingredients: [],
     calories: "",
@@ -193,14 +198,18 @@ function applyDetail(payload) {
     }
     techCardsBySize.value = bySize;
     selectedSizeCode.value = sizeGrid.value[0]?.code ?? "";
-    selectedTagIds.value = Array.isArray(payload?.tag_ids)
-        ? payload.tag_ids.map(Number).filter((id) => id > 0)
-        : [];
+    form.isOnVitrine = Boolean(payload?.is_on_vitrine);
+    form.isRoll = Boolean(payload?.is_roll);
+    form.isHot = Boolean(payload?.is_hot);
+    form.isComplement = Boolean(payload?.is_complement);
+    form.isGift = Boolean(payload?.is_gift);
+    form.isAccompanying = Boolean(payload?.is_accompanying);
     relatedProductIds.value = Array.isArray(payload?.related_product_ids)
         ? payload.related_product_ids.map(Number).filter((id) => id > 0)
         : [];
     addIngredientId.value = "";
     addRelatedId.value = "";
+    syncPriceRowsFromGrid([]);
 }
 
 const relatedOptions = computed(() => {
@@ -238,24 +247,66 @@ async function loadWarehouseIngredients() {
     warehouseIngredients.value = Array.isArray(payload?.items) ? payload.items : [];
 }
 
+function kopecksToRubles(kopecks) {
+    return String(Number(kopecks ?? 0) / 100);
+}
+
+function rublesToKopecks(value) {
+    const text = String(value ?? "")
+        .trim()
+        .replace(",", ".");
+    if (text === "" || Number.isNaN(Number(text)) || Number(text) < 0) {
+        return null;
+    }
+    return Math.round(Number(text) * 100);
+}
+
+/**
+ * @param {Array<Record<string, unknown>>} entries
+ */
+function syncPriceRowsFromGrid(entries) {
+    const grid = sizeGrid.value.filter((row) => row?.is_active !== false);
+    if (grid.length === 0) {
+        const entry = entries.find((row) => row.size_code == null || String(row.size_code) === "");
+        priceRows.value = [
+            {
+                sizeCode: null,
+                label: "Цена",
+                isAvailable: entry ? Boolean(entry.is_available) : false,
+                priceRubles: entry ? kopecksToRubles(entry.price_kopecks) : "",
+            },
+        ];
+        return;
+    }
+    priceRows.value = grid.map((size) => {
+        const code = String(size.code);
+        const entry = entries.find((row) => String(row.size_code ?? "") === code);
+        return {
+            sizeCode: code,
+            label: String(size.label || code),
+            isAvailable: entry ? Boolean(entry.is_available) : false,
+            priceRubles: entry ? kopecksToRubles(entry.price_kopecks) : "",
+        };
+    });
+}
+
 async function loadDictionaries() {
-    const [ingredientsPayload, tagsPayload, products] = await Promise.all([
+    const [ingredientsPayload, products] = await Promise.all([
         listIngredients({ offset: 0, limit: 500 }),
-        listCatalogTags(),
         fetchAllProducts(),
     ]);
     warehouseIngredients.value = Array.isArray(ingredientsPayload?.items)
         ? ingredientsPayload.items
         : [];
-    catalogTags.value = Array.isArray(tagsPayload?.items) ? tagsPayload.items : [];
     allProducts.value = products;
 }
 
-function toggleTag(id) {
-    const num = Number(id);
-    selectedTagIds.value = selectedTagIds.value.includes(num)
-        ? selectedTagIds.value.filter((value) => value !== num)
-        : [...selectedTagIds.value, num];
+async function loadPricesForProduct(id) {
+    const payload = await getItemPrices();
+    const entries = (Array.isArray(payload?.items) ? payload.items : []).filter(
+        (row) => Number(row.catalog_item_id) === Number(id),
+    );
+    syncPriceRowsFromGrid(entries);
 }
 
 async function load() {
@@ -274,11 +325,33 @@ async function load() {
             Promise.all([getProduct(productId.value), loadDictionaries()]),
         );
         applyDetail(payload);
+        await loadPricesForProduct(productId.value);
     } catch (err) {
         toast.error(err instanceof Error ? err.message : "Не удалось загрузить товар");
         router.push({
             name: "owner-catalog",
             query: { section: "products" },
+        });
+    }
+}
+
+/**
+ * @param {number} id
+ */
+async function syncPrices(id) {
+    for (const row of priceRows.value) {
+        const priceKopecks = rublesToKopecks(row.priceRubles);
+        if (priceKopecks === null) {
+            if (!row.isAvailable && row.priceRubles === "") {
+                await deleteItemPrice(id, { size_code: row.sizeCode });
+                continue;
+            }
+            throw new Error(`Укажи цену для «${row.label}»`);
+        }
+        await saveItemPrice(id, {
+            is_available: Boolean(row.isAvailable),
+            price_kopecks: priceKopecks,
+            size_code: row.sizeCode,
         });
     }
 }
@@ -422,7 +495,12 @@ function buildPayload() {
                       })),
                   },
               ],
-        tag_ids: [...selectedTagIds.value],
+        is_roll: Boolean(form.isRoll),
+        is_hot: Boolean(form.isHot),
+        is_complement: Boolean(form.isComplement),
+        is_gift: Boolean(form.isGift),
+        is_accompanying: Boolean(form.isAccompanying),
+        is_on_vitrine: Boolean(form.isOnVitrine),
     };
 }
 
@@ -472,6 +550,7 @@ async function save() {
                 await replaceProductRelations(id, {
                     related_product_ids: [...relatedProductIds.value],
                 });
+                await syncPrices(id);
             }
             return saved;
         });
@@ -487,6 +566,15 @@ async function save() {
 }
 
 watch(() => route.params.id, load);
+watch(
+    sizeGrid,
+    () => {
+        if (isNew.value) {
+            syncPriceRowsFromGrid([]);
+        }
+    },
+    { deep: true },
+);
 onMounted(load);
 </script>
 
@@ -546,37 +634,47 @@ onMounted(load);
                 </UiFormField>
             </UiCard>
 
-            <UiCard title="Теги">
+            <UiCard title="Свойства">
                 <p class="mb-3 text-sm text-bo-muted">
-                    Системные: roll / hot — ролл и горячее; complement_pool / gift_pool /
-                    accompanying_pool — пулы офферов. Остальные — словарь.
+                    Флаги товара: витрина, кухня и пулы офферов. Словаря тегов больше нет.
                 </p>
-                <div class="flex flex-wrap gap-2">
-                    <button
-                        v-for="tag in catalogTags"
-                        :key="tag.id"
-                        type="button"
-                        class="inline-flex items-center gap-2 border px-3 py-2 text-sm"
-                        :class="
-                            selectedTagIds.includes(Number(tag.id))
-                                ? 'border-bo-accent bg-bo-accent/15 text-bo-fg'
-                                : 'border-bo-border text-bo-muted'
-                        "
-                        @click="toggleTag(tag.id)"
-                    >
-                        <span
-                            class="inline-block h-3 w-3 border border-bo-border"
-                            :style="{ backgroundColor: tag.color }"
-                        />
-                        {{ tag.label }}
-                        <span
-                            v-if="isSystemEligibilityCode(tag.code)"
-                            class="text-[10px] uppercase text-amber-300"
-                        >
-                            system
-                        </span>
-                    </button>
+                <div class="flex flex-wrap gap-4">
+                    <UiToggle v-model="form.isOnVitrine" label-on="На витрине" label-off="Скрыт" />
+                    <UiToggle v-model="form.isRoll" label-on="Ролл" label-off="Не ролл" />
+                    <UiToggle v-model="form.isHot" label-on="Горячее" label-off="Холодное" />
+                    <UiToggle
+                        v-model="form.isComplement"
+                        label-on="Комплектное"
+                        label-off="Не комплект"
+                    />
+                    <UiToggle v-model="form.isGift" label-on="Подарок" label-off="Не подарок" />
+                    <UiToggle
+                        v-model="form.isAccompanying"
+                        label-on="Сопутствующее"
+                        label-off="Не сопутств."
+                    />
                 </div>
+            </UiCard>
+
+            <UiCard title="Цены">
+                <p class="mb-3 text-sm text-bo-muted">
+                    Цена и доступность только здесь. Пустая цена + выкл — позиция убирается.
+                </p>
+                <ul class="divide-y divide-bo-border border border-bo-border">
+                    <li
+                        v-for="row in priceRows"
+                        :key="String(row.sizeCode ?? 'legacy')"
+                        class="grid gap-2 px-3 py-2.5 sm:grid-cols-3"
+                    >
+                        <div class="text-sm text-bo-fg">{{ row.label }}</div>
+                        <UiInput v-model="row.priceRubles" type="number" placeholder="₽" />
+                        <UiToggle
+                            v-model="row.isAvailable"
+                            label-on="В продаже"
+                            label-off="Скрыта"
+                        />
+                    </li>
+                </ul>
             </UiCard>
 
             <UiCard title="Размеры порций">
@@ -619,8 +717,8 @@ onMounted(load);
 
             <UiCard title="Связанные товары">
                 <p class="mb-3 text-sm text-bo-muted">
-                    Направленные связи A→B (например закуска → соус). Не путать с пулом
-                    accompanying_pool.
+                    Направленные связи A→B (например закуска → соус). Не путать с флагом
+                    «сопутствующее».
                 </p>
                 <ul
                     v-if="relatedRows.length > 0"

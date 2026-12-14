@@ -87,7 +87,7 @@ final class CloneDataFromDatabaseCommand extends Command
                 $this->line('→ catalog…');
                 $stats = $catalogCloner->clone($source, $branchId);
                 $this->info(sprintf(
-                    '  товары=%d, картинки=%d, меню=%d, категории=%d, связи=%d, сеты=%d, линии_сетов=%d, теги=%d, теги_связей=%d',
+                    '  товары=%d, картинки=%d, меню=%d, категории=%d, связи=%d, сеты=%d, линии_сетов=%d',
                     $stats['products'],
                     $stats['images'],
                     $stats['menu_items'],
@@ -95,8 +95,6 @@ final class CloneDataFromDatabaseCommand extends Command
                     $stats['category_items'],
                     $stats['sets'],
                     $stats['set_lines'],
-                    $stats['tags'],
-                    $stats['entry_tags'],
                 ));
             }
 

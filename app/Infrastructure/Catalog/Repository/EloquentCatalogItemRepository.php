@@ -3,6 +3,7 @@
 namespace App\Infrastructure\Catalog\Repository;
 
 use App\Domain\Supporting\Catalog\Entity\Product;
+use App\Domain\Supporting\Catalog\ProductFlagCodes;
 use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\Port\CatalogImageStorage;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
@@ -269,6 +270,22 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
         }
     }
 
+    public function listProductIdsByFlagCode(string $code): array
+    {
+        $column = ProductFlagCodes::column($code);
+        if ($column === null) {
+            return [];
+        }
+
+        return CatalogItemModel::query()
+            ->where($column, true)
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->values()
+            ->all();
+    }
+
     public function deleteProduct(int $id): void
     {
         $product = $this->findProductById($id);
@@ -309,6 +326,12 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
             'description' => $payload['description'],
             'weight' => $payload['weight'],
             'archived_at' => $archivedAt,
+            'is_roll' => $payload['is_roll'],
+            'is_hot' => $payload['is_hot'],
+            'is_complement' => $payload['is_complement'],
+            'is_gift' => $payload['is_gift'],
+            'is_accompanying' => $payload['is_accompanying'],
+            'is_on_vitrine' => $payload['is_on_vitrine'],
         ]);
 
         if ($payload['sku'] !== null) {

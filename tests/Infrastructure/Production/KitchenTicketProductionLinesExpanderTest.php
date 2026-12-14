@@ -11,8 +11,8 @@ use App\Domain\Supporting\Catalog\Entity\Set;
 use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
-use App\Domain\Supporting\Catalog\Repository\ProductTagRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
+use App\Domain\Supporting\Catalog\ValueObject\ProductFlags;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
 use App\Infrastructure\Production\Service\KitchenTicketProductionLinesExpander;
 use PHPUnit\Framework\TestCase;
@@ -59,11 +59,11 @@ final class KitchenTicketProductionLinesExpanderTest extends TestCase
                 ingredients: [],
                 images: [],
                 weight: null,
+                flags: new ProductFlags(isHot: true),
             ),
         ]);
 
-        $productTags = new ArrayProductTagRepository([11 => ['hot']]);
-        $expander = new KitchenTicketProductionLinesExpander($sets, $catalog, $productTags);
+        $expander = new KitchenTicketProductionLinesExpander($sets, $catalog);
         $lines = $expander->expand(2, [
             [
                 'product_id' => 50,
@@ -132,8 +132,7 @@ final class KitchenTicketProductionLinesExpanderTest extends TestCase
             ),
         ]);
 
-        $productTags = new ArrayProductTagRepository([]);
-        $lines = (new KitchenTicketProductionLinesExpander($sets, $catalog, $productTags))->expand(2, [
+        $lines = (new KitchenTicketProductionLinesExpander($sets, $catalog))->expand(2, [
             [
                 'product_id' => 50,
                 'name' => 'Комбо',
@@ -169,8 +168,7 @@ final class KitchenTicketProductionLinesExpanderTest extends TestCase
         ]);
         $catalog = new ArrayCatalogItemRepository([]);
 
-        $productTags = new ArrayProductTagRepository([]);
-        $lines = (new KitchenTicketProductionLinesExpander($sets, $catalog, $productTags))->expand(2, [
+        $lines = (new KitchenTicketProductionLinesExpander($sets, $catalog))->expand(2, [
             [
                 'product_id' => 50,
                 'name' => 'Пустой',
@@ -351,63 +349,9 @@ final class ArrayCatalogItemRepository implements CatalogItemRepository
     public function deleteItemImage(int $itemId, int $imageId): void {}
 
     public function deleteProduct(int $id): void {}
-}
 
-/**
- * @internal
- */
-final class ArrayProductTagRepository implements ProductTagRepository
-{
-    /** @param  array<int, list<string>>  $codesByProductId */
-    public function __construct(private array $codesByProductId) {}
-
-    public function findTagIdsByProductId(int $productId): array
+    public function listProductIdsByFlagCode(string $code): array
     {
         return [];
     }
-
-    public function findTagCodesByProductIds(array $productIds): array
-    {
-        $out = [];
-        foreach ($productIds as $id) {
-            if (isset($this->codesByProductId[$id])) {
-                $out[$id] = $this->codesByProductId[$id];
-            }
-        }
-
-        return $out;
-    }
-
-    public function findTagRowsByProductIds(array $productIds): array
-    {
-        $out = [];
-        foreach ($this->findTagCodesByProductIds($productIds) as $productId => $codes) {
-            $out[$productId] = array_map(
-                static fn (string $code, int $index): array => [
-                    'id' => $index + 1,
-                    'code' => $code,
-                    'label' => $code,
-                    'color' => '#000000',
-                ],
-                $codes,
-                array_keys($codes),
-            );
-        }
-
-        return $out;
-    }
-
-    public function listProductIdsByTagCode(string $tagCode): array
-    {
-        $ids = [];
-        foreach ($this->codesByProductId as $id => $codes) {
-            if (in_array($tagCode, $codes, true)) {
-                $ids[] = $id;
-            }
-        }
-
-        return $ids;
-    }
-
-    public function replaceForProduct(int $productId, array $tagIds): void {}
 }

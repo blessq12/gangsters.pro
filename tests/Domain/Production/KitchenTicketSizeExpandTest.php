@@ -9,7 +9,6 @@ use App\Domain\Supporting\Catalog\Enum\ProductSizeUnit;
 use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
-use App\Domain\Supporting\Catalog\Repository\ProductTagRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
 use App\Domain\Supporting\Catalog\ValueObject\ProductSize;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
@@ -47,10 +46,7 @@ final class KitchenTicketSizeExpandTest extends TestCase
         $catalog = $this->createMock(CatalogItemRepository::class);
         $catalog->method('findProductById')->willReturn($product);
 
-        $productTags = $this->createMock(ProductTagRepository::class);
-        $productTags->method('findTagCodesByProductIds')->willReturn([]);
-
-        $expander = new KitchenTicketProductionLinesExpander($sets, $catalog, $productTags);
+        $expander = new KitchenTicketProductionLinesExpander($sets, $catalog);
         $lines = $expander->expand(1, [
             [
                 'product_id' => 10,

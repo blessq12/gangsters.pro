@@ -3,24 +3,11 @@ import { computed, defineAsyncComponent, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 
 const CatalogScreen = defineAsyncComponent(() => import("./CatalogScreen.vue"));
-const MenuScreen = defineAsyncComponent(() => import("./MenuScreen.vue"));
 const CatalogSetsPanel = defineAsyncComponent(
     () => import("../components/catalog/CatalogSetsPanel.vue"),
 );
 const CatalogCategoriesPanel = defineAsyncComponent(
     () => import("../components/catalog/CatalogCategoriesPanel.vue"),
-);
-const CatalogTagsPanel = defineAsyncComponent(
-    () => import("../components/catalog/CatalogTagsPanel.vue"),
-);
-const BranchShowcasePanel = defineAsyncComponent(
-    () => import("../components/menu/BranchShowcasePanel.vue"),
-);
-const BranchSetOffersPanel = defineAsyncComponent(
-    () => import("../components/menu/BranchSetOffersPanel.vue"),
-);
-const BranchEntryTagsPanel = defineAsyncComponent(
-    () => import("../components/menu/BranchEntryTagsPanel.vue"),
 );
 
 const route = useRoute();
@@ -28,13 +15,8 @@ const router = useRouter();
 
 const sections = [
     { id: "products", label: "Товары" },
-    { id: "prices", label: "Цены" },
     { id: "sets", label: "Наборы" },
-    { id: "set-prices", label: "Цены наборов" },
     { id: "categories", label: "Категории" },
-    { id: "showcase", label: "Витрина" },
-    { id: "tags", label: "Теги" },
-    { id: "entry-tags", label: "Теги на позициях" },
 ];
 
 const sectionIds = sections.map((item) => item.id);
@@ -78,7 +60,7 @@ watch(
             <div class="space-y-1">
                 <h1 class="text-2xl font-semibold tracking-tight text-bo-fg">Каталог</h1>
                 <p class="text-sm text-bo-muted">
-                    Товары, цены, наборы, категории и витрина — один каталог сети.
+                    Товары, наборы и категории. Цены и витрина — на карточке сущности.
                 </p>
             </div>
 
@@ -101,12 +83,7 @@ watch(
         </div>
 
         <CatalogScreen v-if="section === 'products'" embedded />
-        <MenuScreen v-else-if="section === 'prices'" embedded />
         <CatalogSetsPanel v-else-if="section === 'sets'" />
-        <BranchSetOffersPanel v-else-if="section === 'set-prices'" embedded />
-        <CatalogCategoriesPanel v-else-if="section === 'categories'" />
-        <BranchShowcasePanel v-else-if="section === 'showcase'" embedded />
-        <CatalogTagsPanel v-else-if="section === 'tags'" />
-        <BranchEntryTagsPanel v-else embedded />
+        <CatalogCategoriesPanel v-else />
     </div>
 </template>

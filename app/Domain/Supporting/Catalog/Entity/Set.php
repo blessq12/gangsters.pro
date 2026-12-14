@@ -21,6 +21,7 @@ final class Set
         private readonly ?string $description,
         private readonly SetStatus $status,
         private readonly array $lines,
+        private readonly bool $isOnVitrine,
     ) {
         if (trim($this->name) === '') {
             throw new \InvalidArgumentException('Название набора обязательно.');
@@ -44,6 +45,7 @@ final class Set
         ?string $description,
         SetStatus $status,
         array $lines,
+        bool $isOnVitrine = false,
     ): self {
         return new self(
             id: null,
@@ -52,6 +54,7 @@ final class Set
             description: self::normalizeDescription($description),
             status: $status,
             lines: self::collapseLines($lines),
+            isOnVitrine: $isOnVitrine,
         );
     }
 
@@ -65,6 +68,7 @@ final class Set
         ?string $description,
         SetStatus $status,
         array $lines,
+        bool $isOnVitrine = false,
     ): self {
         if ($id < 1) {
             throw new \InvalidArgumentException('id набора должен быть положительным.');
@@ -77,6 +81,7 @@ final class Set
             description: self::normalizeDescription($description),
             status: $status,
             lines: self::collapseLines($lines),
+            isOnVitrine: $isOnVitrine,
         );
     }
 
@@ -128,6 +133,11 @@ final class Set
     public function isActive(): bool
     {
         return $this->status->isActive();
+    }
+
+    public function isOnVitrine(): bool
+    {
+        return $this->isOnVitrine;
     }
 
     /**

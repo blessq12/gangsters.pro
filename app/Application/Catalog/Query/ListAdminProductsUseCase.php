@@ -5,13 +5,11 @@ namespace App\Application\Catalog\Query;
 use App\Application\Catalog\Presenter\CatalogPresenter;
 use App\Application\Shared\PageParams;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
-use App\Domain\Supporting\Catalog\Repository\ProductTagRepository;
 
 final class ListAdminProductsUseCase
 {
     public function __construct(
         private readonly CatalogItemRepository $items,
-        private readonly ProductTagRepository $productTags,
         private readonly CatalogPresenter $presenter,
     ) {}
 
@@ -25,16 +23,10 @@ final class ListAdminProductsUseCase
         $needle = $query !== '' ? $query : null;
 
         $products = $this->items->listProductsPage($offset, $limit, $needle);
-        $productIds = array_map(static fn ($product): int => $product->id(), $products);
-        $tagsByProduct = $this->productTags->findTagRowsByProductIds($productIds);
 
         $items = [];
         foreach ($products as $product) {
-            $row = $this->presenter->adminProduct($product);
-            $tags = $tagsByProduct[$product->id()] ?? [];
-            $row['tags'] = $tags;
-            $row['tag_ids'] = array_map(static fn (array $tag): int => (int) $tag['id'], $tags);
-            $items[] = $row;
+            $items[] = $this->presenter->adminProduct($product);
         }
 
         return PageParams::wrap(

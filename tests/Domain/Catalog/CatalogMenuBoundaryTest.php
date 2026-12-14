@@ -6,8 +6,9 @@ use App\Domain\Supporting\Catalog\Entity\Category;
 use App\Domain\Supporting\Catalog\Entity\ItemPrice;
 use App\Domain\Supporting\Catalog\Entity\Set;
 use App\Domain\Supporting\Catalog\Entity\SetPrice;
-use App\Domain\Supporting\Catalog\Entity\Tag;
 use App\Domain\Supporting\Catalog\Enum\SetStatus;
+use App\Domain\Supporting\Catalog\ProductFlagCodes;
+use App\Domain\Supporting\Catalog\ValueObject\ProductFlags;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
 use PHPUnit\Framework\TestCase;
 
@@ -60,13 +61,14 @@ final class CatalogMenuBoundaryTest extends TestCase
         $this->assertSame(45000, $price->priceKopecks());
     }
 
-    public function test_tag_dictionary_global_without_branch_id(): void
+    public function test_product_flags_expose_pool_codes_for_order_snapshot(): void
     {
-        $tag = Tag::create('hit', 'Хит', 'amber', true, 1);
-        $tag->assignId(9);
+        $flags = new ProductFlags(isRoll: true, isComplement: true);
 
-        $this->assertSame('hit', $tag->code());
-        $this->assertSame(9, $tag->id());
-        $this->assertTrue($tag->isActive());
+        $this->assertTrue($flags->isRoll());
+        $this->assertSame(
+            [ProductFlagCodes::ROLL, ProductFlagCodes::COMPLEMENT],
+            $flags->codes(),
+        );
     }
 }

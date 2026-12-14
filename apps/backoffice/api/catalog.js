@@ -101,14 +101,25 @@ export function updateProductActive(id, payload) {
 }
 
 /**
- * Быстрый on/off тега на товаре.
+ * Свойства товара (бывшие system tags + витрина).
  * @param {number|string} id
- * @param {{ tag_id: number, enabled: boolean }} payload
+ * @param {{
+ *   is_roll: boolean,
+ *   is_hot: boolean,
+ *   is_complement: boolean,
+ *   is_gift: boolean,
+ *   is_accompanying: boolean,
+ *   is_on_vitrine: boolean,
+ * }} payload
  */
-export function toggleProductTag(id, payload) {
-    return request("PATCH", `/catalog/products/${id}/tags`, {
-        tag_id: Number(payload.tag_id),
-        enabled: Boolean(payload.enabled),
+export function updateProductFlags(id, payload) {
+    return request("PATCH", `/catalog/products/${id}/flags`, {
+        is_roll: Boolean(payload.is_roll),
+        is_hot: Boolean(payload.is_hot),
+        is_complement: Boolean(payload.is_complement),
+        is_gift: Boolean(payload.is_gift),
+        is_accompanying: Boolean(payload.is_accompanying),
+        is_on_vitrine: Boolean(payload.is_on_vitrine),
     });
 }
 
@@ -145,27 +156,7 @@ export function deleteCatalogCategory(id) {
     return request("DELETE", `/catalog/categories/${id}`);
 }
 
-/** Справочник: словарь тегов */
-export function listCatalogTags() {
-    return request("GET", "/catalog/tags");
-}
-
-/** @param {Record<string, unknown>} data */
-export function storeCatalogTag(data) {
-    return request("POST", "/catalog/tags", data);
-}
-
-/** @param {number|string} id @param {Record<string, unknown>} data */
-export function updateCatalogTag(id, data) {
-    return request("PUT", `/catalog/tags/${id}`, data);
-}
-
-/** @param {number|string} id */
-export function deleteCatalogTag(id) {
-    return request("DELETE", `/catalog/tags/${id}`);
-}
-
-/** Справочник: наборы (без цены филиала) */
+/** Справочник: наборы */
 export function listCatalogSets() {
     return request("GET", "/catalog/sets");
 }
@@ -265,20 +256,3 @@ export function saveSetPrice(setId, data) {
     return request("PUT", `/catalog/sets/${setId}/price`, data);
 }
 
-/**
- * @param {{ entry_kind: 'product'|'set', entry_id: number }} query
- */
-export function getEntryTags(query) {
-    const params = new URLSearchParams({
-        entry_kind: query.entry_kind,
-        entry_id: String(query.entry_id),
-    });
-    return request("GET", `/catalog/entry-tags?${params}`);
-}
-
-/**
- * @param {{ entry_kind: 'product'|'set', entry_id: number, tag_ids: number[] }} data
- */
-export function syncEntryTags(data) {
-    return request("PUT", "/catalog/entry-tags", data);
-}

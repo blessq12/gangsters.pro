@@ -4,13 +4,14 @@ namespace App\Domain\Supporting\Catalog\Entity;
 
 use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\ValueObject\Nutrition;
+use App\Domain\Supporting\Catalog\ValueObject\ProductFlags;
 use App\Domain\Supporting\Catalog\ValueObject\ProductImage;
 use App\Domain\Supporting\Catalog\ValueObject\ProductSize;
 use InvalidArgumentException;
 use LogicException;
 
 /**
- * Товар каталога — справочник без цен, категорий, тегов, филиалов и меню.
+ * Товар каталога — справочник без цен, категорий, филиалов и меню.
  * Optional sizeGrid: пусто = implicit один размер (legacy).
  */
 final class Product
@@ -32,6 +33,7 @@ final class Product
         private readonly array $images,
         private readonly ?int $weight,
         private readonly array $sizeGrid,
+        private readonly ProductFlags $flags,
     ) {}
 
     /**
@@ -49,6 +51,7 @@ final class Product
         array $ingredients = [],
         ?int $weight = null,
         array $sizeGrid = [],
+        ?ProductFlags $flags = null,
     ): self {
         return new self(
             id: null,
@@ -62,6 +65,7 @@ final class Product
             images: [],
             weight: self::normalizeWeight($weight),
             sizeGrid: self::normalizeSizeGrid($sizeGrid),
+            flags: $flags ?? ProductFlags::empty(),
         );
     }
 
@@ -84,6 +88,7 @@ final class Product
         array $images = [],
         ?int $weight = null,
         array $sizeGrid = [],
+        ?ProductFlags $flags = null,
     ): self {
         if ($id < 1) {
             throw new InvalidArgumentException('id товара должен быть положительным.');
@@ -101,6 +106,7 @@ final class Product
             images: self::normalizeImages($images),
             weight: self::normalizeWeight($weight),
             sizeGrid: self::normalizeSizeGrid($sizeGrid),
+            flags: $flags ?? ProductFlags::empty(),
         );
     }
 
@@ -198,6 +204,11 @@ final class Product
     public function hasSizeGrid(): bool
     {
         return $this->sizeGrid !== [];
+    }
+
+    public function flags(): ProductFlags
+    {
+        return $this->flags;
     }
 
     public function findSize(string $code): ?ProductSize

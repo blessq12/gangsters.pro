@@ -33,6 +33,7 @@ final class SaveCatalogSetUseCase
         ?string $description,
         string $status,
         array $lines,
+        bool $isOnVitrine = false,
     ): array {
         $name = trim($name);
         if ($name === '') {
@@ -92,6 +93,7 @@ final class SaveCatalogSetUseCase
                 $desc !== '' ? $desc : null,
                 $resolvedStatus,
                 $setLines,
+                $isOnVitrine,
             );
         } else {
             if ($this->sets->findById($id) === null) {
@@ -104,6 +106,7 @@ final class SaveCatalogSetUseCase
                 $desc !== '' ? $desc : null,
                 $resolvedStatus,
                 $setLines,
+                $isOnVitrine,
             );
         }
         $this->sets->save($set);

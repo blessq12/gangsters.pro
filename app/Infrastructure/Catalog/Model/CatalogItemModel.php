@@ -16,6 +16,12 @@ use Illuminate\Support\Carbon;
  * @property int $weight
  * @property array $nutrition
  * @property array $ingredients
+ * @property bool $is_roll
+ * @property bool $is_hot
+ * @property bool $is_complement
+ * @property bool $is_gift
+ * @property bool $is_accompanying
+ * @property bool $is_on_vitrine
  * @property Carbon|null $archived_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -36,6 +42,12 @@ final class CatalogItemModel extends Model
         'weight',
         'nutrition',
         'ingredients',
+        'is_roll',
+        'is_hot',
+        'is_complement',
+        'is_gift',
+        'is_accompanying',
+        'is_on_vitrine',
         'archived_at',
     ];
 
@@ -46,6 +58,12 @@ final class CatalogItemModel extends Model
         'weight' => 'integer',
         'nutrition' => 'array',
         'ingredients' => 'array',
+        'is_roll' => 'boolean',
+        'is_hot' => 'boolean',
+        'is_complement' => 'boolean',
+        'is_gift' => 'boolean',
+        'is_accompanying' => 'boolean',
+        'is_on_vitrine' => 'boolean',
         'archived_at' => 'datetime',
     ];
 

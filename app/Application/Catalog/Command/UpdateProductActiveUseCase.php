@@ -38,6 +38,8 @@ final class UpdateProductActiveUseCase
             ingredients: $existing->ingredients(),
             images: $existing->images(),
             weight: $existing->weight(),
+            sizeGrid: $existing->sizeGrid(),
+            flags: $existing->flags(),
         );
 
         $this->items->save($product);

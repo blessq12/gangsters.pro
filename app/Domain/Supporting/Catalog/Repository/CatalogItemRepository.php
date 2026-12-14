@@ -75,4 +75,9 @@ interface CatalogItemRepository
     public function deleteItemImage(int $itemId, int $imageId): void;
 
     public function deleteProduct(int $id): void;
+
+    /**
+     * @return list<int>
+     */
+    public function listProductIdsByFlagCode(string $code): array;
 }

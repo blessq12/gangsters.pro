@@ -2,14 +2,13 @@
 
 namespace App\Infrastructure\DataClone;
 
-use App\Domain\Supporting\Catalog\SystemTagCodes;
-use App\Infrastructure\Catalog\Support\SystemCatalogTags;
+use App\Domain\Supporting\Catalog\ProductFlagCodes;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * PRD_* → Catalog (CAT_items/categories/tags/sets/prices/entries).
- * meta_counts_as_roll → тег roll; товары категорий is_addon/is_accompanying → complement_pool/accompanying_pool.
+ * PRD_* → Catalog (CAT_items/categories/sets/prices/entries).
+ * meta_counts_as_roll → is_roll; товары категорий is_addon/is_accompanying → флаги пулов.
  */
 final class CatalogDataCloner
 {
@@ -21,9 +20,7 @@ final class CatalogDataCloner
      *     categories: int,
      *     category_items: int,
      *     sets: int,
-     *     set_lines: int,
-     *     tags: int,
-     *     entry_tags: int
+     *     set_lines: int
      * }
      */
     public function clone(Connection $source, int $branchId): array
@@ -49,8 +46,6 @@ final class CatalogDataCloner
             'category_items' => 0,
             'sets' => 0,
             'set_lines' => 0,
-            'tags' => 0,
-            'entry_tags' => 0,
         ];
 
         DB::transaction(function () use (
@@ -67,14 +62,11 @@ final class CatalogDataCloner
         ): void {
             DB::statement('SET FOREIGN_KEY_CHECKS=0');
 
-            DB::table('CAT_entry_tag_assigns')->delete();
             DB::table('CAT_category_entries')->delete();
             DB::table('CAT_set_prices')->delete();
             DB::table('CAT_item_prices')->delete();
             DB::table('CAT_set_lines')->delete();
             DB::table('CAT_sets')->delete();
-            DB::table('CAT_product_tags')->delete();
-            DB::table('CAT_tags')->delete();
             DB::table('CAT_categories')->delete();
             DB::table('CAT_tech_card_lines')->delete();
             DB::table('CAT_tech_cards')->delete();
@@ -129,6 +121,7 @@ final class CatalogDataCloner
                         'basis' => (string) $product->nutrition_basis,
                     ], JSON_UNESCAPED_UNICODE),
                     'ingredients' => $this->jsonOrNull($product->ingredients),
+                    'is_roll' => (bool) $product->meta_counts_as_roll,
                     'archived_at' => $product->archived_at,
                     'created_at' => $product->created_at,
                     'updated_at' => $product->updated_at,
@@ -180,9 +173,9 @@ final class CatalogDataCloner
 
             foreach ($categories as $category) {
                 if ((bool) $category->is_accompanying) {
-                    $poolTagByCategoryId[(int) $category->id] = SystemTagCodes::ACCOMPANYING_POOL;
+                    $poolTagByCategoryId[(int) $category->id] = ProductFlagCodes::ACCOMPANYING;
                 } elseif ((bool) $category->is_addon) {
-                    $poolTagByCategoryId[(int) $category->id] = SystemTagCodes::COMPLEMENT_POOL;
+                    $poolTagByCategoryId[(int) $category->id] = ProductFlagCodes::COMPLEMENT;
                 }
 
                 DB::table('CAT_categories')->insert([
@@ -236,45 +229,59 @@ final class CatalogDataCloner
                 $stats['set_lines']++;
             }
 
+            foreach ($poolProductIds as $poolCode => $productIds) {
+                $this->setProductFlagForIds($poolCode, $productIds);
+            }
+
+            $codeByTagId = [];
             foreach ($tags as $tag) {
-                DB::table('CAT_tags')->insert([
-                    'id' => (int) $tag->id,
-                    'code' => (string) $tag->code,
-                    'label' => (string) $tag->label,
-                    'color' => (string) $tag->color,
-                    'is_active' => (bool) $tag->is_active,
-                    'sort_order' => (int) $tag->sort_order,
-                    'created_at' => $tag->created_at,
-                    'updated_at' => $tag->updated_at,
-                ]);
-                $stats['tags']++;
+                $codeByTagId[(int) $tag->id] = (string) $tag->code;
             }
 
-            $systemTagIds = SystemCatalogTags::ensure();
-            SystemCatalogTags::assign($systemTagIds[SystemTagCodes::ROLL], $rollProductIds);
-            foreach ($poolProductIds as $poolTag => $productIds) {
-                SystemCatalogTags::assign($systemTagIds[$poolTag], $productIds);
-            }
-
+            /** @var array<string, list<int>> $productIdsByCode */
+            $productIdsByCode = [];
             foreach ($productTags as $link) {
                 $productId = (int) $link->product_id;
-                $kind = $kindById[$productId] ?? null;
-                if ($kind === null) {
+                if (($kindById[$productId] ?? null) !== 'product') {
                     continue;
                 }
-
-                DB::table('CAT_entry_tag_assigns')->insert([
-                    'tag_id' => (int) $link->tag_id,
-                    'entry_kind' => $kind === 'set' ? 'set' : 'product',
-                    'entry_id' => $productId,
-                ]);
-                $stats['entry_tags']++;
+                $code = $codeByTagId[(int) $link->tag_id] ?? '';
+                if ($code === '') {
+                    continue;
+                }
+                $productIdsByCode[$code][] = $productId;
+            }
+            foreach ($productIdsByCode as $code => $productIds) {
+                $this->setProductFlagForIds($code, $productIds);
             }
 
             DB::statement('SET FOREIGN_KEY_CHECKS=1');
         });
 
         return $stats;
+    }
+
+    /**
+     * @param  list<int>  $productIds
+     */
+    private function setProductFlagForIds(string $code, array $productIds): void
+    {
+        $column = ProductFlagCodes::column($code);
+        if ($column === null) {
+            return;
+        }
+
+        $ids = array_values(array_unique(array_filter(
+            array_map(static fn ($id): int => (int) $id, $productIds),
+            static fn (int $id): bool => $id > 0,
+        )));
+        if ($ids === []) {
+            return;
+        }
+
+        foreach (array_chunk($ids, 500) as $chunk) {
+            DB::table('CAT_items')->whereIn('id', $chunk)->update([$column => true]);
+        }
     }
 
     private function rublesToKopecks(mixed $rubles): int

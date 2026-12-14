@@ -6,6 +6,7 @@ use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Enum\ProductSizeUnit;
 use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\ValueObject\Nutrition;
+use App\Domain\Supporting\Catalog\ValueObject\ProductFlags;
 use App\Domain\Supporting\Catalog\ValueObject\ProductImage;
 use App\Domain\Supporting\Catalog\ValueObject\ProductSize;
 use App\Infrastructure\Catalog\Model\CatalogItemModel;
@@ -31,6 +32,7 @@ final class CatalogProductMapper
             images: $images,
             weight: $this->resolveWeight($row),
             sizeGrid: $sizes !== [] ? $sizes : $this->sizesFromRelation($row),
+            flags: $this->resolveFlags($row),
         );
     }
 
@@ -73,12 +75,19 @@ final class CatalogProductMapper
      *   sku: string|null,
      *   ingredients: list<string>|null,
      *   nutrition: array{calories: float, proteins: float, fats: float, carbs: float, basis: string}|null,
-     *   archived_at: \DateTimeInterface|null
+     *   archived_at: \DateTimeInterface|null,
+     *   is_roll: bool,
+     *   is_hot: bool,
+     *   is_complement: bool,
+     *   is_gift: bool,
+     *   is_accompanying: bool,
+     *   is_on_vitrine: bool
      * }
      */
     public function toPersistence(Product $product): array
     {
         $nutrition = $product->nutrition();
+        $flags = $product->flags()->toArray();
 
         return [
             'name' => $product->name(),
@@ -97,7 +106,25 @@ final class CatalogProductMapper
                 ]
                 : null,
             'archived_at' => $product->status() === ProductStatus::Archived ? now() : null,
+            'is_roll' => $flags['is_roll'],
+            'is_hot' => $flags['is_hot'],
+            'is_complement' => $flags['is_complement'],
+            'is_gift' => $flags['is_gift'],
+            'is_accompanying' => $flags['is_accompanying'],
+            'is_on_vitrine' => $flags['is_on_vitrine'],
         ];
+    }
+
+    private function resolveFlags(CatalogItemModel $row): ProductFlags
+    {
+        return new ProductFlags(
+            isRoll: (bool) ($row->is_roll ?? false),
+            isHot: (bool) ($row->is_hot ?? false),
+            isComplement: (bool) ($row->is_complement ?? false),
+            isGift: (bool) ($row->is_gift ?? false),
+            isAccompanying: (bool) ($row->is_accompanying ?? false),
+            isOnVitrine: (bool) ($row->is_on_vitrine ?? false),
+        );
     }
 
     private function resolveWeight(CatalogItemModel $row): ?int

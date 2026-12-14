@@ -8,22 +8,19 @@ use App\Domain\Core\Production\ValueObject\KitchenTicketLine;
 use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Entity\Set;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
-use App\Domain\Supporting\Catalog\Repository\ProductTagRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
-use App\Domain\Supporting\Catalog\SystemTagCodes;
 use Illuminate\Support\Facades\Log;
 
 /**
  * Раскрывает production snapshots (в т.ч. set) в cookable KitchenTicketLine.
  * Состав сета — Catalog\Set (без branch price); size_code члена фиксируется в сетке.
- * isHot члена сета — из тега товара «hot» на момент раскрытия.
+ * isHot члена сета — из флага is_hot товара на момент раскрытия.
  */
 final class KitchenTicketProductionLinesExpander implements KitchenTicketProductionLinesExpanderPort
 {
     public function __construct(
         private readonly SetRepository $sets,
         private readonly CatalogItemRepository $catalog,
-        private readonly ProductTagRepository $productTags,
     ) {}
 
     /**
@@ -136,7 +133,6 @@ final class KitchenTicketProductionLinesExpander implements KitchenTicketProduct
         }
         $memberIds = array_values(array_unique($memberIds));
         $products = $this->loadProductsByIds($memberIds);
-        $tagsByProductId = $this->productTags->findTagCodesByProductIds($memberIds);
         $setName = $set->name() !== '' ? $set->name() : (string) $snapshot['name'];
         $setRef = sprintf('set:%d:%d', $index, $setId);
 
@@ -148,7 +144,7 @@ final class KitchenTicketProductionLinesExpander implements KitchenTicketProduct
             $baseName = $product instanceof Product
                 ? $product->name()
                 : sprintf('Товар #%d', $productId);
-            $isHot = in_array(SystemTagCodes::HOT, $tagsByProductId[$productId] ?? [], true);
+            $isHot = $product instanceof Product && $product->flags()->isHot();
             $sizeLabel = null;
             if ($sizeCode !== null && $product instanceof Product) {
                 $size = $product->findSize($sizeCode);

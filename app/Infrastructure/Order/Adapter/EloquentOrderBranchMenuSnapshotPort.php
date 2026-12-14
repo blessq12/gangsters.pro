@@ -9,7 +9,6 @@ use App\Domain\Supporting\Catalog\Entity\Set;
 use App\Domain\Supporting\Catalog\Entity\SetPrice;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\ItemPriceRepository;
-use App\Domain\Supporting\Catalog\Repository\ProductTagRepository;
 use App\Domain\Supporting\Catalog\Repository\SetPriceRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
 
@@ -23,7 +22,6 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
         private readonly SetRepository $sets,
         private readonly SetPriceRepository $setPrices,
         private readonly CatalogItemRepository $catalog,
-        private readonly ProductTagRepository $productTags,
     ) {}
 
     public function listAvailableByBranch(int $branchId): array
@@ -98,15 +96,12 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
 
     public function listProductIdsByTagCode(string $tagCode): array
     {
-        return $this->productTags->listProductIdsByTagCode($tagCode);
+        return $this->catalog->listProductIdsByFlagCode($tagCode);
     }
 
     public function findActiveProductsByIds(array $ids): array
     {
         $products = $this->catalog->findActiveProductsByIds($ids);
-        $tagsByProductId = $this->productTags->findTagCodesByProductIds(
-            array_map(static fn (Product $product): int => $product->id(), $products),
-        );
 
         $indexed = [];
         foreach ($products as $product) {
@@ -131,7 +126,7 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
                 'id' => $product->id(),
                 'name' => $product->name(),
                 'sku' => $product->sku(),
-                'tags' => $tagsByProductId[$product->id()] ?? [],
+                'tags' => $product->flags()->codes(),
                 'images' => $images,
                 'size_grid' => $sizeGrid,
             ];

@@ -9,10 +9,10 @@ use App\Domain\Supporting\Catalog\Entity\TechCard;
 use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\Port\CatalogImageStorage;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
-use App\Domain\Supporting\Catalog\Repository\ProductTagRepository;
 use App\Domain\Supporting\Catalog\Repository\TechCardRepository;
 use App\Domain\Supporting\Catalog\Enum\ProductSizeUnit;
 use App\Domain\Supporting\Catalog\ValueObject\Nutrition;
+use App\Domain\Supporting\Catalog\ValueObject\ProductFlags;
 use App\Domain\Supporting\Catalog\ValueObject\ProductSize;
 use App\Domain\Supporting\Catalog\ValueObject\TechCardLine;
 use Illuminate\Http\UploadedFile;
@@ -23,7 +23,6 @@ final class SaveProductUseCase
     public function __construct(
         private readonly CatalogItemRepository $items,
         private readonly TechCardRepository $techCards,
-        private readonly ProductTagRepository $productTags,
         private readonly CatalogImageWriteHelper $images,
         private readonly CatalogImageStorage $imageStorage,
     ) {}
@@ -51,7 +50,6 @@ final class SaveProductUseCase
                 $product = $this->buildProduct($dto, $status, $nutrition);
                 $this->items->save($product);
                 $itemId = $product->id();
-                $this->productTags->replaceForProduct($itemId, $dto->tagIds);
 
                 foreach ($dto->deletedImageIds as $imageId) {
                     $this->items->deleteItemImage($itemId, (int) $imageId);
@@ -135,6 +133,7 @@ final class SaveProductUseCase
     private function buildProduct(SaveProductDto $dto, ProductStatus $status, ?Nutrition $nutrition): Product
     {
         $sizeGrid = $this->mapSizeGrid($dto->sizeGrid);
+        $flags = $this->flagsFromDto($dto);
 
         if ($dto->id === null) {
             return Product::create(
@@ -146,6 +145,7 @@ final class SaveProductUseCase
                 ingredients: $dto->ingredients,
                 weight: $dto->weight,
                 sizeGrid: $sizeGrid,
+                flags: $flags,
             );
         }
 
@@ -166,6 +166,19 @@ final class SaveProductUseCase
             images: $existing->images(),
             weight: $dto->weight,
             sizeGrid: $sizeGrid,
+            flags: $flags,
+        );
+    }
+
+    private function flagsFromDto(SaveProductDto $dto): ProductFlags
+    {
+        return new ProductFlags(
+            isRoll: $dto->isRoll,
+            isHot: $dto->isHot,
+            isComplement: $dto->isComplement,
+            isGift: $dto->isGift,
+            isAccompanying: $dto->isAccompanying,
+            isOnVitrine: $dto->isOnVitrine,
         );
     }
 

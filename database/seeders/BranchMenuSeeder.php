@@ -2,8 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Domain\Supporting\Catalog\SystemTagCodes;
-use App\Infrastructure\Catalog\Support\SystemCatalogTags;
+use App\Domain\Supporting\Catalog\ProductFlagCodes;
 use Database\Seeders\Concerns\LoadsSeederJson;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -46,15 +45,12 @@ class BranchMenuSeeder extends Seeder
             $setLines,
             $catalogIdSet,
         ): void {
-            DB::table('CAT_entry_tag_assigns')->delete();
             DB::table('CAT_category_entries')->delete();
             DB::table('CAT_set_prices')->delete();
             DB::table('CAT_item_prices')->delete();
             DB::table('CAT_set_lines')->delete();
             DB::table('CAT_sets')->delete();
-            DB::table('CAT_tags')->whereNotIn('code', SystemTagCodes::all())->delete();
             DB::table('CAT_categories')->delete();
-            $systemTagIds = SystemCatalogTags::ensure();
 
             foreach ($menuItems as $row) {
                 if (! is_array($row)) {
@@ -236,77 +232,71 @@ class BranchMenuSeeder extends Seeder
                         'sort_order' => (int) ($row['sort_order'] ?? 0),
                     ],
                 );
+
+                $onVitrine = (bool) DB::table('CAT_categories')->where('id', $globalCategoryId)->value('is_on_vitrine');
+                if ($onVitrine) {
+                    if ($entryKind === 'product') {
+                        DB::table('CAT_items')->where('id', $entryId)->update(['is_on_vitrine' => true]);
+                    } else {
+                        DB::table('CAT_sets')->where('id', $entryId)->update(['is_on_vitrine' => true]);
+                    }
+                }
             }
 
-            foreach ($poolProductIds as $poolTag => $productIds) {
-                SystemCatalogTags::assign($systemTagIds[$poolTag], $productIds);
+            foreach ($poolProductIds as $poolCode => $productIds) {
+                $this->setProductFlagForIds($poolCode, $productIds);
             }
 
-            /** @var array<string, int> $tagIdByCode */
-            $tagIdByCode = [];
-            /** @var array<int, int> $legacyTagToGlobal */
-            $legacyTagToGlobal = [];
-            /** @var array<int, int> $tagBranch */
-            $tagBranch = [];
-
+            $codeByLegacyTagId = [];
             foreach ($tags as $row) {
                 if (! is_array($row)) {
                     continue;
                 }
-                $legacyId = (int) $row['id'];
-                $code = (string) $row['code'];
-                $branchId = (int) $row['branch_id'];
-
-                if (isset($systemTagIds[$code])) {
-                    $tagIdByCode[$code] = $systemTagIds[$code];
-                }
-                if (! isset($tagIdByCode[$code])) {
-                    $tagIdByCode[$code] = (int) DB::table('CAT_tags')->insertGetId([
-                        'code' => $code,
-                        'label' => (string) $row['label'],
-                        'color' => (string) $row['color'],
-                        'is_active' => (bool) ($row['is_active'] ?? true),
-                        'sort_order' => (int) ($row['sort_order'] ?? 0),
-                        'created_at' => $row['created_at'] ?? now(),
-                        'updated_at' => $row['updated_at'] ?? now(),
-                    ]);
-                }
-
-                $globalId = $tagIdByCode[$code];
-                $legacyTagToGlobal[$legacyId] = $globalId;
-                $tagBranch[$legacyId] = $branchId;
+                $codeByLegacyTagId[(int) $row['id']] = (string) $row['code'];
             }
 
             foreach ($entryTags as $row) {
                 if (! is_array($row)) {
                     continue;
                 }
-                $legacyTagId = (int) $row['tag_id'];
-                $globalTagId = $legacyTagToGlobal[$legacyTagId] ?? null;
-                $branchId = $tagBranch[$legacyTagId] ?? null;
-                if ($globalTagId === null || $branchId === null) {
+                $code = $codeByLegacyTagId[(int) $row['tag_id']] ?? '';
+                if ($code === '') {
                     continue;
                 }
 
                 $entryKind = (string) $row['entry_kind'];
                 $entryId = (int) $row['entry_id'];
-                if ($entryKind === 'product' && ! isset($catalogIdSet[$entryId])) {
-                    continue;
+                if ($entryKind === 'product') {
+                    if (! isset($catalogIdSet[$entryId])) {
+                        continue;
+                    }
+                    $this->setProductFlagForIds($code, [$entryId]);
                 }
-                if ($entryKind === 'set') {
-                    $entryId = $legacySetToGlobal[$entryId] ?? $entryId;
-                }
-
-                DB::table('CAT_entry_tag_assigns')->updateOrInsert(
-                    [
-                        'tag_id' => $globalTagId,
-                        'entry_kind' => $entryKind,
-                        'entry_id' => $entryId,
-                    ],
-                    [],
-                );
             }
         });
+    }
+
+    /**
+     * @param  list<int>  $productIds
+     */
+    private function setProductFlagForIds(string $code, array $productIds): void
+    {
+        $column = ProductFlagCodes::column($code);
+        if ($column === null) {
+            return;
+        }
+
+        $ids = array_values(array_unique(array_filter(
+            array_map(static fn ($id): int => (int) $id, $productIds),
+            static fn (int $id): bool => $id > 0,
+        )));
+        if ($ids === []) {
+            return;
+        }
+
+        foreach (array_chunk($ids, 500) as $chunk) {
+            DB::table('CAT_items')->whereIn('id', $chunk)->update([$column => true]);
+        }
     }
 
     /**
@@ -315,13 +305,13 @@ class BranchMenuSeeder extends Seeder
     private function poolTagFromFlags(bool $accompanying, bool $complement, bool $gift): ?string
     {
         if ($gift) {
-            return SystemTagCodes::GIFT_POOL;
+            return ProductFlagCodes::GIFT;
         }
         if ($complement) {
-            return SystemTagCodes::COMPLEMENT_POOL;
+            return ProductFlagCodes::COMPLEMENT;
         }
         if ($accompanying) {
-            return SystemTagCodes::ACCOMPANYING_POOL;
+            return ProductFlagCodes::ACCOMPANYING;
         }
 
         return null;

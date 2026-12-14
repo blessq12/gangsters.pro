@@ -2,8 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Domain\Supporting\Catalog\SystemTagCodes;
-use App\Infrastructure\Catalog\Support\SystemCatalogTags;
 use Database\Seeders\Concerns\LoadsSeederJson;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -11,7 +9,6 @@ use RuntimeException;
 
 /**
  * Справочник товаров из снапшота (без HTTP).
- * Legacy is_roll/is_hot снапшота → системные теги roll/hot.
  */
 class CatalogSeeder extends Seeder
 {
@@ -30,17 +27,9 @@ class CatalogSeeder extends Seeder
             DB::table('CAT_item_images')->delete();
             DB::table('CAT_items')->delete();
 
-            $rollIds = [];
-            $hotIds = [];
             foreach ($items as $item) {
                 if (! is_array($item)) {
                     continue;
-                }
-                if ((bool) ($item['is_roll'] ?? false)) {
-                    $rollIds[] = (int) $item['id'];
-                }
-                if ((bool) ($item['is_hot'] ?? false)) {
-                    $hotIds[] = (int) $item['id'];
                 }
                 DB::table('CAT_items')->insert([
                     'id' => (int) $item['id'],
@@ -52,15 +41,13 @@ class CatalogSeeder extends Seeder
                     'weight' => $item['weight'] ?? null,
                     'nutrition' => $this->encodeJson($item['nutrition'] ?? null),
                     'ingredients' => $this->encodeJson($item['ingredients'] ?? null),
+                    'is_roll' => (bool) ($item['is_roll'] ?? false),
+                    'is_hot' => (bool) ($item['is_hot'] ?? false),
                     'archived_at' => $item['archived_at'] ?? null,
                     'created_at' => $item['created_at'] ?? now(),
                     'updated_at' => $item['updated_at'] ?? now(),
                 ]);
             }
-
-            $systemTagIds = SystemCatalogTags::ensure();
-            SystemCatalogTags::assign($systemTagIds[SystemTagCodes::ROLL], $rollIds);
-            SystemCatalogTags::assign($systemTagIds[SystemTagCodes::HOT], $hotIds);
 
             foreach ($images as $image) {
                 if (! is_array($image)) {

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from "vue-router";
 import {
     deleteCatalogSetImage,
     getCatalogSet,
+    saveSetPrice,
     storeCatalogSet,
     updateCatalogSet,
     updateCatalogSetImage,
@@ -39,6 +40,9 @@ const form = reactive({
     slug: "",
     description: "",
     isActive: true,
+    isOnVitrine: false,
+    isAvailable: false,
+    priceRubles: "",
     /** @type {Array<{ catalog_item_id: number, quantity: string, size_code: string|null }>} */
     lines: [],
 });
@@ -98,11 +102,28 @@ function mapImages(payload) {
     }));
 }
 
+function kopecksToRubles(kopecks) {
+    return String(Number(kopecks ?? 0) / 100);
+}
+
+function rublesToKopecks(value) {
+    const text = String(value ?? "")
+        .trim()
+        .replace(",", ".");
+    if (text === "" || Number.isNaN(Number(text)) || Number(text) < 0) {
+        return null;
+    }
+    return Math.round(Number(text) * 100);
+}
+
 function applyDetail(payload) {
     form.name = payload?.name ?? "";
     form.slug = payload?.slug ?? "";
     form.description = payload?.description ?? "";
     form.isActive = (payload?.status ?? "active") === "active";
+    form.isOnVitrine = Boolean(payload?.is_on_vitrine);
+    form.isAvailable = Boolean(payload?.is_available);
+    form.priceRubles = payload?.has_price ? kopecksToRubles(payload.price_kopecks) : "";
     form.lines = (payload?.lines ?? []).map((line) => ({
         catalog_item_id: Number(line.catalog_item_id),
         quantity: String(line.quantity),
@@ -219,6 +240,7 @@ async function save() {
         slug: form.slug.trim() || null,
         description: form.description.trim() || null,
         status: form.isActive ? "active" : "archived",
+        is_on_vitrine: Boolean(form.isOnVitrine),
         lines: form.lines.map((line) => ({
             catalog_item_id: line.catalog_item_id,
             quantity: Number(line.quantity),
@@ -233,6 +255,13 @@ async function save() {
             const id = Number(saved?.id ?? setId.value);
             if (id > 0) {
                 await syncImages(id);
+                const priceKopecks = rublesToKopecks(form.priceRubles);
+                if (priceKopecks !== null) {
+                    await saveSetPrice(id, {
+                        is_available: Boolean(form.isAvailable),
+                        price_kopecks: priceKopecks,
+                    });
+                }
             }
             return saved;
         });
@@ -268,6 +297,12 @@ onMounted(load);
                     v-model="form.isActive"
                     label-on="Активен"
                     label-off="В архиве"
+                    :disabled="loadApi.loading"
+                />
+                <UiToggle
+                    v-model="form.isOnVitrine"
+                    label-on="На витрине"
+                    label-off="Скрыт"
                     :disabled="loadApi.loading"
                 />
                 <UiButton :disabled="saveApi.loading || loadApi.loading" @click="save">
@@ -356,6 +391,19 @@ onMounted(load);
                             Добавить
                         </UiButton>
                     </div>
+                </div>
+            </UiCard>
+
+            <UiCard title="Цена">
+                <div class="flex flex-wrap items-end gap-3">
+                    <UiFormField label="Цена (₽)" class="min-w-[10rem] flex-1">
+                        <UiInput v-model="form.priceRubles" type="number" placeholder="0" />
+                    </UiFormField>
+                    <UiToggle
+                        v-model="form.isAvailable"
+                        label-on="В продаже"
+                        label-off="Скрыт"
+                    />
                 </div>
             </UiCard>
 

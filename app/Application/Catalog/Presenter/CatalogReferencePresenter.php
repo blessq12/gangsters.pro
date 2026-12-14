@@ -4,7 +4,6 @@ namespace App\Application\Catalog\Presenter;
 
 use App\Domain\Supporting\Catalog\Entity\Category;
 use App\Domain\Supporting\Catalog\Entity\Set;
-use App\Domain\Supporting\Catalog\Entity\Tag;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
 
 final class CatalogReferencePresenter
@@ -27,21 +26,6 @@ final class CatalogReferencePresenter
     /**
      * @return array<string, mixed>
      */
-    public function tag(Tag $tag): array
-    {
-        return [
-            'id' => $tag->id(),
-            'code' => $tag->code(),
-            'label' => $tag->label(),
-            'color' => $tag->color(),
-            'is_active' => $tag->isActive(),
-            'sort_order' => $tag->sortOrder(),
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
     public function set(Set $set): array
     {
         return [
@@ -50,6 +34,7 @@ final class CatalogReferencePresenter
             'slug' => $set->slug(),
             'description' => $set->description(),
             'status' => $set->status()->value,
+            'is_on_vitrine' => $set->isOnVitrine(),
             'lines' => array_map(
                 static fn (SetLine $line): array => [
                     'catalog_item_id' => $line->productId(),

@@ -32,6 +32,7 @@ final class SetMapper
             description: $row->description !== null ? (string) $row->description : null,
             status: SetStatus::from((string) $row->status),
             lines: $lines,
+            isOnVitrine: (bool) ($row->is_on_vitrine ?? false),
         );
     }
 
@@ -40,7 +41,8 @@ final class SetMapper
      *   name: string,
      *   slug: string,
      *   description: string|null,
-     *   status: string
+     *   status: string,
+     *   is_on_vitrine: bool
      * }
      */
     public function toPersistence(Set $set): array
@@ -50,6 +52,7 @@ final class SetMapper
             'slug' => $set->slug(),
             'description' => $set->description(),
             'status' => $set->status()->value,
+            'is_on_vitrine' => $set->isOnVitrine(),
         ];
     }
 }

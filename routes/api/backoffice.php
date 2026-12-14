@@ -123,7 +123,7 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                 ->whereNumber('id');
             Route::patch('catalog/products/{id}/active', [CatalogController::class, 'updateProductActive'])
                 ->whereNumber('id');
-            Route::patch('catalog/products/{id}/tags', [CatalogController::class, 'toggleProductTag'])
+            Route::patch('catalog/products/{id}/flags', [CatalogController::class, 'updateProductFlags'])
                 ->whereNumber('id');
             Route::put('catalog/products/{id}/related', [CatalogController::class, 'replaceProductRelations'])
                 ->whereNumber('id');
@@ -155,13 +155,6 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
             Route::put('catalog/categories/{id}/items', [CatalogReferenceController::class, 'replaceCategoryItems'])
                 ->whereNumber('id');
 
-            Route::get('catalog/tags', [CatalogReferenceController::class, 'indexTags']);
-            Route::post('catalog/tags', [CatalogReferenceController::class, 'storeTag']);
-            Route::put('catalog/tags/{id}', [CatalogReferenceController::class, 'updateTag'])
-                ->whereNumber('id');
-            Route::delete('catalog/tags/{id}', [CatalogReferenceController::class, 'destroyTag'])
-                ->whereNumber('id');
-
             Route::get('catalog/sets', [CatalogReferenceController::class, 'indexSets']);
             Route::post('catalog/sets', [CatalogReferenceController::class, 'storeSet']);
             Route::get('catalog/sets/{id}', [CatalogReferenceController::class, 'showSet'])
@@ -180,9 +173,6 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                 ->whereNumber('imageId');
             Route::delete('catalog/sets/{id}', [CatalogReferenceController::class, 'destroySet'])
                 ->whereNumber('id');
-
-            Route::get('catalog/entry-tags', [CatalogReferenceController::class, 'showEntryTags']);
-            Route::put('catalog/entry-tags', [CatalogReferenceController::class, 'syncEntryTags']);
 
             Route::get('company', [CompanyController::class, 'show']);
             Route::post('company', [CompanyController::class, 'store']);

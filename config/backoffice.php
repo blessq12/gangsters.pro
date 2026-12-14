@@ -70,9 +70,6 @@ return [
         ['method' => 'PUT', 'path' => 'catalog/sets/*/price', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'catalog/categories/order', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'catalog/categories/*/items', 'roles' => ['owner']],
-        ['method' => 'GET', 'path' => 'catalog/entry-tags', 'roles' => ['owner', 'administrator']],
-        ['method' => 'PUT', 'path' => 'catalog/entry-tags', 'roles' => ['owner']],
-
         ['method' => 'POST', 'path' => 'company/*', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'company/*/*', 'roles' => ['owner']],
         ['method' => 'POST', 'path' => 'company', 'roles' => ['owner']],

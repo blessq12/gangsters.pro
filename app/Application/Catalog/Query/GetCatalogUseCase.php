@@ -14,10 +14,8 @@ use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\CategoryEntryRepository;
 use App\Domain\Supporting\Catalog\Repository\CategoryRepository;
 use App\Domain\Supporting\Catalog\Repository\ItemPriceRepository;
-use App\Domain\Supporting\Catalog\Repository\ProductTagRepository;
 use App\Domain\Supporting\Catalog\Repository\SetPriceRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
-use App\Domain\Supporting\Catalog\SystemTagCodes;
 use App\Shared\ValueObject\Money;
 
 /**
@@ -34,7 +32,6 @@ final class GetCatalogUseCase
         private readonly SetPriceRepository $setPrices,
         private readonly ItemPriceRepository $itemPrices,
         private readonly CatalogItemRepository $catalogItems,
-        private readonly ProductTagRepository $productTags,
         private readonly CatalogPresenter $presenter,
     ) {}
 
@@ -62,18 +59,20 @@ final class GetCatalogUseCase
                 continue;
             }
 
-            $tagsByProductId = $this->productTags->findTagCodesByProductIds($this->productIdsOf($node['items']));
             foreach ($node['items'] as $item) {
                 $productId = $this->productIdOf($item);
-                if ($productId !== null && $this->hasTag($tagsByProductId, $productId, SystemTagCodes::COMPLEMENT_POOL)) {
+                if ($productId !== null && ! empty($item['is_complement'])) {
                     $complementProducts[$productId] ??= $item;
                 }
             }
 
-            if ($this->allProductsTagged($node['items'], $tagsByProductId, [SystemTagCodes::COMPLEMENT_POOL, SystemTagCodes::GIFT_POOL])) {
+            if ($this->allProductsMatch($node['items'], static fn (array $item): bool => ! empty($item['is_complement']) || ! empty($item['is_gift']))) {
                 continue;
             }
-            $isAccompanying = $this->allProductsTagged($node['items'], $tagsByProductId, [SystemTagCodes::ACCOMPANYING_POOL]);
+            $isAccompanying = $this->allProductsMatch(
+                $node['items'],
+                static fn (array $item): bool => ! empty($item['is_accompanying']),
+            );
             $node['category']['is_accompanying'] = $isAccompanying;
             if ($isAccompanying) {
                 $accompanying[] = $node;
@@ -90,23 +89,6 @@ final class GetCatalogUseCase
     }
 
     /**
-     * @param  list<array<string, mixed>>  $items
-     * @return list<int>
-     */
-    private function productIdsOf(array $items): array
-    {
-        $ids = [];
-        foreach ($items as $item) {
-            $productId = $this->productIdOf($item);
-            if ($productId !== null) {
-                $ids[] = $productId;
-            }
-        }
-
-        return $ids;
-    }
-
-    /**
      * @param  array<string, mixed>  $item
      */
     private function productIdOf(array $item): ?int
@@ -119,26 +101,15 @@ final class GetCatalogUseCase
     }
 
     /**
-     * @param  array<int, list<string>>  $tagsByProductId
-     */
-    private function hasTag(array $tagsByProductId, int $productId, string $tagCode): bool
-    {
-        return in_array($tagCode, $tagsByProductId[$productId] ?? [], true);
-    }
-
-    /**
      * @param  list<array<string, mixed>>  $items
-     * @param  array<int, list<string>>  $tagsByProductId
-     * @param  list<string>  $tagCodes
      */
-    private function allProductsTagged(array $items, array $tagsByProductId, array $tagCodes): bool
+    private function allProductsMatch(array $items, callable $predicate): bool
     {
         foreach ($items as $item) {
-            $productId = $this->productIdOf($item);
-            if ($productId === null) {
+            if ($this->productIdOf($item) === null) {
                 return false;
             }
-            if (array_intersect($tagCodes, $tagsByProductId[$productId] ?? []) === []) {
+            if (! $predicate($item)) {
                 return false;
             }
         }
@@ -193,6 +164,7 @@ final class GetCatalogUseCase
                     ! $set instanceof Set
                     || ! $offer instanceof SetPrice
                     || ! $set->isActive()
+                    || ! $set->isOnVitrine()
                     || $set->lines() === []
                     || ! $offer->isAvailable()
                 ) {
@@ -205,10 +177,9 @@ final class GetCatalogUseCase
 
             $offers = $pricesByProductId[$link->entryId()] ?? [];
             $product = $productsById[$link->entryId()] ?? null;
-            if ($offers === [] || $product === null) {
+            if ($offers === [] || $product === null || empty($product['is_on_vitrine'])) {
                 continue;
             }
-            unset($product['tags']);
             $sizeGrid = is_array($product['size_grid'] ?? null) ? $product['size_grid'] : [];
             if ($sizeGrid !== []) {
                 $sizes = $this->presentSizedOffers($sizeGrid, $offers);
@@ -258,7 +229,7 @@ final class GetCatalogUseCase
     {
         $indexed = [];
         foreach ($this->catalogItems->findActiveProductsByIds($ids) as $product) {
-            if (! $product instanceof Product) {
+            if (! $product instanceof Product || ! $product->flags()->isOnVitrine()) {
                 continue;
             }
             $indexed[$product->id()] = $this->presenter->product($product);
@@ -313,6 +284,7 @@ final class GetCatalogUseCase
             'slug' => $set->slug(),
             'description' => $set->description(),
             'status' => $set->status()->value,
+            'is_on_vitrine' => $set->isOnVitrine(),
             'composition' => $composition,
             'lines' => $composition,
             'price' => [

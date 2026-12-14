@@ -10,7 +10,7 @@ use App\Domain\Supporting\Catalog\ValueObject\ProductImage;
 
 /**
  * Единый формат ответа каталога для витрины и админки (товар без цен).
- * Теги/цена приходят снаружи из Menu — сюда не клеим.
+ * Цена приходит снаружи из Menu — сюда не клеим.
  */
 final class CatalogPresenter
 {
@@ -19,10 +19,9 @@ final class CatalogPresenter
     ) {}
 
     /**
-     * @param  list<array{code: string, label: string, color: string}>  $tags  теги снаружи (Menu филиала)
      * @return array<string, mixed>
      */
-    public function product(Product $product, array $tags = [], ?TechCard $techCard = null): array
+    public function product(Product $product, ?TechCard $techCard = null): array
     {
         return [
             'id' => $product->id(),
@@ -36,7 +35,7 @@ final class CatalogPresenter
             'nutrition' => $this->nutrition($product->nutrition()),
             'ingredients' => $product->ingredients(),
             'tech_card_search' => $this->techCardSearchText($techCard),
-            'tags' => $tags,
+            ...$product->flags()->toArray(),
             'images' => $this->images($product->images()),
             'size_grid' => $this->sizeGrid($product),
         ];
@@ -77,23 +76,20 @@ final class CatalogPresenter
             'description' => $product->description(),
             'sku' => $product->sku(),
             'size_grid' => $this->sizeGrid($product),
+            ...$product->flags()->toArray(),
         ];
     }
 
     /**
      * @param  list<array{id: int, path: string, sort_order: int, focus_x: float|null, focus_y: float|null}>  $images
-     * @return array<string, mixed>
-     */
-    /**
      * @param  list<TechCard>  $techCards
-     * @param  list<int>  $tagIds
+     * @return array<string, mixed>
      */
     public function adminProductDetail(
         Product $product,
         array $images,
         ?TechCard $techCard = null,
         array $techCards = [],
-        array $tagIds = [],
     ): array {
         $cards = $techCards;
         if ($cards === [] && $techCard instanceof TechCard) {
@@ -116,7 +112,7 @@ final class CatalogPresenter
             'tech_cards' => array_map(fn (TechCard $card): array => $this->techCard($card) + [
                 'size_code' => $card->sizeCode(),
             ], $cards),
-            'tag_ids' => array_values($tagIds),
+            ...$product->flags()->toArray(),
         ];
     }
 

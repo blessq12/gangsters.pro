@@ -9,28 +9,23 @@ use App\Application\Catalog\Command\ReorderCategoriesUseCase;
 use App\Application\Catalog\Command\ReplaceCategoryEntriesUseCase;
 use App\Application\Catalog\Command\SaveCatalogCategoryUseCase;
 use App\Application\Catalog\Command\SaveCatalogSetUseCase;
-use App\Application\Catalog\Command\SaveCatalogTagUseCase;
 use App\Application\Catalog\Command\SaveSetPriceUseCase;
 use App\Application\Catalog\Command\UpdateCatalogSetImageUseCase;
 use App\Application\Catalog\Presenter\CatalogPresenter;
 use App\Application\Catalog\Presenter\CatalogReferencePresenter;
 use App\Application\Catalog\Query\ListSetsWithPricesUseCase;
 use App\Application\Catalog\Query\ListVitrineCategoriesUseCase;
-use App\Domain\Supporting\Catalog\Repository\SetImageRepository;
-use App\Domain\Supporting\Catalog\Entity\Tag;
-use App\Domain\Supporting\Catalog\Enum\CatalogEntryKind;
 use App\Domain\Supporting\Catalog\Repository\CategoryRepository;
-use App\Domain\Supporting\Catalog\Repository\EntryTagRepository;
+use App\Domain\Supporting\Catalog\Repository\SetImageRepository;
+use App\Domain\Supporting\Catalog\Repository\SetPriceRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
-use App\Domain\Supporting\Catalog\Repository\TagRepository;
-use App\Domain\Supporting\Catalog\SystemTagCodes;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 
 /**
- * Справочник + витрина каталога: Category / Tag / Set / prices / entries / entry-tags.
+ * Справочник + витрина каталога: Category / Set / prices / entries.
  */
 final class CatalogReferenceController extends Controller
 {
@@ -96,42 +91,6 @@ final class CatalogReferenceController extends Controller
         }
     }
 
-    public function indexTags(TagRepository $tags): JsonResponse
-    {
-        return response()->json([
-            'items' => array_map(
-                fn (Tag $row): array => $this->presenter->tag($row),
-                $tags->listAll(),
-            ),
-        ]);
-    }
-
-    public function storeTag(Request $request, SaveCatalogTagUseCase $useCase): JsonResponse
-    {
-        return $this->saveTag($request, $useCase, null);
-    }
-
-    public function updateTag(int $id, Request $request, SaveCatalogTagUseCase $useCase): JsonResponse
-    {
-        return $this->saveTag($request, $useCase, $id);
-    }
-
-    public function destroyTag(
-        int $id,
-        TagRepository $tags,
-        EntryTagRepository $entryTags,
-    ): JsonResponse {
-        $tag = $tags->findById($id);
-        if ($tag !== null && SystemTagCodes::isSystem($tag->code())) {
-            return response()->json(['message' => 'Системный тег нельзя удалить.'], 422);
-        }
-
-        $entryTags->deleteByTagId($id);
-        $tags->delete($id);
-
-        return response()->json(['ok' => true]);
-    }
-
     public function indexSets(ListSetsWithPricesUseCase $useCase): JsonResponse
     {
         return response()->json($useCase->execute());
@@ -140,8 +99,8 @@ final class CatalogReferenceController extends Controller
     public function showSet(
         int $id,
         SetRepository $sets,
-        EntryTagRepository $entryTags,
         SetImageRepository $images,
+        SetPriceRepository $prices,
         CatalogPresenter $catalogPresenter,
     ): JsonResponse {
         $set = $sets->findById($id);
@@ -149,11 +108,14 @@ final class CatalogReferenceController extends Controller
             return response()->json(['message' => 'Набор не найден.'], 404);
         }
         $row = $this->presenter->set($set);
-        $row['tag_ids'] = $entryTags->findTagIdsForEntry(CatalogEntryKind::Set, $set->id());
         $row['images'] = array_map(
             fn (array $image): array => $catalogPresenter->adminImage($image),
             $images->listBySetId($set->id()),
         );
+        $price = $prices->find($set->id());
+        $row['is_available'] = $price?->isAvailable() ?? false;
+        $row['price_kopecks'] = $price?->priceKopecks() ?? 0;
+        $row['has_price'] = $price !== null;
 
         return response()->json($row);
     }
@@ -263,41 +225,6 @@ final class CatalogReferenceController extends Controller
         }
     }
 
-    public function showEntryTags(Request $request, EntryTagRepository $entryTags): JsonResponse
-    {
-        $validated = $request->validate([
-            'entry_kind' => ['required', 'string', 'in:product,set'],
-            'entry_id' => ['required', 'integer', 'min:1'],
-        ]);
-        $kind = CatalogEntryKind::from((string) $validated['entry_kind']);
-
-        return response()->json([
-            'entry_kind' => $kind->value,
-            'entry_id' => (int) $validated['entry_id'],
-            'tag_ids' => $entryTags->findTagIdsForEntry($kind, (int) $validated['entry_id']),
-        ]);
-    }
-
-    public function syncEntryTags(Request $request, EntryTagRepository $entryTags): JsonResponse
-    {
-        $validated = $request->validate([
-            'entry_kind' => ['required', 'string', 'in:product,set'],
-            'entry_id' => ['required', 'integer', 'min:1'],
-            'tag_ids' => ['required', 'array'],
-            'tag_ids.*' => ['integer', 'min:1'],
-        ]);
-        $kind = CatalogEntryKind::from((string) $validated['entry_kind']);
-        $entryId = (int) $validated['entry_id'];
-        $tagIds = array_map(static fn ($id): int => (int) $id, $validated['tag_ids']);
-        $entryTags->syncEntryTags($kind, $entryId, $tagIds);
-
-        return response()->json([
-            'entry_kind' => $kind->value,
-            'entry_id' => $entryId,
-            'tag_ids' => $entryTags->findTagIdsForEntry($kind, $entryId),
-        ]);
-    }
-
     private function saveCategory(Request $request, SaveCatalogCategoryUseCase $useCase, ?int $id): JsonResponse
     {
         $validated = $request->validate([
@@ -322,30 +249,6 @@ final class CatalogReferenceController extends Controller
         }
     }
 
-    private function saveTag(Request $request, SaveCatalogTagUseCase $useCase, ?int $id): JsonResponse
-    {
-        $validated = $request->validate([
-            'code' => ['required', 'string', 'max:64'],
-            'label' => ['required', 'string', 'max:255'],
-            'color' => ['required', 'string', 'max:32'],
-            'is_active' => ['required', 'boolean'],
-            'sort_order' => ['required', 'integer', 'min:0'],
-        ]);
-
-        try {
-            return response()->json($useCase->execute(
-                id: $id,
-                code: (string) $validated['code'],
-                label: (string) $validated['label'],
-                color: (string) $validated['color'],
-                isActive: (bool) $validated['is_active'],
-                sortOrder: (int) $validated['sort_order'],
-            ), $id === null ? 201 : 200);
-        } catch (InvalidArgumentException $exception) {
-            return response()->json(['message' => $exception->getMessage()], 422);
-        }
-    }
-
     private function saveSet(Request $request, SaveCatalogSetUseCase $useCase, ?int $id): JsonResponse
     {
         $validated = $request->validate([
@@ -353,6 +256,7 @@ final class CatalogReferenceController extends Controller
             'slug' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'status' => ['required', 'string', 'in:active,archived'],
+            'is_on_vitrine' => ['sometimes', 'boolean'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.catalog_item_id' => ['required', 'integer', 'min:1'],
             'lines.*.quantity' => ['required', 'integer', 'min:1'],
@@ -374,6 +278,7 @@ final class CatalogReferenceController extends Controller
                     ],
                     $validated['lines'],
                 ),
+                isOnVitrine: (bool) ($validated['is_on_vitrine'] ?? false),
             ), $id === null ? 201 : 200);
         } catch (InvalidArgumentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);

@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
  * @property string $slug
  * @property string|null $description
  * @property string $status
+ * @property bool $is_on_vitrine
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -27,6 +28,14 @@ final class SetModel extends Model
         'slug',
         'description',
         'status',
+        'is_on_vitrine',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    protected $casts = [
+        'is_on_vitrine' => 'boolean',
     ];
 
     /**
