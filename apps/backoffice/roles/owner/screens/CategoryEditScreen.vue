@@ -8,25 +8,14 @@ import {
     replaceCatalogCategoryItems,
     storeCatalogCategory,
     updateCatalogCategory,
-    updateProductFlags,
 } from "../../../api/catalog.js";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
 import UiFormField from "../../../shell/components/ui/UiFormField.vue";
 import UiInput from "../../../shell/components/ui/UiInput.vue";
-import UiToggle from "../../../shell/components/ui/UiToggle.vue";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useToast } from "../../../shell/composables/useToast.js";
 import { fetchAllProducts } from "../composables/fetchAllProducts.js";
-
-const FLAG_CHIPS = [
-    { key: "is_on_vitrine", label: "витрина" },
-    { key: "is_roll", label: "ролл" },
-    { key: "is_hot", label: "горячее" },
-    { key: "is_complement", label: "комплект" },
-    { key: "is_gift", label: "подарок" },
-    { key: "is_accompanying", label: "сопутств." },
-];
 
 const route = useRoute();
 const router = useRouter();
@@ -41,8 +30,6 @@ const products = ref([]);
 const sets = ref([]);
 const addKey = ref("");
 const fieldErrors = reactive({});
-/** @type {Record<number, boolean>} */
-const flagsBusyById = reactive({});
 const form = reactive({
     name: "",
     sort_order: "0",
@@ -79,10 +66,6 @@ const optionByKey = computed(
     () => new Map(entryOptions.value.map((option) => [option.key, option])),
 );
 
-const productById = computed(
-    () => new Map(products.value.map((item) => [Number(item.id), item])),
-);
-
 const availableOptions = computed(() => {
     const used = new Set(form.items.map((item) => `${item.entry_kind}:${item.entry_id}`));
     return entryOptions.value.filter((option) => !used.has(option.key));
@@ -93,60 +76,6 @@ function itemLabel(item) {
         optionByKey.value.get(`${item.entry_kind}:${item.entry_id}`)?.label ??
         `${item.entry_kind === "set" ? "Набор" : "Товар"} #${item.entry_id}`
     );
-}
-
-/** @param {boolean} on */
-function flagChipClass(on) {
-    return on
-        ? "border-bo-accent/60 bg-bo-accent/15 text-bo-fg"
-        : "border-bo-border bg-white/[0.04] text-bo-muted hover:border-bo-border-strong hover:text-bo-fg";
-}
-
-/**
- * @param {number} productId
- */
-function productFlags(productId) {
-    const product = productById.value.get(Number(productId));
-    return {
-        is_roll: Boolean(product?.is_roll),
-        is_hot: Boolean(product?.is_hot),
-        is_complement: Boolean(product?.is_complement),
-        is_gift: Boolean(product?.is_gift),
-        is_accompanying: Boolean(product?.is_accompanying),
-        is_on_vitrine: Boolean(product?.is_on_vitrine),
-    };
-}
-
-/**
- * @param {number} productId
- * @param {string} key
- */
-async function toggleProductFlag(productId, key) {
-    const id = Number(productId);
-    const product = productById.value.get(id);
-    if (!product || flagsBusyById[id]) {
-        return;
-    }
-    const previous = productFlags(id);
-    const next = { ...previous, [key]: !previous[key] };
-    Object.assign(product, next);
-    flagsBusyById[id] = true;
-    try {
-        const saved = await updateProductFlags(id, next);
-        Object.assign(product, {
-            is_roll: Boolean(saved?.is_roll),
-            is_hot: Boolean(saved?.is_hot),
-            is_complement: Boolean(saved?.is_complement),
-            is_gift: Boolean(saved?.is_gift),
-            is_accompanying: Boolean(saved?.is_accompanying),
-            is_on_vitrine: Boolean(saved?.is_on_vitrine),
-        });
-    } catch (err) {
-        Object.assign(product, previous);
-        toast.error(err instanceof Error ? err.message : "Не удалось сохранить свойство");
-    } finally {
-        delete flagsBusyById[id];
-    }
 }
 
 function clearErrors() {
@@ -308,18 +237,6 @@ onMounted(load);
                         <UiFormField label="Порядок" :error="fieldErrors.sort_order">
                             <UiInput v-model="form.sort_order" type="number" />
                         </UiFormField>
-                        <div class="flex flex-col gap-3">
-                            <UiToggle
-                                v-model="form.is_active"
-                                label-on="Активна"
-                                label-off="Выключена"
-                            />
-                            <UiToggle
-                                v-model="form.is_on_vitrine"
-                                label-on="На витрине"
-                                label-off="Скрыта с витрины"
-                            />
-                        </div>
                     </div>
                 </UiCard>
             </div>
@@ -336,46 +253,18 @@ onMounted(load);
                         class="mb-4 divide-y divide-bo-border border border-bo-border"
                     >
                         <template #item="{ element, index }">
-                            <div class="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center">
-                                <div class="flex min-w-0 flex-1 items-center gap-2">
-                                    <button
-                                        type="button"
-                                        class="drag-handle cursor-grab px-1 text-bo-muted"
-                                        aria-label="Перетащить"
-                                    >
-                                        ⋮⋮
-                                    </button>
-                                    <span class="min-w-0 flex-1 text-sm">{{
-                                        itemLabel(element)
-                                    }}</span>
-                                    <UiButton class="!h-9 !px-2.5" @click="removeItem(index)">
-                                        ×
-                                    </UiButton>
-                                </div>
-                                <div
-                                    v-if="element.entry_kind === 'product'"
-                                    class="flex flex-wrap gap-1 sm:max-w-[22rem]"
+                            <div class="flex min-w-0 items-center gap-2 px-3 py-2.5">
+                                <button
+                                    type="button"
+                                    class="drag-handle cursor-grab px-1 text-bo-muted"
+                                    aria-label="Перетащить"
                                 >
-                                    <button
-                                        v-for="chip in FLAG_CHIPS"
-                                        :key="chip.key"
-                                        type="button"
-                                        class="inline-flex h-7 items-center border px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                                        :class="
-                                            flagChipClass(
-                                                Boolean(
-                                                    productById.get(Number(element.entry_id))?.[
-                                                        chip.key
-                                                    ],
-                                                ),
-                                            )
-                                        "
-                                        :disabled="flagsBusyById[Number(element.entry_id)]"
-                                        @click="toggleProductFlag(element.entry_id, chip.key)"
-                                    >
-                                        {{ chip.label }}
-                                    </button>
-                                </div>
+                                    ⋮⋮
+                                </button>
+                                <span class="min-w-0 flex-1 text-sm">{{ itemLabel(element) }}</span>
+                                <UiButton class="!h-9 !px-2.5" @click="removeItem(index)">
+                                    ×
+                                </UiButton>
                             </div>
                         </template>
                     </draggable>

@@ -1,20 +1,25 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
 import draggable from "vuedraggable";
 import {
     deleteCatalogCategory,
     listCatalogCategories,
     reorderCatalogCategories,
+    updateCatalogCategory,
 } from "../../../../api/catalog.js";
 import { useApi } from "../../../../shell/composables/useApi.js";
 import { useToast } from "../../../../shell/composables/useToast.js";
 import ShellIcon from "../../../../shell/components/ShellIcon.vue";
-import UiBadge from "../../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../../shell/components/ui/UiCard.vue";
 import UiConfirmDialog from "../../../../shell/components/ui/UiConfirmDialog.vue";
 import UiInput from "../../../../shell/components/ui/UiInput.vue";
+
+const CATEGORY_FLAG_CHIPS = [
+    { key: "is_active", label: "активна" },
+    { key: "is_on_vitrine", label: "витрина" },
+];
 
 const router = useRouter();
 const toast = useToast();
@@ -24,6 +29,8 @@ const reorderApi = useApi();
 const searchQuery = ref("");
 const rows = ref([]);
 const deleteTarget = ref(null);
+/** @type {Record<number, boolean>} */
+const flagsBusyById = reactive({});
 
 const confirmMessage = computed(() =>
     deleteTarget.value ? `Удалить категорию «${deleteTarget.value.name}» из справочника?` : "",
@@ -41,6 +48,72 @@ const filteredRows = computed(() => {
         return hay.includes(q);
     });
 });
+
+/** @param {boolean} on */
+function chipClass(on) {
+    return on
+        ? "border-bo-accent/60 bg-bo-accent/15 text-bo-fg"
+        : "border-bo-border bg-white/[0.04] text-bo-muted hover:border-bo-border-strong hover:text-bo-fg";
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ * @param {string} key
+ */
+function categoryChipOn(row, key) {
+    if (key === "is_active") {
+        return row.is_active !== false;
+    }
+    return Boolean(row[key]);
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ * @param {string} key
+ */
+async function toggleCategoryChip(row, key) {
+    const id = Number(row.id);
+    if (!Number.isFinite(id) || id < 1 || flagsBusyById[id]) {
+        return;
+    }
+    const name = String(row.name ?? "").trim();
+    if (name === "") {
+        toast.error("Нельзя править категорию без названия");
+        return;
+    }
+
+    const previousActive = row.is_active !== false;
+    const previousVitrine = Boolean(row.is_on_vitrine);
+    let isActive = previousActive;
+    let isOnVitrine = previousVitrine;
+    if (key === "is_active") {
+        isActive = !previousActive;
+        row.is_active = isActive;
+    } else if (key === "is_on_vitrine") {
+        isOnVitrine = !previousVitrine;
+        row.is_on_vitrine = isOnVitrine;
+    } else {
+        return;
+    }
+
+    flagsBusyById[id] = true;
+    try {
+        const saved = await updateCatalogCategory(id, {
+            name,
+            sort_order: Number(row.sort_order ?? 0),
+            is_active: isActive,
+            is_on_vitrine: isOnVitrine,
+        });
+        row.is_active = saved?.is_active !== false;
+        row.is_on_vitrine = Boolean(saved?.is_on_vitrine);
+    } catch (err) {
+        row.is_active = previousActive;
+        row.is_on_vitrine = previousVitrine;
+        toast.error(err instanceof Error ? err.message : "Не удалось сохранить свойство");
+    } finally {
+        delete flagsBusyById[id];
+    }
+}
 
 async function load() {
     try {
@@ -139,11 +212,19 @@ onMounted(load);
                     <span class="text-xs text-bo-muted">
                         {{ (element.items ?? []).length }} поз.
                     </span>
-                    <UiBadge
-                        :variant="element.is_active ? 'success' : 'neutral'"
-                        :text="element.is_active ? 'активна' : 'выкл'"
-                    />
-                    <UiBadge v-if="element.is_on_vitrine" variant="success" text="витрина" />
+                    <div class="flex flex-wrap gap-1">
+                        <button
+                            v-for="chip in CATEGORY_FLAG_CHIPS"
+                            :key="chip.key"
+                            type="button"
+                            class="inline-flex h-7 items-center border px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                            :class="chipClass(categoryChipOn(element, chip.key))"
+                            :disabled="flagsBusyById[Number(element.id)]"
+                            @click.stop="toggleCategoryChip(element, chip.key)"
+                        >
+                            {{ chip.label }}
+                        </button>
+                    </div>
                     <div class="flex flex-wrap gap-1">
                         <UiButton class="!h-9 !px-2.5" @click.stop="openEdit(element)">
                             <ShellIcon name="edit" class="h-4 w-4" />
@@ -169,11 +250,19 @@ onMounted(load);
                     {{ element.name }}
                 </button>
                 <span class="text-xs text-bo-muted">{{ (element.items ?? []).length }} поз.</span>
-                <UiBadge
-                    :variant="element.is_active ? 'success' : 'neutral'"
-                    :text="element.is_active ? 'активна' : 'выкл'"
-                />
-                <UiBadge v-if="element.is_on_vitrine" variant="success" text="витрина" />
+                <div class="flex flex-wrap gap-1">
+                    <button
+                        v-for="chip in CATEGORY_FLAG_CHIPS"
+                        :key="chip.key"
+                        type="button"
+                        class="inline-flex h-7 items-center border px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                        :class="chipClass(categoryChipOn(element, chip.key))"
+                        :disabled="flagsBusyById[Number(element.id)]"
+                        @click.stop="toggleCategoryChip(element, chip.key)"
+                    >
+                        {{ chip.label }}
+                    </button>
+                </div>
                 <div class="flex flex-wrap gap-1">
                     <UiButton class="!h-9 !px-2.5" @click.stop="openEdit(element)">
                         <ShellIcon name="edit" class="h-4 w-4" />
