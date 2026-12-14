@@ -14,9 +14,11 @@ const {
     showProductDetailModal,
     openProductDetail,
     selectedCategoryId,
+    selectedFilterTag,
     mobileCardViewMode,
-    menuSections,
+    displayMenuSections,
     categoryTabs,
+    filterTagTabs,
     selectedProduct,
     loading,
     catalogEmptyMessage,
@@ -52,10 +54,12 @@ function onCategoryChange(id) {
 }
 
 watch(
-    [menuSections, loading],
+    [displayMenuSections, loading, selectedFilterTag],
     async () => {
         await nextTick();
-        reconnect();
+        if (selectedFilterTag.value == null) {
+            reconnect();
+        }
     },
     { flush: "post" },
 );
@@ -91,6 +95,8 @@ watch(
                 @search="openSearch"
             />
 
+            <CatalogFilterTagsBase v-model="selectedFilterTag" :tags="filterTagTabs" />
+
             <CatalogViewControlsMobile
                 :class="m.viewControls"
                 v-model:view-mode="mobileCardViewMode"
@@ -99,7 +105,7 @@ watch(
             <!-- Лента не ждёт dockReady: скелетон/карточки параллельно intro. -->
             <CatalogProductsBase
                 ref="productsCompRef"
-                :sections="menuSections"
+                :sections="displayMenuSections"
                 :loading="loading"
                 :empty-message="catalogEmptyMessage"
                 :mobile-card-view-mode="mobileCardViewMode"

@@ -96,9 +96,24 @@ export function mapCatalogTreeFromPayload(payload) {
         .map((row) => normalizeCatalogItem(row))
         .filter(Boolean);
 
+    const filterTags = (Array.isArray(payload?.filter_tags) ? payload.filter_tags : [])
+        .map((row) => {
+            if (!row || typeof row !== "object") return null;
+            const id = Number(row.id);
+            if (!Number.isFinite(id) || id < 1) return null;
+            return {
+                id,
+                name: String(row.name || "").trim() || `#${id}`,
+                sort_order: Number(row.sort_order ?? 0),
+            };
+        })
+        .filter(Boolean)
+        .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+
     return {
         categories: menuNodes,
         accompanyingCategories: accompanyingNodes,
         complementProducts,
+        filterTags,
     };
 }

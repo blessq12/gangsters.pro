@@ -3,7 +3,9 @@
 namespace App\Application\Catalog\Query;
 
 use App\Application\Catalog\Presenter\CatalogPresenter;
+use App\Application\Catalog\Presenter\FilterTagPresenter;
 use App\Domain\Supporting\Catalog\Entity\Category;
+use App\Domain\Supporting\Catalog\Entity\FilterTag;
 use App\Domain\Supporting\Catalog\Entity\ItemPrice;
 use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Entity\Set;
@@ -13,7 +15,9 @@ use App\Domain\Supporting\Catalog\Port\CatalogBranchLookupPort;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\CategoryEntryRepository;
 use App\Domain\Supporting\Catalog\Repository\CategoryRepository;
+use App\Domain\Supporting\Catalog\Repository\FilterTagRepository;
 use App\Domain\Supporting\Catalog\Repository\ItemPriceRepository;
+use App\Domain\Supporting\Catalog\Repository\ProductFilterTagRepository;
 use App\Domain\Supporting\Catalog\Repository\SetPriceRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
 use App\Shared\ValueObject\Money;
@@ -32,11 +36,15 @@ final class GetCatalogUseCase
         private readonly SetPriceRepository $setPrices,
         private readonly ItemPriceRepository $itemPrices,
         private readonly CatalogItemRepository $catalogItems,
+        private readonly FilterTagRepository $filterTags,
+        private readonly ProductFilterTagRepository $productFilterTags,
         private readonly CatalogPresenter $presenter,
+        private readonly FilterTagPresenter $filterTagPresenter,
     ) {}
 
     /**
      * @return array{
+     *     filter_tags: list<array{id: int, name: string, sort_order: int}>,
      *     categories: list<array{category: array<string, mixed>, items: list<array<string, mixed>>}>,
      *     accompanying_categories: list<array{category: array<string, mixed>, items: list<array<string, mixed>>}>,
      *     complement_products: list<array<string, mixed>>
@@ -81,11 +89,87 @@ final class GetCatalogUseCase
             }
         }
 
+        $productIds = $this->collectProductIds([...$menuCategories, ...$accompanying, [
+            'items' => array_values($complementProducts),
+        ]]);
+        $tagsByProductId = $this->productFilterTags->listTagIdsByProductIds($productIds);
+        $this->attachFilterTagIds($menuCategories, $tagsByProductId);
+        $this->attachFilterTagIds($accompanying, $tagsByProductId);
+        foreach ($complementProducts as $productId => $item) {
+            $complementProducts[$productId]['filter_tag_ids'] = $tagsByProductId[$productId] ?? [];
+        }
+
         return [
+            'filter_tags' => $this->presentUsedFilterTags($tagsByProductId),
             'categories' => $menuCategories,
             'accompanying_categories' => $accompanying,
             'complement_products' => array_values($complementProducts),
         ];
+    }
+
+    /**
+     * @param  list<array{items?: list<array<string, mixed>>}>  $nodes
+     * @return list<int>
+     */
+    private function collectProductIds(array $nodes): array
+    {
+        $ids = [];
+        foreach ($nodes as $node) {
+            foreach ($node['items'] ?? [] as $item) {
+                $productId = $this->productIdOf($item);
+                if ($productId !== null) {
+                    $ids[$productId] = $productId;
+                }
+            }
+        }
+
+        return array_values($ids);
+    }
+
+    /**
+     * @param  list<array{items: list<array<string, mixed>>}>  $nodes
+     * @param  array<int, list<int>>  $tagsByProductId
+     */
+    private function attachFilterTagIds(array &$nodes, array $tagsByProductId): void
+    {
+        foreach ($nodes as &$node) {
+            foreach ($node['items'] as &$item) {
+                $productId = $this->productIdOf($item);
+                if ($productId === null) {
+                    continue;
+                }
+                $item['filter_tag_ids'] = $tagsByProductId[$productId] ?? [];
+            }
+            unset($item);
+        }
+        unset($node);
+    }
+
+    /**
+     * @param  array<int, list<int>>  $tagsByProductId
+     * @return list<array{id: int, name: string, sort_order: int}>
+     */
+    private function presentUsedFilterTags(array $tagsByProductId): array
+    {
+        $usedIds = [];
+        foreach ($tagsByProductId as $tagIds) {
+            foreach ($tagIds as $tagId) {
+                $usedIds[(int) $tagId] = (int) $tagId;
+            }
+        }
+        if ($usedIds === []) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($this->filterTags->listActive() as $tag) {
+            if (! $tag instanceof FilterTag || ! isset($usedIds[$tag->id()])) {
+                continue;
+            }
+            $out[] = $this->filterTagPresenter->publicTag($tag);
+        }
+
+        return $out;
     }
 
     /**

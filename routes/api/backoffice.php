@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\Backoffice\AuthController;
+use App\Http\Controllers\Api\Backoffice\CatalogFilterTagController;
 use App\Http\Controllers\Api\Backoffice\CatalogReferenceController;
 use App\Http\Controllers\Api\Backoffice\CatalogController;
 use App\Http\Controllers\Api\Backoffice\ClientController;
@@ -125,9 +126,19 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
                 ->whereNumber('id');
             Route::patch('catalog/products/{id}/flags', [CatalogController::class, 'updateProductFlags'])
                 ->whereNumber('id');
+            Route::put('catalog/products/{id}/filter-tags', [CatalogFilterTagController::class, 'replaceProductTags'])
+                ->whereNumber('id');
             Route::put('catalog/products/{id}/related', [CatalogController::class, 'replaceProductRelations'])
                 ->whereNumber('id');
             Route::delete('catalog/products/{id}', [CatalogController::class, 'destroyProduct'])
+                ->whereNumber('id');
+
+            Route::get('catalog/filter-tags', [CatalogFilterTagController::class, 'index']);
+            Route::post('catalog/filter-tags', [CatalogFilterTagController::class, 'store']);
+            Route::put('catalog/filter-tags/order', [CatalogFilterTagController::class, 'reorder']);
+            Route::put('catalog/filter-tags/{id}', [CatalogFilterTagController::class, 'update'])
+                ->whereNumber('id');
+            Route::delete('catalog/filter-tags/{id}', [CatalogFilterTagController::class, 'destroy'])
                 ->whereNumber('id');
 
             Route::post('catalog/items/{id}/images', [CatalogController::class, 'storeItemImage'])

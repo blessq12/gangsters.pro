@@ -4,6 +4,7 @@ namespace App\Application\Catalog\Query;
 
 use App\Application\Catalog\Presenter\CatalogPresenter;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
+use App\Domain\Supporting\Catalog\Repository\ProductFilterTagRepository;
 use App\Domain\Supporting\Catalog\Repository\ProductRelationRepository;
 use App\Domain\Supporting\Catalog\Repository\TechCardRepository;
 
@@ -13,6 +14,7 @@ final class GetAdminProductUseCase
         private readonly CatalogItemRepository $items,
         private readonly TechCardRepository $techCards,
         private readonly ProductRelationRepository $relations,
+        private readonly ProductFilterTagRepository $productFilterTags,
         private readonly CatalogPresenter $presenter,
     ) {}
 
@@ -34,6 +36,7 @@ final class GetAdminProductUseCase
             $cards,
         );
         $payload['related_product_ids'] = $this->relations->listRelatedIds($id);
+        $payload['filter_tag_ids'] = $this->productFilterTags->listTagIdsByProductId($id);
 
         return $payload;
     }

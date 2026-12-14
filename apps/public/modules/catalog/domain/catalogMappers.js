@@ -233,6 +233,10 @@ function normalizeCatalogProduct(apiProduct) {
               ? Number(paidTwin.id)
               : null;
 
+    const filterTagIds = Array.isArray(apiProduct.filter_tag_ids)
+        ? apiProduct.filter_tag_ids.map(Number).filter((tagId) => Number.isFinite(tagId) && tagId > 0)
+        : [];
+
     return {
         id,
         kind: "product",
@@ -248,6 +252,7 @@ function normalizeCatalogProduct(apiProduct) {
         imageSrcset,
         imageFocus,
         nutrition,
+        filter_tag_ids: filterTagIds,
         paidTwinProductId:
             Number.isFinite(resolvedPaidTwinProductId) && resolvedPaidTwinProductId > 0
                 ? resolvedPaidTwinProductId

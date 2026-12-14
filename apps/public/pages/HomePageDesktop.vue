@@ -13,9 +13,11 @@ const {
     showProductDetailModal,
     openProductDetail,
     selectedCategoryId,
+    selectedFilterTag,
     desktopCardsPerRow,
-    menuSections,
+    displayMenuSections,
     categoryTabs,
+    filterTagTabs,
     selectedProduct,
     loading,
     catalogEmptyMessage,
@@ -51,10 +53,12 @@ function onCategoryChange(id) {
 }
 
 watch(
-    [menuSections, loading],
+    [displayMenuSections, loading, selectedFilterTag],
     async () => {
         await nextTick();
-        reconnect();
+        if (selectedFilterTag.value == null) {
+            reconnect();
+        }
     },
     { flush: "post" },
 );
@@ -90,6 +94,8 @@ watch(
                 @search="openSearch"
             />
 
+            <CatalogFilterTagsBase v-model="selectedFilterTag" :tags="filterTagTabs" />
+
             <div :class="d.catalogControlsRow">
                 <CatalogViewControlsDesktop v-model:cards-per-row="desktopCardsPerRow" />
             </div>
@@ -97,7 +103,7 @@ watch(
             <!-- Лента не ждёт dockReady: скелетон/карточки параллельно intro. -->
             <CatalogProductsBase
                 ref="productsCompRef"
-                :sections="menuSections"
+                :sections="displayMenuSections"
                 :loading="loading"
                 :empty-message="catalogEmptyMessage"
                 :cards-per-row="desktopCardsPerRow"

@@ -1,10 +1,12 @@
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
     deleteItemPrice,
     getItemPrices,
     getProduct,
+    listFilterTags,
+    replaceProductFilterTags,
     replaceProductRelations,
     saveItemPrice,
     storeProduct,
@@ -56,6 +58,13 @@ const allProducts = ref([]);
 /** @type {import('vue').Ref<number[]>} */
 const relatedProductIds = ref([]);
 const addRelatedId = ref("");
+/** @type {import('vue').Ref<Array<{ id: number, name: string, is_active?: boolean }>>} */
+const filterTagsDictionary = ref([]);
+/** @type {import('vue').Ref<number[]>} */
+const filterTagIds = ref([]);
+const filterTagsOpen = ref(false);
+const filterTagsBusy = ref(false);
+const filterTagsRoot = ref(/** @type {HTMLElement|null} */ (null));
 /** @type {import('vue').Ref<Array<{ sizeCode: string|null, label: string, isAvailable: boolean, priceRubles: string }>>} */
 const priceRows = ref([]);
 const fieldErrors = reactive({});
@@ -207,9 +216,69 @@ function applyDetail(payload) {
     relatedProductIds.value = Array.isArray(payload?.related_product_ids)
         ? payload.related_product_ids.map(Number).filter((id) => id > 0)
         : [];
+    filterTagIds.value = Array.isArray(payload?.filter_tag_ids)
+        ? payload.filter_tag_ids.map(Number).filter((id) => id > 0)
+        : [];
     addIngredientId.value = "";
     addRelatedId.value = "";
     syncPriceRowsFromGrid([]);
+}
+
+/** @param {boolean} on */
+function filterChipClass(on) {
+    return on
+        ? "border-bo-accent/60 bg-bo-accent/15 text-bo-fg"
+        : "border-bo-border bg-white/[0.04] text-bo-muted hover:border-bo-border-strong hover:text-bo-fg";
+}
+
+function hasFilterTag(tagId) {
+    return filterTagIds.value.includes(Number(tagId));
+}
+
+/**
+ * @param {number} tagId
+ */
+async function toggleFilterTag(tagId) {
+    const id = Number(tagId);
+    if (!Number.isFinite(id) || id < 1 || filterTagsBusy.value) {
+        return;
+    }
+    const previous = [...filterTagIds.value];
+    const next = hasFilterTag(id)
+        ? previous.filter((value) => value !== id)
+        : [...previous, id];
+    filterTagIds.value = next;
+
+    if (!productId.value) {
+        return;
+    }
+    filterTagsBusy.value = true;
+    try {
+        const saved = await replaceProductFilterTags(productId.value, {
+            filter_tag_ids: next,
+        });
+        filterTagIds.value = Array.isArray(saved?.filter_tag_ids)
+            ? saved.filter_tag_ids.map(Number).filter((value) => value > 0)
+            : next;
+    } catch (err) {
+        filterTagIds.value = previous;
+        toast.error(err instanceof Error ? err.message : "Не удалось сохранить теги");
+    } finally {
+        filterTagsBusy.value = false;
+    }
+}
+
+/**
+ * @param {MouseEvent} event
+ */
+function onFilterTagsDocumentClick(event) {
+    if (!filterTagsOpen.value || !(filterTagsRoot.value instanceof HTMLElement)) {
+        return;
+    }
+    const target = event.target;
+    if (target instanceof Node && !filterTagsRoot.value.contains(target)) {
+        filterTagsOpen.value = false;
+    }
 }
 
 const relatedOptions = computed(() => {
@@ -291,14 +360,18 @@ function syncPriceRowsFromGrid(entries) {
 }
 
 async function loadDictionaries() {
-    const [ingredientsPayload, products] = await Promise.all([
+    const [ingredientsPayload, products, filterTagsPayload] = await Promise.all([
         listIngredients({ offset: 0, limit: 500 }),
         fetchAllProducts(),
+        listFilterTags(),
     ]);
     warehouseIngredients.value = Array.isArray(ingredientsPayload?.items)
         ? ingredientsPayload.items
         : [];
     allProducts.value = products;
+    filterTagsDictionary.value = Array.isArray(filterTagsPayload?.items)
+        ? filterTagsPayload.items
+        : [];
 }
 
 async function loadPricesForProduct(id) {
@@ -550,6 +623,9 @@ async function save() {
                 await replaceProductRelations(id, {
                     related_product_ids: [...relatedProductIds.value],
                 });
+                await replaceProductFilterTags(id, {
+                    filter_tag_ids: [...filterTagIds.value],
+                });
                 await syncPrices(id);
             }
             return saved;
@@ -575,7 +651,14 @@ watch(
     },
     { deep: true },
 );
-onMounted(load);
+onMounted(() => {
+    document.addEventListener("click", onFilterTagsDocumentClick);
+    load();
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener("click", onFilterTagsDocumentClick);
+});
 </script>
 
 <template>
@@ -656,6 +739,52 @@ onMounted(load);
                             label-on="Сопутствующее"
                             label-off="Не сопутств."
                         />
+                    </div>
+                </UiCard>
+
+                <UiCard title="Теги">
+                    <p class="mb-3 text-sm text-bo-muted">
+                        Группировки витрины. Не путать со свойствами выше.
+                    </p>
+                    <div ref="filterTagsRoot" class="relative">
+                        <button
+                            type="button"
+                            class="inline-flex h-10 w-full items-center justify-between border border-bo-border bg-white/[0.04] px-3 text-sm text-bo-fg"
+                            :aria-expanded="filterTagsOpen"
+                            @click="filterTagsOpen = !filterTagsOpen"
+                        >
+                            <span>
+                                Теги
+                                <span class="text-bo-muted"
+                                    >({{ filterTagIds.length }})</span
+                                >
+                            </span>
+                            <span class="text-bo-muted">{{ filterTagsOpen ? "▴" : "▾" }}</span>
+                        </button>
+                        <div
+                            v-if="filterTagsOpen"
+                            class="absolute left-0 right-0 z-30 mt-2 border border-bo-border bg-bo-elevated p-3 shadow-bo-lg"
+                        >
+                            <p
+                                v-if="filterTagsDictionary.length === 0"
+                                class="text-sm text-bo-muted"
+                            >
+                                Словарь пуст — создай теги во вкладке «Теги».
+                            </p>
+                            <div v-else class="flex flex-wrap gap-1">
+                                <button
+                                    v-for="tag in filterTagsDictionary"
+                                    :key="tag.id"
+                                    type="button"
+                                    class="inline-flex h-7 items-center border px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                                    :class="filterChipClass(hasFilterTag(tag.id))"
+                                    :disabled="filterTagsBusy"
+                                    @click="toggleFilterTag(tag.id)"
+                                >
+                                    {{ tag.name }}
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </UiCard>
 

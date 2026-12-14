@@ -42,9 +42,11 @@ export const useCatalogStore = defineStore("catalog", {
         categories: [],
         accompanyingCategories: [],
         complementProducts: [],
+        filterTags: [],
         loading: false,
         error: null,
         selectedCategoryId: null,
+        selectedFilterTagId: null,
         selectedProduct: null,
         hasLoaded: false,
         desktopCardsPerRow: DESKTOP_CARDS_PER_ROW_DEFAULT,
@@ -67,6 +69,24 @@ export const useCatalogStore = defineStore("catalog", {
         flatProducts() {
             return this.menuCategoryEntries.flatMap((entry) => entry.products || []);
         },
+        /**
+         * Уникальные товары ленты (для filter-тега, cross-category).
+         */
+        uniqueFlatProducts() {
+            const seen = new Set();
+            const out = [];
+            for (const product of this.flatProducts) {
+                const id = Number(product?.id);
+                const key =
+                    product?.kind === "set" ? `set:${id}` : `product:${id}`;
+                if (!Number.isFinite(id) || id < 1 || seen.has(key)) {
+                    continue;
+                }
+                seen.add(key);
+                out.push(product);
+            }
+            return out;
+        },
         filteredProducts(state) {
             if (state.selectedCategoryId == null || state.selectedCategoryId === "") {
                 return this.flatProducts;
@@ -82,6 +102,20 @@ export const useCatalogStore = defineStore("catalog", {
             }
 
             return entry.products || [];
+        },
+        filteredByTagProducts(state) {
+            const tagId = state.selectedFilterTagId;
+            if (tagId == null || tagId === "") {
+                return [];
+            }
+            const selected = Number(tagId);
+            return this.uniqueFlatProducts.filter((product) => {
+                if (product?.kind === "set") {
+                    return false;
+                }
+                const ids = Array.isArray(product?.filter_tag_ids) ? product.filter_tag_ids : [];
+                return ids.some((id) => Number(id) === selected);
+            });
         },
         /**
          * Лента меню: все категории (включая сопутствующие).
@@ -105,6 +139,29 @@ export const useCatalogStore = defineStore("catalog", {
                 .filter((section) => section.products.length > 0)
                 .sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0));
         },
+        /**
+         * Лента для UI: при активном filter-теге — одна секция cross-category.
+         */
+        displayMenuSections(state) {
+            const tagId = state.selectedFilterTagId;
+            if (tagId == null || tagId === "") {
+                return this.menuSections;
+            }
+            const tag = (Array.isArray(state.filterTags) ? state.filterTags : []).find(
+                (row) => Number(row.id) === Number(tagId),
+            );
+            const products = this.filteredByTagProducts;
+            if (products.length === 0) {
+                return [];
+            }
+            return [
+                {
+                    id: `filter-tag:${tagId}`,
+                    name: tag?.name || "Подборка",
+                    products,
+                },
+            ];
+        },
         menuProducts() {
             return this.menuSections.flatMap((section) => section.products);
         },
@@ -113,6 +170,12 @@ export const useCatalogStore = defineStore("catalog", {
                 id: entry.category.id,
                 name: entry.category.name,
                 uri: entry.category.id,
+            }));
+        },
+        filterTagTabs(state) {
+            return (Array.isArray(state.filterTags) ? state.filterTags : []).map((tag) => ({
+                id: tag.id,
+                name: tag.name,
             }));
         },
     },
@@ -169,7 +232,22 @@ export const useCatalogStore = defineStore("catalog", {
         },
         setSelectedCategoryId(categoryId) {
             this.selectedCategoryId = categoryId ?? null;
+            if (categoryId != null && categoryId !== "") {
+                this.selectedFilterTagId = null;
+            }
             this.persist();
+        },
+        setSelectedFilterTagId(tagId) {
+            const next = tagId ?? null;
+            if (
+                this.selectedFilterTagId != null &&
+                next != null &&
+                Number(this.selectedFilterTagId) === Number(next)
+            ) {
+                this.selectedFilterTagId = null;
+                return;
+            }
+            this.selectedFilterTagId = next;
         },
         setSelectedProduct(product) {
             this.selectedProduct = product ?? null;
@@ -230,6 +308,15 @@ export const useCatalogStore = defineStore("catalog", {
                 this.complementProducts = Array.isArray(tree?.complementProducts)
                     ? tree.complementProducts
                     : [];
+                this.filterTags = Array.isArray(tree?.filterTags) ? tree.filterTags : [];
+                if (
+                    this.selectedFilterTagId != null &&
+                    !this.filterTags.some(
+                        (tag) => Number(tag.id) === Number(this.selectedFilterTagId),
+                    )
+                ) {
+                    this.selectedFilterTagId = null;
+                }
                 this.sanitizePersistedFiltersAfterLoad();
 
                 this.hasLoaded = true;

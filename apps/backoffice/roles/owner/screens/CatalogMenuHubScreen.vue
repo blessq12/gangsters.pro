@@ -9,6 +9,9 @@ const CatalogSetsPanel = defineAsyncComponent(
 const CatalogCategoriesPanel = defineAsyncComponent(
     () => import("../components/catalog/CatalogCategoriesPanel.vue"),
 );
+const CatalogFilterTagsPanel = defineAsyncComponent(
+    () => import("../components/catalog/CatalogFilterTagsPanel.vue"),
+);
 
 const route = useRoute();
 const router = useRouter();
@@ -17,6 +20,7 @@ const sections = [
     { id: "products", label: "Товары" },
     { id: "sets", label: "Наборы" },
     { id: "categories", label: "Категории" },
+    { id: "tags", label: "Теги" },
 ];
 
 const sectionIds = sections.map((item) => item.id);
@@ -60,7 +64,7 @@ watch(
             <div class="space-y-1">
                 <h1 class="text-2xl font-semibold tracking-tight text-bo-fg">Каталог</h1>
                 <p class="text-sm text-bo-muted">
-                    Товары, наборы и категории. Цены и витрина — на карточке сущности.
+                    Товары, наборы, категории и теги группировок. Цены и витрина — на карточке.
                 </p>
             </div>
 
@@ -84,6 +88,7 @@ watch(
 
         <CatalogScreen v-if="section === 'products'" embedded />
         <CatalogSetsPanel v-else-if="section === 'sets'" />
-        <CatalogCategoriesPanel v-else />
+        <CatalogCategoriesPanel v-else-if="section === 'categories'" />
+        <CatalogFilterTagsPanel v-else />
     </div>
 </template>

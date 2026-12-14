@@ -236,7 +236,15 @@ export function useProductMeta(productSource) {
 
 export function useCatalogPageModel() {
     const catalogStore = useCatalogStore();
-    const { menuSections, menuProducts, categoryTabs, loading } = storeToRefs(catalogStore);
+    const {
+        menuSections,
+        displayMenuSections,
+        menuProducts,
+        categoryTabs,
+        filterTagTabs,
+        loading,
+        selectedFilterTagId,
+    } = storeToRefs(catalogStore);
 
     const showProductDetailModal = ref(false);
 
@@ -279,6 +287,11 @@ export function useCatalogPageModel() {
         set: (value) => catalogStore.setSelectedCategoryId(value),
     });
 
+    const selectedFilterTag = computed({
+        get: () => catalogStore.selectedFilterTagId,
+        set: (value) => catalogStore.setSelectedFilterTagId(value),
+    });
+
     const desktopCardsPerRow = computed({
         get: () => catalogStore.desktopCardsPerRow,
         set: (value) => catalogStore.setDesktopCardsPerRow(value),
@@ -290,17 +303,24 @@ export function useCatalogPageModel() {
 
     const selectedProduct = computed(() => catalogStore.selectedProduct);
 
-    const catalogEmptyMessage = computed(() => "Тут пока тихо. Выберите другую категорию.");
+    const catalogEmptyMessage = computed(() =>
+        selectedFilterTagId.value != null
+            ? "По этому тегу пока ничего нет."
+            : "Тут пока тихо. Выберите другую категорию.",
+    );
 
     return {
         showProductDetailModal,
         openProductDetail,
         selectedCategoryId,
+        selectedFilterTag,
         desktopCardsPerRow,
         mobileCardViewMode,
         menuSections,
+        displayMenuSections,
         menuProducts,
         categoryTabs,
+        filterTagTabs,
         selectedProduct,
         loading,
         catalogEmptyMessage,

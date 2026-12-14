@@ -136,6 +136,43 @@ export function replaceProductRelations(id, payload) {
     });
 }
 
+/** Filter-теги витрины (группировки, не ProductFlags). */
+export function listFilterTags() {
+    return request("GET", "/catalog/filter-tags");
+}
+
+/** @param {Record<string, unknown>} data */
+export function storeFilterTag(data) {
+    return request("POST", "/catalog/filter-tags", data);
+}
+
+/** @param {number|string} id @param {Record<string, unknown>} data */
+export function updateFilterTag(id, data) {
+    return request("PUT", `/catalog/filter-tags/${id}`, data);
+}
+
+/** @param {number|string} id */
+export function deleteFilterTag(id) {
+    return request("DELETE", `/catalog/filter-tags/${id}`);
+}
+
+/** @param {number[]} ids */
+export function reorderFilterTags(ids) {
+    return request("PUT", "/catalog/filter-tags/order", { ids });
+}
+
+/**
+ * @param {number|string} productId
+ * @param {{ filter_tag_ids: number[] }} payload
+ */
+export function replaceProductFilterTags(productId, payload) {
+    return request("PUT", `/catalog/products/${productId}/filter-tags`, {
+        filter_tag_ids: Array.isArray(payload.filter_tag_ids)
+            ? payload.filter_tag_ids.map(Number).filter((id) => id > 0)
+            : [],
+    });
+}
+
 /** Справочник: категории сети */
 export function listCatalogCategories() {
     return request("GET", "/catalog/categories");
