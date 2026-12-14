@@ -2,7 +2,6 @@
 
 namespace App\Domain\Supporting\Catalog\Entity;
 
-use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\ValueObject\Nutrition;
 use App\Domain\Supporting\Catalog\ValueObject\ProductFlags;
 use App\Domain\Supporting\Catalog\ValueObject\ProductImage;
@@ -13,6 +12,7 @@ use LogicException;
 /**
  * Товар каталога — справочник без цен, категорий, филиалов и меню.
  * Optional sizeGrid: пусто = implicit один размер (legacy).
+ * Visibility on the storefront is ProductFlags::isOnVitrine.
  */
 final class Product
 {
@@ -26,7 +26,6 @@ final class Product
         private readonly string $name,
         private readonly string $slug,
         private readonly ?string $sku,
-        private readonly ProductStatus $status,
         private readonly ?string $description,
         private readonly ?Nutrition $nutrition,
         private readonly array $ingredients,
@@ -44,7 +43,6 @@ final class Product
      */
     public static function create(
         string $name,
-        ProductStatus $status,
         ?string $description = null,
         ?string $sku = null,
         ?Nutrition $nutrition = null,
@@ -58,7 +56,6 @@ final class Product
             name: self::requireName($name),
             slug: '',
             sku: self::normalizeSku($sku),
-            status: $status,
             description: self::normalizeDescription($description),
             nutrition: $nutrition,
             ingredients: self::normalizeIngredients($ingredients),
@@ -81,7 +78,6 @@ final class Product
         string $name,
         string $slug,
         ?string $sku,
-        ProductStatus $status,
         ?string $description,
         ?Nutrition $nutrition,
         array $ingredients = [],
@@ -99,7 +95,6 @@ final class Product
             name: self::requireName($name),
             slug: trim($slug),
             sku: self::normalizeSku($sku),
-            status: $status,
             description: self::normalizeDescription($description),
             nutrition: $nutrition,
             ingredients: self::normalizeIngredients($ingredients),
@@ -150,16 +145,6 @@ final class Product
     public function sku(): ?string
     {
         return $this->sku;
-    }
-
-    public function status(): ProductStatus
-    {
-        return $this->status;
-    }
-
-    public function isActive(): bool
-    {
-        return $this->status->isActive();
     }
 
     public function weight(): ?int

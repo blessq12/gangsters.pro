@@ -57,7 +57,7 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
             if (! $set instanceof Set || ! $offer instanceof SetPrice) {
                 continue;
             }
-            if (! $set->isActive() || $set->lines() === []) {
+            if (! $set->isOnVitrine() || $set->lines() === []) {
                 continue;
             }
             $indexed[$setId] = $this->setSnapshot($set, $offer);
@@ -85,7 +85,7 @@ final class EloquentOrderBranchMenuSnapshotPort implements OrderBranchMenuSnapsh
             if (! $set instanceof Set || ! $offer instanceof SetPrice) {
                 continue;
             }
-            if (! $set->isActive() || $set->lines() === []) {
+            if (! $set->isOnVitrine() || $set->lines() === []) {
                 continue;
             }
             $indexed[$setId] = $this->setSnapshot($set, $offer);

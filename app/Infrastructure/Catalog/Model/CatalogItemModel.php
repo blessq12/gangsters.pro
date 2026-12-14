@@ -12,7 +12,6 @@ use Illuminate\Support\Carbon;
  * @property string $slug
  * @property string $sku
  * @property string $description
- * @property string $status
  * @property int $weight
  * @property array $nutrition
  * @property array $ingredients
@@ -22,7 +21,6 @@ use Illuminate\Support\Carbon;
  * @property bool $is_gift
  * @property bool $is_accompanying
  * @property bool $is_on_vitrine
- * @property Carbon|null $archived_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -38,7 +36,6 @@ final class CatalogItemModel extends Model
         'slug',
         'sku',
         'description',
-        'status',
         'weight',
         'nutrition',
         'ingredients',
@@ -48,7 +45,6 @@ final class CatalogItemModel extends Model
         'is_gift',
         'is_accompanying',
         'is_on_vitrine',
-        'archived_at',
     ];
 
     /**
@@ -64,7 +60,6 @@ final class CatalogItemModel extends Model
         'is_gift' => 'boolean',
         'is_accompanying' => 'boolean',
         'is_on_vitrine' => 'boolean',
-        'archived_at' => 'datetime',
     ];
 
     public function images(): HasMany

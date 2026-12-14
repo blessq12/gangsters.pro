@@ -16,10 +16,7 @@ import UiCard from "../../../../shell/components/ui/UiCard.vue";
 import UiConfirmDialog from "../../../../shell/components/ui/UiConfirmDialog.vue";
 import UiInput from "../../../../shell/components/ui/UiInput.vue";
 
-const CATEGORY_FLAG_CHIPS = [
-    { key: "is_active", label: "активна" },
-    { key: "is_on_vitrine", label: "витрина" },
-];
+const CATEGORY_FLAG_CHIPS = [{ key: "is_on_vitrine", label: "витрина" }];
 
 const router = useRouter();
 const toast = useToast();
@@ -61,9 +58,6 @@ function chipClass(on) {
  * @param {string} key
  */
 function categoryChipOn(row, key) {
-    if (key === "is_active") {
-        return row.is_active !== false;
-    }
     return Boolean(row[key]);
 }
 
@@ -82,32 +76,22 @@ async function toggleCategoryChip(row, key) {
         return;
     }
 
-    const previousActive = row.is_active !== false;
     const previousVitrine = Boolean(row.is_on_vitrine);
-    let isActive = previousActive;
-    let isOnVitrine = previousVitrine;
-    if (key === "is_active") {
-        isActive = !previousActive;
-        row.is_active = isActive;
-    } else if (key === "is_on_vitrine") {
-        isOnVitrine = !previousVitrine;
-        row.is_on_vitrine = isOnVitrine;
-    } else {
+    if (key !== "is_on_vitrine") {
         return;
     }
+    const isOnVitrine = !previousVitrine;
+    row.is_on_vitrine = isOnVitrine;
 
     flagsBusyById[id] = true;
     try {
         const saved = await updateCatalogCategory(id, {
             name,
             sort_order: Number(row.sort_order ?? 0),
-            is_active: isActive,
             is_on_vitrine: isOnVitrine,
         });
-        row.is_active = saved?.is_active !== false;
         row.is_on_vitrine = Boolean(saved?.is_on_vitrine);
     } catch (err) {
-        row.is_active = previousActive;
         row.is_on_vitrine = previousVitrine;
         toast.error(err instanceof Error ? err.message : "Не удалось сохранить свойство");
     } finally {

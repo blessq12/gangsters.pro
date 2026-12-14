@@ -31,19 +31,20 @@ class CatalogSeeder extends Seeder
                 if (! is_array($item)) {
                     continue;
                 }
+                $status = strtolower((string) ($item['status'] ?? 'active'));
+                $archivedAt = $item['archived_at'] ?? null;
                 DB::table('CAT_items')->insert([
                     'id' => (int) $item['id'],
                     'name' => (string) $item['name'],
                     'slug' => (string) $item['slug'],
                     'sku' => $item['sku'] ?? null,
                     'description' => $item['description'] ?? null,
-                    'status' => (string) $item['status'],
                     'weight' => $item['weight'] ?? null,
                     'nutrition' => $this->encodeJson($item['nutrition'] ?? null),
                     'ingredients' => $this->encodeJson($item['ingredients'] ?? null),
                     'is_roll' => (bool) ($item['is_roll'] ?? false),
                     'is_hot' => (bool) ($item['is_hot'] ?? false),
-                    'archived_at' => $item['archived_at'] ?? null,
+                    'is_on_vitrine' => $status === 'active' && $archivedAt === null,
                     'created_at' => $item['created_at'] ?? now(),
                     'updated_at' => $item['updated_at'] ?? now(),
                 ]);

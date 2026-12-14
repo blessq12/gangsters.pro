@@ -3,7 +3,6 @@
 namespace App\Infrastructure\Catalog\Mapper;
 
 use App\Domain\Supporting\Catalog\Entity\Set;
-use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
 use App\Infrastructure\Catalog\Model\SetLineModel;
 use App\Infrastructure\Catalog\Model\SetModel;
@@ -29,7 +28,6 @@ final class SetMapper
             id: (int) $row->id,
             name: (string) $row->name,
             description: $row->description !== null ? (string) $row->description : null,
-            status: SetStatus::from((string) $row->status),
             lines: $lines,
             isOnVitrine: (bool) ($row->is_on_vitrine ?? false),
         );
@@ -39,7 +37,6 @@ final class SetMapper
      * @return array{
      *   name: string,
      *   description: string|null,
-     *   status: string,
      *   is_on_vitrine: bool
      * }
      */
@@ -48,7 +45,6 @@ final class SetMapper
         return [
             'name' => $set->name(),
             'description' => $set->description(),
-            'status' => $set->status()->value,
             'is_on_vitrine' => $set->isOnVitrine(),
         ];
     }

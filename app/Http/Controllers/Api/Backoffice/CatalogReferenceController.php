@@ -227,7 +227,6 @@ final class CatalogReferenceController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'sort_order' => ['required', 'integer', 'min:0'],
-            'is_active' => ['required', 'boolean'],
             'is_on_vitrine' => ['sometimes', 'boolean'],
         ]);
 
@@ -236,7 +235,6 @@ final class CatalogReferenceController extends Controller
                 id: $id,
                 name: (string) $validated['name'],
                 sortOrder: (int) $validated['sort_order'],
-                isActive: (bool) $validated['is_active'],
                 isOnVitrine: (bool) ($validated['is_on_vitrine'] ?? false),
             ), $id === null ? 201 : 200);
         } catch (InvalidArgumentException $exception) {
@@ -249,7 +247,6 @@ final class CatalogReferenceController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
-            'status' => ['required', 'string', 'in:active,archived'],
             'is_on_vitrine' => ['sometimes', 'boolean'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.catalog_item_id' => ['required', 'integer', 'min:1'],
@@ -262,7 +259,6 @@ final class CatalogReferenceController extends Controller
                 id: $id,
                 name: (string) $validated['name'],
                 description: isset($validated['description']) ? (string) $validated['description'] : null,
-                status: (string) $validated['status'],
                 lines: array_map(
                     static fn (array $line): array => [
                         'catalog_item_id' => (int) $line['catalog_item_id'],

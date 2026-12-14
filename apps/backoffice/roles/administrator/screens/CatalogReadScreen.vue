@@ -4,7 +4,6 @@ import { getProduct, listProducts } from "../../../api/catalog.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { usePagedList } from "../../../shell/composables/usePagedList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
-import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
 import UiInput from "../../../shell/components/ui/UiInput.vue";
@@ -28,7 +27,6 @@ const columns = [
     { key: "name", label: "Название" },
     { key: "sku", label: "SKU", width: "120px" },
     { key: "weight", label: "Вес, г", width: "90px", align: "right" },
-    { key: "status", label: "Статус", width: "110px" },
 ];
 
 const rows = computed(() =>
@@ -37,7 +35,6 @@ const rows = computed(() =>
         name: item.name,
         sku: item.sku || "—",
         weight: item.weight != null ? item.weight : "—",
-        is_active: item.is_active ?? item.status === "active",
     })),
 );
 
@@ -45,8 +42,6 @@ const modalTitle = computed(() => {
     const name = String(product.value?.name ?? "").trim();
     return name !== "" ? name : "Товар";
 });
-
-const isActiveDetail = computed(() => String(product.value?.status ?? "") === "active");
 
 const nutrition = computed(() => {
     const row = product.value?.nutrition;
@@ -196,12 +191,6 @@ onBeforeUnmount(() => {
                 empty-text="Ничего не найдено"
                 @row-click="openProduct"
             >
-                <template #cell-status="{ row }">
-                    <UiBadge
-                        :variant="row.is_active ? 'success' : 'neutral'"
-                        :text="row.is_active ? 'активен' : 'архив'"
-                    />
-                </template>
             </UiTable>
 
             <div class="mt-6">
@@ -290,13 +279,6 @@ onBeforeUnmount(() => {
                 </aside>
 
                 <div class="space-y-5">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <UiBadge
-                            :variant="isActiveDetail ? 'success' : 'neutral'"
-                            :text="isActiveDetail ? 'активен' : 'в архиве'"
-                        />
-                    </div>
-
                     <dl class="grid gap-3 sm:grid-cols-2">
                         <div>
                             <dt class="text-xs uppercase tracking-wide text-bo-muted">SKU</dt>

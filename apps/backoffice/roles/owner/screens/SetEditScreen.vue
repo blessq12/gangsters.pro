@@ -38,7 +38,6 @@ const fieldErrors = reactive({});
 const form = reactive({
     name: "",
     description: "",
-    isActive: true,
     isOnVitrine: false,
     priceRubles: "",
     /** @type {Array<{ catalog_item_id: number, quantity: string, size_code: string|null }>} */
@@ -117,7 +116,6 @@ function rublesToKopecks(value) {
 function applyDetail(payload) {
     form.name = payload?.name ?? "";
     form.description = payload?.description ?? "";
-    form.isActive = (payload?.status ?? "active") === "active";
     form.isOnVitrine = Boolean(payload?.is_on_vitrine);
     form.priceRubles = payload?.has_price ? kopecksToRubles(payload.price_kopecks) : "";
     form.lines = (payload?.lines ?? []).map((line) => ({
@@ -234,7 +232,6 @@ async function save() {
     const body = {
         name: form.name.trim(),
         description: form.description.trim() || null,
-        status: form.isActive ? "active" : "archived",
         is_on_vitrine: Boolean(form.isOnVitrine),
         lines: form.lines.map((line) => ({
             catalog_item_id: line.catalog_item_id,
@@ -287,12 +284,6 @@ onMounted(load);
                 <h1 class="text-lg font-semibold tracking-tight text-bo-fg">{{ title }}</h1>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                <UiToggle
-                    v-model="form.isActive"
-                    label-on="Активен"
-                    label-off="В архиве"
-                    :disabled="loadApi.loading"
-                />
                 <UiToggle
                     v-model="form.isOnVitrine"
                     label-on="На витрине"

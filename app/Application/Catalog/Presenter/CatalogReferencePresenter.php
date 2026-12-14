@@ -17,7 +17,6 @@ final class CatalogReferencePresenter
             'id' => $category->id(),
             'name' => $category->name(),
             'sort_order' => $category->sortOrder(),
-            'is_active' => $category->isActive(),
             'is_on_vitrine' => $category->isOnVitrine(),
         ];
     }
@@ -31,7 +30,6 @@ final class CatalogReferencePresenter
             'id' => $set->id(),
             'name' => $set->name(),
             'description' => $set->description(),
-            'status' => $set->status()->value,
             'is_on_vitrine' => $set->isOnVitrine(),
             'lines' => array_map(
                 static fn (SetLine $line): array => [

@@ -90,17 +90,6 @@ export function deleteProduct(id) {
 }
 
 /**
- * Точечное обновление активности товара (status active|archived).
- * @param {number|string} id
- * @param {{ is_active: boolean }} payload
- */
-export function updateProductActive(id, payload) {
-    return request("PATCH", `/catalog/products/${id}/active`, {
-        is_active: Boolean(payload.is_active),
-    });
-}
-
-/**
  * Свойства товара (бывшие system tags + витрина).
  * @param {number|string} id
  * @param {{

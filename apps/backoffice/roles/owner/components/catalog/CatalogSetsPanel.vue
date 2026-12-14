@@ -18,10 +18,7 @@ import UiInput from "../../../../shell/components/ui/UiInput.vue";
 import UiPagination from "../../../../shell/components/ui/UiPagination.vue";
 import UiTable from "../../../../shell/components/ui/UiTable.vue";
 
-const SET_FLAG_CHIPS = [
-    { key: "active", label: "активен" },
-    { key: "is_on_vitrine", label: "витрина" },
-];
+const SET_FLAG_CHIPS = [{ key: "is_on_vitrine", label: "витрина" }];
 
 const router = useRouter();
 const toast = useToast();
@@ -85,9 +82,6 @@ function chipClass(on) {
  * @param {string} key
  */
 function setChipOn(row, key) {
-    if (key === "active") {
-        return row.status === "active";
-    }
     return Boolean(row[key]);
 }
 
@@ -115,12 +109,6 @@ function lineLabel(line) {
  * @param {Record<string, unknown>} row
  */
 function buildSetUpdateBody(row, overrides = {}) {
-    const status =
-        overrides.status != null
-            ? overrides.status
-            : row.status === "active"
-              ? "active"
-              : "archived";
     const isOnVitrine =
         overrides.is_on_vitrine != null
             ? Boolean(overrides.is_on_vitrine)
@@ -131,7 +119,6 @@ function buildSetUpdateBody(row, overrides = {}) {
             row.description != null && String(row.description).trim() !== ""
                 ? String(row.description).trim()
                 : null,
-        status,
         is_on_vitrine: isOnVitrine,
         lines: (Array.isArray(row.lines) ? row.lines : []).map((line) => ({
             catalog_item_id: Number(line.catalog_item_id),
@@ -155,24 +142,18 @@ async function toggleSetChip(row, key) {
         return;
     }
 
-    const previousStatus = String(row.status ?? "archived");
     const previousVitrine = Boolean(row.is_on_vitrine);
-    let overrides = {};
-    if (key === "active") {
-        overrides = { status: previousStatus === "active" ? "archived" : "active" };
-        row.status = overrides.status;
-    } else if (key === "is_on_vitrine") {
-        overrides = { is_on_vitrine: !previousVitrine };
-        row.is_on_vitrine = overrides.is_on_vitrine;
+    if (key !== "is_on_vitrine") {
+        return;
     }
+    const overrides = { is_on_vitrine: !previousVitrine };
+    row.is_on_vitrine = overrides.is_on_vitrine;
 
     flagsBusyById[id] = true;
     try {
         const saved = await updateCatalogSet(id, buildSetUpdateBody(row, overrides));
-        row.status = String(saved?.status ?? row.status);
         row.is_on_vitrine = Boolean(saved?.is_on_vitrine);
     } catch (err) {
-        row.status = previousStatus;
         row.is_on_vitrine = previousVitrine;
         toast.error(err instanceof Error ? err.message : "Не удалось сохранить свойство");
     } finally {

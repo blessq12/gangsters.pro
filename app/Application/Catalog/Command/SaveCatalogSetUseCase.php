@@ -5,7 +5,6 @@ namespace App\Application\Catalog\Command;
 use App\Application\Catalog\Presenter\CatalogReferencePresenter;
 use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Entity\Set;
-use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
@@ -29,17 +28,12 @@ final class SaveCatalogSetUseCase
         ?int $id,
         string $name,
         ?string $description,
-        string $status,
         array $lines,
         bool $isOnVitrine = false,
     ): array {
         $name = trim($name);
         if ($name === '') {
             throw new \InvalidArgumentException('Нужно название набора.');
-        }
-        $resolvedStatus = SetStatus::tryFrom($status);
-        if ($resolvedStatus === null) {
-            throw new \InvalidArgumentException('Некорректный статус набора.');
         }
         if ($lines === []) {
             throw new \InvalidArgumentException('В наборе должна быть хотя бы одна позиция.');
@@ -80,7 +74,6 @@ final class SaveCatalogSetUseCase
             $set = Set::create(
                 $name,
                 $desc !== '' ? $desc : null,
-                $resolvedStatus,
                 $setLines,
                 $isOnVitrine,
             );
@@ -92,7 +85,6 @@ final class SaveCatalogSetUseCase
                 $id,
                 $name,
                 $desc !== '' ? $desc : null,
-                $resolvedStatus,
                 $setLines,
                 $isOnVitrine,
             );

@@ -349,7 +349,7 @@ export function useBranchMenu() {
         const built = [];
 
         for (const category of categoryRows) {
-            if (category?.is_on_vitrine === false || category?.is_active === false) {
+            if (category?.is_on_vitrine === false) {
                 continue;
             }
             /** @type {BranchMenuItem[]} */

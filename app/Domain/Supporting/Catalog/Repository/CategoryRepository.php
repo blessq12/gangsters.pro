@@ -14,12 +14,7 @@ interface CategoryRepository
     public function listAll(): array;
 
     /**
-     * @return list<Category>
-     */
-    public function listActive(): array;
-
-    /**
-     * Активные категории на витрине (is_active && is_on_vitrine).
+     * Categories on the storefront (is_on_vitrine = true).
      *
      * @return list<Category>
      */

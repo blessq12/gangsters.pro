@@ -3,7 +3,7 @@
 namespace App\Domain\Supporting\Catalog\Entity;
 
 /**
- * Категория каталога: словарь + витрина (is_on_vitrine ≠ is_active).
+ * Категория каталога: словарь + витрина (is_on_vitrine).
  * Цены не владеет; состав — через CategoryEntry.
  */
 final class Category
@@ -11,7 +11,6 @@ final class Category
     private function __construct(
         private ?int $id,
         private readonly string $name,
-        private readonly bool $isActive,
         private readonly bool $isOnVitrine,
         private readonly int $sortOrder,
     ) {
@@ -25,14 +24,12 @@ final class Category
 
     public static function create(
         string $name,
-        bool $isActive = true,
         int $sortOrder = 0,
         bool $isOnVitrine = false,
     ): self {
         return new self(
             id: null,
             name: trim($name),
-            isActive: $isActive,
             isOnVitrine: $isOnVitrine,
             sortOrder: $sortOrder,
         );
@@ -41,7 +38,6 @@ final class Category
     public static function restore(
         int $id,
         string $name,
-        bool $isActive,
         int $sortOrder = 0,
         bool $isOnVitrine = false,
     ): self {
@@ -52,7 +48,6 @@ final class Category
         return new self(
             id: $id,
             name: trim($name),
-            isActive: $isActive,
             isOnVitrine: $isOnVitrine,
             sortOrder: $sortOrder,
         );
@@ -86,11 +81,6 @@ final class Category
     public function name(): string
     {
         return $this->name;
-    }
-
-    public function isActive(): bool
-    {
-        return $this->isActive;
     }
 
     public function isOnVitrine(): bool

@@ -6,7 +6,6 @@ use App\Domain\Supporting\Catalog\Entity\Category;
 use App\Domain\Supporting\Catalog\Entity\ItemPrice;
 use App\Domain\Supporting\Catalog\Entity\Set;
 use App\Domain\Supporting\Catalog\Entity\SetPrice;
-use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\ProductFlagCodes;
 use App\Domain\Supporting\Catalog\ValueObject\ProductFlags;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
@@ -14,12 +13,11 @@ use PHPUnit\Framework\TestCase;
 
 final class CatalogMenuBoundaryTest extends TestCase
 {
-    public function test_category_owns_vitrine_flag_separately_from_active(): void
+    public function test_category_owns_vitrine_flag(): void
     {
-        $category = Category::restore(1, 'Роллы', true, 0, true);
+        $category = Category::restore(1, 'Роллы', 0, true);
 
         $this->assertSame('Роллы', $category->name());
-        $this->assertTrue($category->isActive());
         $this->assertTrue($category->isOnVitrine());
     }
 
@@ -28,7 +26,6 @@ final class CatalogMenuBoundaryTest extends TestCase
         $set = Set::create(
             name: 'Комбо',
             description: null,
-            status: SetStatus::Active,
             lines: [new SetLine(10, 2), new SetLine(11, 1)],
         );
         $set->assignId(5);

@@ -4,8 +4,8 @@ namespace Tests\Domain\Catalog;
 
 use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Entity\TechCard;
-use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\ValueObject\Nutrition;
+use App\Domain\Supporting\Catalog\ValueObject\ProductFlags;
 use App\Domain\Supporting\Catalog\ValueObject\ProductImage;
 use App\Domain\Supporting\Catalog\ValueObject\TechCardLine;
 use PHPUnit\Framework\TestCase;
@@ -15,12 +15,12 @@ final class ProductInvariantsTest extends TestCase
     public function test_create_требует_имя(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        Product::create(name: '  ', status: ProductStatus::Active);
+        Product::create(name: '  ');
     }
 
     public function test_assign_id_один_раз(): void
     {
-        $product = Product::create(name: 'Ролл', status: ProductStatus::Active);
+        $product = Product::create(name: 'Ролл');
         $product->assignId(10);
         $this->assertSame(10, $product->id());
 
@@ -61,10 +61,12 @@ final class ProductInvariantsTest extends TestCase
         new TechCardLine(ingredientRef: 'рис', quantity: 0, unit: 'g');
     }
 
-    public function test_archive_status_на_create(): void
+    public function test_vitrine_flag_на_create(): void
     {
-        $product = Product::create(name: 'Архив', status: ProductStatus::Archived);
-        $this->assertSame(ProductStatus::Archived, $product->status());
-        $this->assertFalse($product->isActive());
+        $product = Product::create(
+            name: 'Витрина',
+            flags: new ProductFlags(isOnVitrine: true),
+        );
+        $this->assertTrue($product->flags()->isOnVitrine());
     }
 }

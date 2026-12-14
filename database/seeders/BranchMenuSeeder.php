@@ -95,7 +95,7 @@ class BranchMenuSeeder extends Seeder
                         'id' => $legacyId,
                         'name' => $name,
                         'description' => $row['description'] ?? null,
-                        'status' => (string) ($row['status'] ?? 'active'),
+                        'is_on_vitrine' => strtolower((string) ($row['status'] ?? 'active')) === 'active',
                         'created_at' => $row['created_at'] ?? now(),
                         'updated_at' => $row['updated_at'] ?? now(),
                     ]);
@@ -189,7 +189,6 @@ class BranchMenuSeeder extends Seeder
                     DB::table('CAT_categories')->insert([
                         'id' => $legacyId,
                         'name' => $name,
-                        'is_active' => true,
                         'is_on_vitrine' => (bool) ($row['is_active'] ?? true),
                         'sort_order' => (int) ($row['sort_order'] ?? 0),
                         'created_at' => $row['created_at'] ?? now(),

@@ -6,7 +6,6 @@ import {
     listFilterTags,
     replaceProductFilterTags,
     saveItemPrice,
-    updateProductActive,
     updateProductFlags,
 } from "../../../api/catalog.js";
 import { useApi } from "../../../shell/composables/useApi.js";
@@ -71,7 +70,6 @@ const columns = [
     { key: "tags", label: "Теги", width: "120px" },
     { key: "flags", label: "Свойства", width: "280px" },
     { key: "sizes", label: "Размеры", width: "100px" },
-    { key: "status", label: "Статус", width: "110px" },
     { key: "actions", label: "", width: "112px" },
 ];
 
@@ -319,31 +317,6 @@ function rowFlags(row) {
 
 /**
  * @param {Record<string, unknown>} row
- * @param {boolean} nextActive
- */
-async function toggleActive(row, nextActive) {
-    const id = Number(row.id);
-    if (!Number.isFinite(id) || id < 1 || isRowBusy(id)) {
-        return;
-    }
-
-    const previousStatus = String(row.status ?? "archived");
-    row.status = nextActive ? "active" : "archived";
-
-    flagsBusyById[id] = true;
-    try {
-        const saved = await updateProductActive(id, { is_active: nextActive });
-        row.status = String(saved?.status ?? (nextActive ? "active" : "archived"));
-    } catch (err) {
-        row.status = previousStatus;
-        toast.error(err instanceof Error ? err.message : "Не удалось сохранить активность");
-    } finally {
-        delete flagsBusyById[id];
-    }
-}
-
-/**
- * @param {Record<string, unknown>} row
  * @param {string} key
  */
 async function toggleFlagChip(row, key) {
@@ -581,22 +554,6 @@ onBeforeUnmount(() => {
                         {{ sizeCount(row) }} порц.
                     </span>
                     <span v-else class="text-xs text-bo-muted">—</span>
-                </template>
-                <template #cell-status="{ row }">
-                    <div @click.stop>
-                        <button
-                            type="button"
-                            role="switch"
-                            class="inline-flex h-7 items-center border px-2.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-                            :class="flagChipClass(row.status === 'active')"
-                            :aria-checked="row.status === 'active' ? 'true' : 'false'"
-                            :aria-label="row.status === 'active' ? 'Активен: да' : 'Активен: нет'"
-                            :disabled="isRowBusy(row.id)"
-                            @click="toggleActive(row, row.status !== 'active')"
-                        >
-                            активен
-                        </button>
-                    </div>
                 </template>
                 <template #cell-actions="{ row }">
                     <div class="flex flex-wrap gap-1">

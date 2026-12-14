@@ -23,7 +23,6 @@ final readonly class SaveProductDto
         public ?int $id,
         public string $name,
         public ?int $weight,
-        public string $status,
         public ?string $description,
         public ?string $sku,
         public array $ingredients = [],

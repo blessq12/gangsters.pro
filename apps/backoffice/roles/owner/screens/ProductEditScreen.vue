@@ -71,7 +71,6 @@ const fieldErrors = reactive({});
 const form = reactive({
     name: "",
     weight: "",
-    isActive: true,
     isOnVitrine: false,
     isRoll: false,
     isHot: false,
@@ -159,7 +158,6 @@ function applyDetail(payload) {
     form.name = payload?.name ?? "";
     sku.value = payload?.sku ?? null;
     form.weight = payload?.weight != null ? String(payload.weight) : "";
-    form.isActive = (payload?.status ?? "active") === "active";
     form.description = payload?.description ?? "";
     form.ingredients = Array.isArray(payload?.ingredients)
         ? payload.ingredients.map((item) => String(item).trim()).filter(Boolean)
@@ -516,7 +514,6 @@ function buildPayload() {
         name: form.name.trim(),
         sku: sku.value,
         weight: form.weight === "" ? null : Number(form.weight),
-        status: form.isActive ? "active" : "archived",
         description: form.description.trim() || null,
         ingredients: form.ingredients.map((item) => String(item).trim()).filter(Boolean),
         nutrition: nutritionEmpty
@@ -678,12 +675,6 @@ onBeforeUnmount(() => {
                 </h1>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                <UiToggle
-                    v-model="form.isActive"
-                    label-on="Активен"
-                    label-off="В архиве"
-                    :disabled="loadApi.loading"
-                />
                 <UiButton :disabled="saveApi.loading || loadApi.loading" @click="save">
                     Сохранить
                 </UiButton>

@@ -122,8 +122,6 @@ Route::prefix('backoffice')->middleware(EnsureBackofficeEnabled::class)->group(f
             Route::post('catalog/products', [CatalogController::class, 'storeProduct']);
             Route::put('catalog/products/{id}', [CatalogController::class, 'updateProduct'])
                 ->whereNumber('id');
-            Route::patch('catalog/products/{id}/active', [CatalogController::class, 'updateProductActive'])
-                ->whereNumber('id');
             Route::patch('catalog/products/{id}/flags', [CatalogController::class, 'updateProductFlags'])
                 ->whereNumber('id');
             Route::put('catalog/products/{id}/filter-tags', [CatalogFilterTagController::class, 'replaceProductTags'])

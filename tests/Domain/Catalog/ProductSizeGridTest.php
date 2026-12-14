@@ -8,8 +8,6 @@ use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Entity\Set;
 use App\Domain\Supporting\Catalog\Entity\TechCard;
 use App\Domain\Supporting\Catalog\Enum\ProductSizeUnit;
-use App\Domain\Supporting\Catalog\Enum\ProductStatus;
-use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\ValueObject\ProductSize;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
 use App\Domain\Supporting\Catalog\ValueObject\TechCardLine;
@@ -22,7 +20,6 @@ final class ProductSizeGridTest extends TestCase
     {
         $product = Product::create(
             name: 'Мисо суп',
-            status: ProductStatus::Active,
             weight: 300,
         );
 
@@ -37,7 +34,6 @@ final class ProductSizeGridTest extends TestCase
             name: 'Мисо суп',
             slug: 'miso',
             sku: null,
-            status: ProductStatus::Active,
             description: null,
             nutrition: null,
             sizeGrid: [
@@ -50,7 +46,6 @@ final class ProductSizeGridTest extends TestCase
             name: 'Филадельфия',
             slug: 'phila',
             sku: null,
-            status: ProductStatus::Active,
             description: null,
             nutrition: null,
             sizeGrid: [
@@ -81,8 +76,8 @@ final class ProductSizeGridTest extends TestCase
 
     public function test_item_prices_have_distinct_prices_per_size(): void
     {
-        $small = new ItemPrice(10, true, 199_00, null, '300g');
-        $large = new ItemPrice(10, true, 299_00, null, '500g');
+        $small = new ItemPrice(10, 199_00, null, '300g');
+        $large = new ItemPrice(10, 299_00, null, '500g');
 
         $this->assertSame('300g', $small->sizeCode());
         $this->assertSame(19900, $small->priceKopecks());
@@ -94,7 +89,6 @@ final class ProductSizeGridTest extends TestCase
         $set = Set::create(
             name: 'Комбо',
             description: null,
-            status: SetStatus::Active,
             lines: [
                 new SetLine(10, 1, '8pcs'),
                 new SetLine(11, 1, null),

@@ -6,7 +6,6 @@ use App\Application\Catalog\DTO\SaveProductDto;
 use App\Application\Catalog\Support\CatalogImageWriteHelper;
 use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Entity\TechCard;
-use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\Port\CatalogImageStorage;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\TechCardRepository;
@@ -32,22 +31,16 @@ final class SaveProductUseCase
      */
     public function execute(SaveProductDto $dto): array
     {
-        $status = ProductStatus::tryFrom($dto->status);
-        if ($status === null) {
-            throw new \InvalidArgumentException('Некорректный статус товара.');
-        }
-
         $nutrition = $this->resolveNutrition($dto->nutrition);
         $storedPaths = [];
 
         try {
             $id = DB::transaction(function () use (
                 $dto,
-                $status,
                 $nutrition,
                 &$storedPaths,
             ): int {
-                $product = $this->buildProduct($dto, $status, $nutrition);
+                $product = $this->buildProduct($dto, $nutrition);
                 $this->items->save($product);
                 $itemId = $product->id();
 
@@ -130,7 +123,7 @@ final class SaveProductUseCase
         return ['id' => $id];
     }
 
-    private function buildProduct(SaveProductDto $dto, ProductStatus $status, ?Nutrition $nutrition): Product
+    private function buildProduct(SaveProductDto $dto, ?Nutrition $nutrition): Product
     {
         $sizeGrid = $this->mapSizeGrid($dto->sizeGrid);
         $flags = $this->flagsFromDto($dto);
@@ -138,7 +131,6 @@ final class SaveProductUseCase
         if ($dto->id === null) {
             return Product::create(
                 name: $dto->name,
-                status: $status,
                 description: $dto->description,
                 sku: $dto->sku,
                 nutrition: $nutrition,
@@ -159,7 +151,6 @@ final class SaveProductUseCase
             name: $dto->name,
             slug: $existing->slug(),
             sku: $dto->sku,
-            status: $status,
             description: $dto->description,
             nutrition: $nutrition,
             ingredients: $dto->ingredients,

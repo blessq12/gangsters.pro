@@ -2,12 +2,12 @@
 
 namespace App\Domain\Supporting\Catalog\Entity;
 
-use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
 
 /**
  * Справочный набор сети: имя + состав product×qty.
  * Без branchId и без цены (цена — BranchSetOffer в Menu).
+ * Visibility on the storefront is isOnVitrine.
  */
 final class Set
 {
@@ -18,7 +18,6 @@ final class Set
         private ?int $id,
         private readonly string $name,
         private readonly ?string $description,
-        private readonly SetStatus $status,
         private readonly array $lines,
         private readonly bool $isOnVitrine,
     ) {
@@ -38,7 +37,6 @@ final class Set
     public static function create(
         string $name,
         ?string $description,
-        SetStatus $status,
         array $lines,
         bool $isOnVitrine = false,
     ): self {
@@ -46,7 +44,6 @@ final class Set
             id: null,
             name: trim($name),
             description: self::normalizeDescription($description),
-            status: $status,
             lines: self::collapseLines($lines),
             isOnVitrine: $isOnVitrine,
         );
@@ -59,7 +56,6 @@ final class Set
         int $id,
         string $name,
         ?string $description,
-        SetStatus $status,
         array $lines,
         bool $isOnVitrine = false,
     ): self {
@@ -71,7 +67,6 @@ final class Set
             id: $id,
             name: trim($name),
             description: self::normalizeDescription($description),
-            status: $status,
             lines: self::collapseLines($lines),
             isOnVitrine: $isOnVitrine,
         );
@@ -110,16 +105,6 @@ final class Set
     public function description(): ?string
     {
         return $this->description;
-    }
-
-    public function status(): SetStatus
-    {
-        return $this->status;
-    }
-
-    public function isActive(): bool
-    {
-        return $this->status->isActive();
     }
 
     public function isOnVitrine(): bool

@@ -353,7 +353,7 @@ export function normalizeCatalogCategory(apiCategory) {
         id: category.id ?? null,
         name: category.name || "",
         sort_order: category.sort_order ?? null,
-        is_active: Boolean(category.is_active),
+        is_on_vitrine: Boolean(category.is_on_vitrine),
         is_accompanying: Boolean(category.is_accompanying),
         raw: category,
     };

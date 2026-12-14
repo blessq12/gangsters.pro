@@ -33,7 +33,6 @@ const fieldErrors = reactive({});
 const form = reactive({
     name: "",
     sort_order: "0",
-    is_active: true,
     is_on_vitrine: false,
     /** @type {Array<{ entry_kind: 'product'|'set', entry_id: number }>} */
     items: [],
@@ -87,7 +86,6 @@ function clearErrors() {
 function applyDetail(row) {
     form.name = row?.name ?? "";
     form.sort_order = String(row?.sort_order ?? 0);
-    form.is_active = row?.is_active !== false;
     form.is_on_vitrine = Boolean(row?.is_on_vitrine);
     form.items = (row?.items ?? [])
         .slice()
@@ -141,7 +139,7 @@ async function load() {
             const total = Array.isArray(categoriesPayload?.items)
                 ? categoriesPayload.items.length
                 : 0;
-            applyDetail({ sort_order: total, is_active: true, is_on_vitrine: false, items: [] });
+            applyDetail({ sort_order: total, is_on_vitrine: false, items: [] });
             return;
         }
         const row = (categoriesPayload?.items ?? []).find(
@@ -165,7 +163,6 @@ async function save() {
     const body = {
         name: form.name.trim(),
         sort_order: Number(form.sort_order),
-        is_active: Boolean(form.is_active),
         is_on_vitrine: Boolean(form.is_on_vitrine),
     };
     try {

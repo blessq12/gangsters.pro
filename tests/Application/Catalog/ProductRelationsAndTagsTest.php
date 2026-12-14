@@ -4,7 +4,6 @@ namespace Tests\Application\Catalog;
 
 use App\Application\Catalog\Command\ReplaceProductRelationsUseCase;
 use App\Domain\Supporting\Catalog\Entity\Product;
-use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\ProductRelationRepository;
 use PHPUnit\Framework\TestCase;
@@ -25,7 +24,6 @@ final class ProductRelationsAndTagsTest extends TestCase
                     name: 'P'.$id,
                     slug: 'p'.$id,
                     sku: null,
-                    status: ProductStatus::Active,
                     description: null,
                     nutrition: null,
                 );

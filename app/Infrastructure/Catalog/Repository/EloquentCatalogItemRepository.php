@@ -4,7 +4,6 @@ namespace App\Infrastructure\Catalog\Repository;
 
 use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\ProductFlagCodes;
-use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\Port\CatalogImageStorage;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\ValueObject\ProductImage;
@@ -44,8 +43,6 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
 
         $rows = CatalogItemModel::query()
             ->with('sizes')
-            ->where('status', ProductStatus::Active->value)
-            ->whereNull('archived_at')
             ->whereIn('id', $ids)
             ->get();
 
@@ -124,7 +121,7 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
         if (! $product->hasId()) {
             $row = new CatalogItemModel;
             $row->slug = $this->uniqueItemSlug($product->name());
-            $this->fillRowFromProduct($row, $product, preserveArchivedAt: false);
+            $this->fillRowFromProduct($row, $product);
             if ($row->sku === null || trim((string) $row->sku) === '') {
                 $row->sku = $row->slug;
             }
@@ -136,7 +133,7 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
         }
 
         $row = $this->requireItem($product->id());
-        $this->fillRowFromProduct($row, $product, preserveArchivedAt: true);
+        $this->fillRowFromProduct($row, $product);
         $row->save();
         $this->writeSizes((int) $row->id, $product->sizeGrid());
     }
@@ -312,20 +309,14 @@ final class EloquentCatalogItemRepository implements CatalogItemRepository
         }
     }
 
-    private function fillRowFromProduct(CatalogItemModel $row, Product $product, bool $preserveArchivedAt): void
+    private function fillRowFromProduct(CatalogItemModel $row, Product $product): void
     {
         $payload = $this->productMapper->toPersistence($product);
-        $archivedAt = $payload['archived_at'];
-        if ($preserveArchivedAt && $product->status() === ProductStatus::Archived) {
-            $archivedAt = $row->archived_at ?? $archivedAt;
-        }
 
         $row->fill([
             'name' => $payload['name'],
-            'status' => $payload['status'],
             'description' => $payload['description'],
             'weight' => $payload['weight'],
-            'archived_at' => $archivedAt,
             'is_roll' => $payload['is_roll'],
             'is_hot' => $payload['is_hot'],
             'is_complement' => $payload['is_complement'],

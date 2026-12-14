@@ -36,7 +36,6 @@ final class UpdateProductFlagsUseCase
             name: $existing->name(),
             slug: $existing->slug(),
             sku: $existing->sku(),
-            status: $existing->status(),
             description: $existing->description(),
             nutrition: $existing->nutrition(),
             ingredients: $existing->ingredients(),

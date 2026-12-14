@@ -247,7 +247,6 @@ final class GetCatalogUseCase
                 if (
                     ! $set instanceof Set
                     || ! $offer instanceof SetPrice
-                    || ! $set->isActive()
                     || ! $set->isOnVitrine()
                     || $set->lines() === []
                 ) {
@@ -296,7 +295,7 @@ final class GetCatalogUseCase
                 'id' => $category->id(),
                 'name' => $category->name(),
                 'sort_order' => $category->sortOrder(),
-                'is_active' => $category->isOnVitrine() && $category->isActive(),
+                'is_on_vitrine' => $category->isOnVitrine(),
                 'is_accompanying' => false,
             ],
             'items' => $items,
@@ -364,7 +363,6 @@ final class GetCatalogUseCase
             'kind' => 'set',
             'name' => $set->name(),
             'description' => $set->description(),
-            'status' => $set->status()->value,
             'is_on_vitrine' => $set->isOnVitrine(),
             'composition' => $composition,
             'lines' => $composition,

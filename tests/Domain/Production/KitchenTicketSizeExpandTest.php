@@ -6,8 +6,6 @@ use App\Domain\Core\Order\Enum\OrderLineType;
 use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Entity\Set;
 use App\Domain\Supporting\Catalog\Enum\ProductSizeUnit;
-use App\Domain\Supporting\Catalog\Enum\ProductStatus;
-use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
 use App\Domain\Supporting\Catalog\ValueObject\ProductSize;
@@ -24,7 +22,6 @@ final class KitchenTicketSizeExpandTest extends TestCase
             name: 'Филадельфия',
             slug: 'phila',
             sku: null,
-            status: ProductStatus::Active,
             description: null,
             nutrition: null,
             sizeGrid: [
@@ -34,7 +31,6 @@ final class KitchenTicketSizeExpandTest extends TestCase
         $set = Set::create(
             name: 'Комбо',
             description: null,
-            status: SetStatus::Active,
             lines: [new SetLine(10, 2, '8pcs')],
         );
         $set->assignId(5);

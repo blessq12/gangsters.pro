@@ -88,7 +88,7 @@ final class CatalogDataCloner
                         'id' => $id,
                         'name' => (string) $product->name,
                         'description' => $product->description,
-                        'status' => (string) $product->status,
+                        'is_on_vitrine' => strtolower((string) $product->status) === 'active',
                         'created_at' => $product->created_at,
                         'updated_at' => $product->updated_at,
                     ]);
@@ -109,7 +109,6 @@ final class CatalogDataCloner
                     'slug' => (string) $product->slug,
                     'sku' => $product->sku,
                     'description' => $product->description,
-                    'status' => (string) $product->status,
                     'weight' => $product->weight !== null ? (int) $product->weight : null,
                     'nutrition' => json_encode([
                         'calories' => (float) $product->calories,
@@ -120,7 +119,8 @@ final class CatalogDataCloner
                     ], JSON_UNESCAPED_UNICODE),
                     'ingredients' => $this->jsonOrNull($product->ingredients),
                     'is_roll' => (bool) $product->meta_counts_as_roll,
-                    'archived_at' => $product->archived_at,
+                    'is_on_vitrine' => strtolower((string) $product->status) === 'active'
+                        && $product->archived_at === null,
                     'created_at' => $product->created_at,
                     'updated_at' => $product->updated_at,
                 ]);
@@ -178,7 +178,6 @@ final class CatalogDataCloner
                 DB::table('CAT_categories')->insert([
                     'id' => (int) $category->id,
                     'name' => (string) $category->name,
-                    'is_active' => (bool) $category->is_active,
                     'is_on_vitrine' => (bool) $category->is_active,
                     'sort_order' => (int) $category->sort_order,
                     'created_at' => $category->created_at,

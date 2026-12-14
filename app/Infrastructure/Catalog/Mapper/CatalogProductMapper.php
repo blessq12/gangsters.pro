@@ -4,7 +4,6 @@ namespace App\Infrastructure\Catalog\Mapper;
 
 use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Enum\ProductSizeUnit;
-use App\Domain\Supporting\Catalog\Enum\ProductStatus;
 use App\Domain\Supporting\Catalog\ValueObject\Nutrition;
 use App\Domain\Supporting\Catalog\ValueObject\ProductFlags;
 use App\Domain\Supporting\Catalog\ValueObject\ProductImage;
@@ -25,7 +24,6 @@ final class CatalogProductMapper
             name: (string) $row->name,
             slug: (string) $row->slug,
             sku: $this->resolveSku($row),
-            status: $this->resolveStatus($row),
             description: $row->description !== null ? (string) $row->description : null,
             nutrition: $this->resolveNutrition($row),
             ingredients: $this->resolveIngredients($row),
@@ -69,13 +67,11 @@ final class CatalogProductMapper
     /**
      * @return array{
      *   name: string,
-     *   status: string,
      *   description: string|null,
      *   weight: int|null,
      *   sku: string|null,
      *   ingredients: list<string>|null,
      *   nutrition: array{calories: float, proteins: float, fats: float, carbs: float, basis: string}|null,
-     *   archived_at: \DateTimeInterface|null,
      *   is_roll: bool,
      *   is_hot: bool,
      *   is_complement: bool,
@@ -91,7 +87,6 @@ final class CatalogProductMapper
 
         return [
             'name' => $product->name(),
-            'status' => $product->status()->value,
             'description' => $product->description(),
             'weight' => $product->weight(),
             'sku' => $product->sku(),
@@ -105,7 +100,6 @@ final class CatalogProductMapper
                     'basis' => $nutrition->basis(),
                 ]
                 : null,
-            'archived_at' => $product->status() === ProductStatus::Archived ? now() : null,
             'is_roll' => $flags['is_roll'],
             'is_hot' => $flags['is_hot'],
             'is_complement' => $flags['is_complement'],
@@ -169,19 +163,6 @@ final class CatalogProductMapper
         }
 
         return $ingredients;
-    }
-
-    private function resolveStatus(CatalogItemModel $row): ProductStatus
-    {
-        if ($row->archived_at !== null) {
-            return ProductStatus::Archived;
-        }
-
-        $status = strtolower((string) $row->status);
-
-        return $status === ProductStatus::Active->value
-            ? ProductStatus::Active
-            : ProductStatus::Archived;
     }
 
     private function resolveNutrition(CatalogItemModel $row): ?Nutrition

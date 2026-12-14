@@ -8,8 +8,6 @@ use App\Domain\Core\Production\Enum\KitchenTicketLineStatus;
 use App\Domain\Core\Production\ValueObject\KitchenTicketLine;
 use App\Domain\Supporting\Catalog\Entity\Product;
 use App\Domain\Supporting\Catalog\Entity\Set;
-use App\Domain\Supporting\Catalog\Enum\ProductStatus;
-use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
 use App\Domain\Supporting\Catalog\ValueObject\ProductFlags;
@@ -26,7 +24,6 @@ final class KitchenTicketProductionLinesExpanderTest extends TestCase
                 id: 50,
                 name: 'Комбо',
                 description: null,
-                status: SetStatus::Active,
                 lines: [
                     new SetLine(10, 2),
                     new SetLine(11, 1),
@@ -40,7 +37,6 @@ final class KitchenTicketProductionLinesExpanderTest extends TestCase
                 name: 'Ролл',
                 slug: 'roll',
                 sku: null,
-                status: ProductStatus::Active,
                 description: null,
                 nutrition: null,
                 ingredients: [],
@@ -52,7 +48,6 @@ final class KitchenTicketProductionLinesExpanderTest extends TestCase
                 name: 'Суп',
                 slug: 'soup',
                 sku: null,
-                status: ProductStatus::Active,
                 description: null,
                 nutrition: null,
                 ingredients: [],
@@ -111,7 +106,6 @@ final class KitchenTicketProductionLinesExpanderTest extends TestCase
                 id: 50,
                 name: 'Комбо',
                 description: null,
-                status: SetStatus::Active,
                 lines: [new SetLine(10, 1)],
             ),
         ]);
@@ -121,7 +115,6 @@ final class KitchenTicketProductionLinesExpanderTest extends TestCase
                 name: 'Ролл',
                 slug: 'roll',
                 sku: null,
-                status: ProductStatus::Active,
                 description: null,
                 nutrition: null,
                 ingredients: [],
@@ -159,7 +152,6 @@ final class KitchenTicketProductionLinesExpanderTest extends TestCase
                 id: 50,
                 name: 'Пустой',
                 description: null,
-                status: SetStatus::Active,
                 lines: [],
             ),
         ]);
@@ -238,14 +230,6 @@ final class ArrayCatalogSetRepository implements SetRepository
     public function listAll(): array
     {
         return array_values($this->byId);
-    }
-
-    public function listActive(): array
-    {
-        return array_values(array_filter(
-            $this->byId,
-            static fn (Set $set): bool => $set->isActive(),
-        ));
     }
 
     public function save(Set $set): void {}
