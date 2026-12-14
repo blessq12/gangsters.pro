@@ -55,6 +55,7 @@ return [
         ['method' => 'PATCH', 'path' => 'catalog/items/*/images/*', 'roles' => ['owner']],
         ['method' => 'DELETE', 'path' => 'catalog/items/*/images/*', 'roles' => ['owner']],
         ['method' => 'PATCH', 'path' => 'catalog/products/*/active', 'roles' => ['owner']],
+        ['method' => 'PATCH', 'path' => 'catalog/products/*/flags', 'roles' => ['owner']],
         ['method' => 'POST', 'path' => 'catalog/*', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'catalog/*/*', 'roles' => ['owner']],
         ['method' => 'DELETE', 'path' => 'catalog/*/*', 'roles' => ['owner']],

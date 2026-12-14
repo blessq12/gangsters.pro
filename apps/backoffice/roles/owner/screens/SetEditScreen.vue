@@ -313,106 +313,112 @@ onMounted(load);
 
         <p v-if="loadApi.loading" class="text-sm text-bo-muted">Загрузка…</p>
 
-        <div v-else class="space-y-4">
-            <UiCard title="Основное">
-                <div class="space-y-4">
-                    <UiFormField label="Название" required :error="fieldErrors.name">
-                        <UiInput v-model="form.name" />
-                    </UiFormField>
-                    <UiFormField label="Slug">
-                        <UiInput v-model="form.slug" placeholder="авто из названия" />
-                    </UiFormField>
-                    <UiFormField label="Описание">
-                        <UiInput v-model="form.description" />
-                    </UiFormField>
-                </div>
-            </UiCard>
-
-            <UiCard title="Состав">
-                <p v-if="fieldErrors.lines" class="mb-3 text-sm text-bo-danger">
-                    {{ fieldErrors.lines }}
-                </p>
-                <div class="space-y-3">
-                    <div
-                        v-for="(line, index) in form.lines"
-                        :key="`${line.catalog_item_id}-${index}`"
-                        class="flex flex-wrap items-center gap-2"
-                    >
-                        <span class="min-w-0 flex-1 text-sm">{{ lineLabel(line) }}</span>
-                        <select
-                            v-if="productSizes(line.catalog_item_id).length > 0"
-                            v-model="line.size_code"
-                            class="h-11 min-w-[8rem] border border-bo-border bg-bo-bg px-3 text-sm"
-                        >
-                            <option
-                                v-for="size in productSizes(line.catalog_item_id)"
-                                :key="size.code"
-                                :value="String(size.code)"
-                            >
-                                {{ size.label || size.code }}
-                            </option>
-                        </select>
-                        <UiInput v-model="line.quantity" type="number" class="!w-24" />
-                        <UiButton class="!h-9 !px-2.5" @click="removeLine(index)">×</UiButton>
+        <div v-else class="grid gap-4 lg:grid-cols-3">
+            <div class="space-y-4 lg:col-span-1">
+                <UiCard title="Основное">
+                    <div class="space-y-4">
+                        <UiFormField label="Название" required :error="fieldErrors.name">
+                            <UiInput v-model="form.name" />
+                        </UiFormField>
+                        <UiFormField label="Slug">
+                            <UiInput v-model="form.slug" placeholder="авто из названия" />
+                        </UiFormField>
+                        <UiFormField label="Описание">
+                            <UiInput v-model="form.description" />
+                        </UiFormField>
                     </div>
-                    <div class="flex flex-wrap gap-2">
-                        <select
-                            v-model="addProductId"
-                            class="h-11 min-w-[12rem] flex-1 border border-bo-border bg-bo-bg px-3 text-sm text-bo-fg"
-                            @change="addSizeCode = ''"
-                        >
-                            <option value="">Товар…</option>
-                            <option
-                                v-for="item in products"
-                                :key="item.id"
-                                :value="String(item.id)"
-                            >
-                                {{ item.name }}
-                            </option>
-                        </select>
-                        <select
-                            v-if="addProductSizes.length > 0"
-                            v-model="addSizeCode"
-                            class="h-11 min-w-[8rem] border border-bo-border bg-bo-bg px-3 text-sm"
-                        >
-                            <option value="">Размер…</option>
-                            <option
-                                v-for="size in addProductSizes"
-                                :key="size.code"
-                                :value="String(size.code)"
-                            >
-                                {{ size.label || size.code }}
-                            </option>
-                        </select>
-                        <UiButton
-                            :disabled="!addProductId || (addProductSizes.length > 0 && !addSizeCode)"
-                            @click="addLine"
-                        >
-                            Добавить
-                        </UiButton>
-                    </div>
-                </div>
-            </UiCard>
+                </UiCard>
 
-            <UiCard title="Цена">
-                <div class="flex flex-wrap items-end gap-3">
-                    <UiFormField label="Цена (₽)" class="min-w-[10rem] flex-1">
-                        <UiInput v-model="form.priceRubles" type="number" placeholder="0" />
-                    </UiFormField>
-                    <UiToggle
-                        v-model="form.isAvailable"
-                        label-on="В продаже"
-                        label-off="Скрыт"
+                <UiCard title="Цена">
+                    <div class="space-y-3">
+                        <UiFormField label="Цена (₽)">
+                            <UiInput v-model="form.priceRubles" type="number" placeholder="0" />
+                        </UiFormField>
+                        <UiToggle
+                            v-model="form.isAvailable"
+                            label-on="В продаже"
+                            label-off="Скрыт"
+                        />
+                    </div>
+                </UiCard>
+            </div>
+
+            <div class="space-y-4 lg:col-span-2">
+                <UiCard title="Состав">
+                    <p v-if="fieldErrors.lines" class="mb-3 text-sm text-bo-danger">
+                        {{ fieldErrors.lines }}
+                    </p>
+                    <div class="space-y-3">
+                        <div
+                            v-for="(line, index) in form.lines"
+                            :key="`${line.catalog_item_id}-${index}`"
+                            class="flex flex-wrap items-center gap-2"
+                        >
+                            <span class="min-w-0 flex-1 text-sm">{{ lineLabel(line) }}</span>
+                            <select
+                                v-if="productSizes(line.catalog_item_id).length > 0"
+                                v-model="line.size_code"
+                                class="h-11 min-w-[8rem] border border-bo-border bg-bo-bg px-3 text-sm"
+                            >
+                                <option
+                                    v-for="size in productSizes(line.catalog_item_id)"
+                                    :key="size.code"
+                                    :value="String(size.code)"
+                                >
+                                    {{ size.label || size.code }}
+                                </option>
+                            </select>
+                            <UiInput v-model="line.quantity" type="number" class="!w-24" />
+                            <UiButton class="!h-9 !px-2.5" @click="removeLine(index)">×</UiButton>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <select
+                                v-model="addProductId"
+                                class="h-11 min-w-[12rem] flex-1 border border-bo-border bg-bo-bg px-3 text-sm text-bo-fg"
+                                @change="addSizeCode = ''"
+                            >
+                                <option value="">Товар…</option>
+                                <option
+                                    v-for="item in products"
+                                    :key="item.id"
+                                    :value="String(item.id)"
+                                >
+                                    {{ item.name }}
+                                </option>
+                            </select>
+                            <select
+                                v-if="addProductSizes.length > 0"
+                                v-model="addSizeCode"
+                                class="h-11 min-w-[8rem] border border-bo-border bg-bo-bg px-3 text-sm"
+                            >
+                                <option value="">Размер…</option>
+                                <option
+                                    v-for="size in addProductSizes"
+                                    :key="size.code"
+                                    :value="String(size.code)"
+                                >
+                                    {{ size.label || size.code }}
+                                </option>
+                            </select>
+                            <UiButton
+                                :disabled="
+                                    !addProductId || (addProductSizes.length > 0 && !addSizeCode)
+                                "
+                                @click="addLine"
+                            >
+                                Добавить
+                            </UiButton>
+                        </div>
+                    </div>
+                </UiCard>
+
+                <UiCard title="Фото">
+                    <CatalogProductImagesDraft
+                        v-model="draftImages"
+                        v-model:deleted-ids="deletedImageIds"
                     />
-                </div>
-            </UiCard>
-
-            <UiCard title="Фото">
-                <CatalogProductImagesDraft
-                    v-model="draftImages"
-                    v-model:deleted-ids="deletedImageIds"
-                />
-            </UiCard>
+                </UiCard>
+            </div>
         </div>
     </div>
 </template>

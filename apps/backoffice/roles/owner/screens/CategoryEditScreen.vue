@@ -231,77 +231,83 @@ onMounted(load);
 
         <p v-if="loadApi.loading" class="text-sm text-bo-muted">Загрузка…</p>
 
-        <div v-else class="space-y-4">
-            <UiCard title="Основное">
-                <div class="space-y-4">
-                    <UiFormField label="Название" required :error="fieldErrors.name">
-                        <UiInput v-model="form.name" />
-                    </UiFormField>
-                    <UiFormField label="Slug">
-                        <UiInput v-model="form.slug" placeholder="авто из названия" />
-                    </UiFormField>
-                    <UiFormField label="Порядок" :error="fieldErrors.sort_order">
-                        <UiInput v-model="form.sort_order" type="number" />
-                    </UiFormField>
-                    <div class="flex flex-wrap gap-4">
-                        <UiToggle
-                            v-model="form.is_active"
-                            label-on="Активна"
-                            label-off="Выключена"
-                        />
-                        <UiToggle
-                            v-model="form.is_on_vitrine"
-                            label-on="На витрине"
-                            label-off="Скрыта с витрины"
-                        />
-                    </div>
-                </div>
-            </UiCard>
-
-            <UiCard title="Состав категории">
-                <p class="mb-3 text-sm text-bo-muted">
-                    Перетащи позиции, чтобы задать порядок внутри категории.
-                </p>
-                <draggable
-                    v-model="form.items"
-                    item-key="key"
-                    handle=".drag-handle"
-                    class="mb-4 divide-y divide-bo-border border border-bo-border"
-                >
-                    <template #item="{ element, index }">
-                        <div class="flex items-center gap-2 px-3 py-2.5">
-                            <button
-                                type="button"
-                                class="drag-handle cursor-grab px-1 text-bo-muted"
-                                aria-label="Перетащить"
-                            >
-                                ⋮⋮
-                            </button>
-                            <span class="min-w-0 flex-1 text-sm">{{ itemLabel(element) }}</span>
-                            <UiButton class="!h-9 !px-2.5" @click="removeItem(index)">×</UiButton>
+        <div v-else class="grid gap-4 lg:grid-cols-3">
+            <div class="space-y-4 lg:col-span-1">
+                <UiCard title="Основное">
+                    <div class="space-y-4">
+                        <UiFormField label="Название" required :error="fieldErrors.name">
+                            <UiInput v-model="form.name" />
+                        </UiFormField>
+                        <UiFormField label="Slug">
+                            <UiInput v-model="form.slug" placeholder="авто из названия" />
+                        </UiFormField>
+                        <UiFormField label="Порядок" :error="fieldErrors.sort_order">
+                            <UiInput v-model="form.sort_order" type="number" />
+                        </UiFormField>
+                        <div class="flex flex-col gap-3">
+                            <UiToggle
+                                v-model="form.is_active"
+                                label-on="Активна"
+                                label-off="Выключена"
+                            />
+                            <UiToggle
+                                v-model="form.is_on_vitrine"
+                                label-on="На витрине"
+                                label-off="Скрыта с витрины"
+                            />
                         </div>
-                    </template>
-                </draggable>
-                <div v-if="form.items.length === 0" class="mb-4 text-sm text-bo-muted">
-                    Пока пусто — добавь товары или наборы.
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <select
-                        v-model="addKey"
-                        class="h-11 min-w-[14rem] flex-1 border border-bo-border bg-bo-bg px-3 text-sm text-bo-fg"
+                    </div>
+                </UiCard>
+            </div>
+
+            <div class="space-y-4 lg:col-span-2">
+                <UiCard title="Состав категории">
+                    <p class="mb-3 text-sm text-bo-muted">
+                        Перетащи позиции, чтобы задать порядок внутри категории.
+                    </p>
+                    <draggable
+                        v-model="form.items"
+                        item-key="key"
+                        handle=".drag-handle"
+                        class="mb-4 divide-y divide-bo-border border border-bo-border"
                     >
-                        <option value="">Добавить позицию…</option>
-                        <option
-                            v-for="option in availableOptions"
-                            :key="option.key"
-                            :value="option.key"
+                        <template #item="{ element, index }">
+                            <div class="flex items-center gap-2 px-3 py-2.5">
+                                <button
+                                    type="button"
+                                    class="drag-handle cursor-grab px-1 text-bo-muted"
+                                    aria-label="Перетащить"
+                                >
+                                    ⋮⋮
+                                </button>
+                                <span class="min-w-0 flex-1 text-sm">{{ itemLabel(element) }}</span>
+                                <UiButton class="!h-9 !px-2.5" @click="removeItem(index)">
+                                    ×
+                                </UiButton>
+                            </div>
+                        </template>
+                    </draggable>
+                    <div v-if="form.items.length === 0" class="mb-4 text-sm text-bo-muted">
+                        Пока пусто — добавь товары или наборы.
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <select
+                            v-model="addKey"
+                            class="h-11 min-w-[14rem] flex-1 border border-bo-border bg-bo-bg px-3 text-sm text-bo-fg"
                         >
-                            {{ option.label }}
-                        </option>
-                    </select>
-                    <UiButton :disabled="!addKey" @click="addItem">Добавить</UiButton>
-                </div>
-            </UiCard>
+                            <option value="">Добавить позицию…</option>
+                            <option
+                                v-for="option in availableOptions"
+                                :key="option.key"
+                                :value="option.key"
+                            >
+                                {{ option.label }}
+                            </option>
+                        </select>
+                        <UiButton :disabled="!addKey" @click="addItem">Добавить</UiButton>
+                    </div>
+                </UiCard>
+            </div>
         </div>
     </div>
 </template>

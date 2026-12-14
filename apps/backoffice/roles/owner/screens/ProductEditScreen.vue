@@ -612,72 +612,115 @@ onMounted(load);
 
         <p v-if="loadApi.loading" class="text-sm text-bo-muted">Загрузка…</p>
 
-        <div v-else class="space-y-4">
-            <UiCard title="Основное">
-                <div class="space-y-4">
-                    <UiFormField label="Название" required :error="fieldErrors.name">
-                        <UiInput v-model="form.name" />
-                    </UiFormField>
-                    <UiFormField label="Описание">
-                        <textarea
-                            v-model="form.description"
-                            rows="3"
-                            class="mt-1 w-full border border-bo-border bg-bo-field px-3 py-2 text-sm"
-                        />
-                    </UiFormField>
-                </div>
-            </UiCard>
+        <div v-else class="grid gap-4 lg:grid-cols-3">
+            <div class="space-y-4 lg:col-span-1">
+                <UiCard title="Основное">
+                    <div class="space-y-4">
+                        <UiFormField label="Название" required :error="fieldErrors.name">
+                            <UiInput v-model="form.name" />
+                        </UiFormField>
+                        <UiFormField label="Описание">
+                            <textarea
+                                v-model="form.description"
+                                rows="3"
+                                class="mt-1 w-full border border-bo-border bg-bo-field px-3 py-2 text-sm"
+                            />
+                        </UiFormField>
+                    </div>
+                </UiCard>
 
-            <UiCard title="Состав">
-                <UiFormField label="Ингредиенты">
-                    <UiChipInput v-model="form.ingredients" placeholder="Введи и нажми Enter" />
-                </UiFormField>
-            </UiCard>
-
-            <UiCard title="Свойства">
-                <p class="mb-3 text-sm text-bo-muted">
-                    Флаги товара: витрина, кухня и пулы офферов. Словаря тегов больше нет.
-                </p>
-                <div class="flex flex-wrap gap-4">
-                    <UiToggle v-model="form.isOnVitrine" label-on="На витрине" label-off="Скрыт" />
-                    <UiToggle v-model="form.isRoll" label-on="Ролл" label-off="Не ролл" />
-                    <UiToggle v-model="form.isHot" label-on="Горячее" label-off="Холодное" />
-                    <UiToggle
-                        v-model="form.isComplement"
-                        label-on="Комплектное"
-                        label-off="Не комплект"
-                    />
-                    <UiToggle v-model="form.isGift" label-on="Подарок" label-off="Не подарок" />
-                    <UiToggle
-                        v-model="form.isAccompanying"
-                        label-on="Сопутствующее"
-                        label-off="Не сопутств."
-                    />
-                </div>
-            </UiCard>
-
-            <UiCard title="Цены">
-                <p class="mb-3 text-sm text-bo-muted">
-                    Цена и доступность только здесь. Пустая цена + выкл — позиция убирается.
-                </p>
-                <ul class="divide-y divide-bo-border border border-bo-border">
-                    <li
-                        v-for="row in priceRows"
-                        :key="String(row.sizeCode ?? 'legacy')"
-                        class="grid gap-2 px-3 py-2.5 sm:grid-cols-3"
-                    >
-                        <div class="text-sm text-bo-fg">{{ row.label }}</div>
-                        <UiInput v-model="row.priceRubles" type="number" placeholder="₽" />
+                <UiCard title="Свойства">
+                    <p class="mb-3 text-sm text-bo-muted">
+                        Витрина, кухня и пулы офферов.
+                    </p>
+                    <div class="flex flex-col gap-3">
                         <UiToggle
-                            v-model="row.isAvailable"
-                            label-on="В продаже"
-                            label-off="Скрыта"
+                            v-model="form.isOnVitrine"
+                            label-on="На витрине"
+                            label-off="Скрыт"
                         />
-                    </li>
-                </ul>
-            </UiCard>
+                        <UiToggle v-model="form.isRoll" label-on="Ролл" label-off="Не ролл" />
+                        <UiToggle v-model="form.isHot" label-on="Горячее" label-off="Холодное" />
+                        <UiToggle
+                            v-model="form.isComplement"
+                            label-on="Комплектное"
+                            label-off="Не комплект"
+                        />
+                        <UiToggle
+                            v-model="form.isGift"
+                            label-on="Подарок"
+                            label-off="Не подарок"
+                        />
+                        <UiToggle
+                            v-model="form.isAccompanying"
+                            label-on="Сопутствующее"
+                            label-off="Не сопутств."
+                        />
+                    </div>
+                </UiCard>
 
-            <UiCard title="Размеры порций">
+                <UiCard title="Цены">
+                    <p class="mb-3 text-sm text-bo-muted">
+                        Пустая цена + выкл — позиция убирается.
+                    </p>
+                    <ul class="divide-y divide-bo-border border border-bo-border">
+                        <li
+                            v-for="row in priceRows"
+                            :key="String(row.sizeCode ?? 'legacy')"
+                            class="space-y-2 px-3 py-2.5"
+                        >
+                            <div class="text-sm text-bo-fg">{{ row.label }}</div>
+                            <UiInput v-model="row.priceRubles" type="number" placeholder="₽" />
+                            <UiToggle
+                                v-model="row.isAvailable"
+                                label-on="В продаже"
+                                label-off="Скрыта"
+                            />
+                        </li>
+                    </ul>
+                </UiCard>
+
+                <UiCard title="Пищевая ценность">
+                    <div class="grid gap-3">
+                        <UiFormField label="Вес (г)">
+                            <UiInput v-model="form.weight" type="number" />
+                        </UiFormField>
+                        <UiFormField label="База КБЖУ">
+                            <select
+                                v-model="form.basis"
+                                class="mt-1 h-11 w-full border border-bo-border bg-bo-field px-3 text-sm"
+                            >
+                                <option value="per_100g">на 100 г</option>
+                                <option value="per_portion">на порцию</option>
+                            </select>
+                        </UiFormField>
+                        <UiFormField label="Ккал">
+                            <UiInput v-model="form.calories" type="number" />
+                        </UiFormField>
+                        <UiFormField label="Белки">
+                            <UiInput v-model="form.proteins" type="number" />
+                        </UiFormField>
+                        <UiFormField label="Жиры">
+                            <UiInput v-model="form.fats" type="number" />
+                        </UiFormField>
+                        <UiFormField label="Углеводы">
+                            <UiInput v-model="form.carbs" type="number" />
+                        </UiFormField>
+                    </div>
+                </UiCard>
+            </div>
+
+            <div class="space-y-4 lg:col-span-2">
+                <UiCard title="Состав">
+                    <UiFormField label="Ингредиенты">
+                        <UiChipInput
+                            v-model="form.ingredients"
+                            placeholder="Введи и нажми Enter"
+                        />
+                    </UiFormField>
+                </UiCard>
+
+                <UiCard title="Размеры порций">
                 <UiFormField :error="fieldErrors.size_grid">
                     <ul
                         v-if="sizeGrid.length > 0"
@@ -817,41 +860,13 @@ onMounted(load);
                 </UiFormField>
             </UiCard>
 
-            <UiCard title="Пищевая ценность">
-                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    <UiFormField label="Вес (г)">
-                        <UiInput v-model="form.weight" type="number" />
-                    </UiFormField>
-                    <UiFormField label="База КБЖУ">
-                        <select
-                            v-model="form.basis"
-                            class="mt-1 h-11 w-full border border-bo-border bg-bo-field px-3 text-sm"
-                        >
-                            <option value="per_100g">на 100 г</option>
-                            <option value="per_portion">на порцию</option>
-                        </select>
-                    </UiFormField>
-                    <UiFormField label="Ккал">
-                        <UiInput v-model="form.calories" type="number" />
-                    </UiFormField>
-                    <UiFormField label="Белки">
-                        <UiInput v-model="form.proteins" type="number" />
-                    </UiFormField>
-                    <UiFormField label="Жиры">
-                        <UiInput v-model="form.fats" type="number" />
-                    </UiFormField>
-                    <UiFormField label="Углеводы">
-                        <UiInput v-model="form.carbs" type="number" />
-                    </UiFormField>
-                </div>
-            </UiCard>
-
-            <UiCard title="Фото">
-                <CatalogProductImagesDraft
-                    v-model="draftImages"
-                    v-model:deleted-ids="deletedImageIds"
-                />
-            </UiCard>
+                <UiCard title="Фото">
+                    <CatalogProductImagesDraft
+                        v-model="draftImages"
+                        v-model:deleted-ids="deletedImageIds"
+                    />
+                </UiCard>
+            </div>
         </div>
     </div>
 </template>
