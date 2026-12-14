@@ -130,32 +130,21 @@ function formatActivityTime(value) {
 }
 
 /**
- * @param {{ actor?: { label?: string|null, name?: string|null, type?: string|null }|null }} row
+ * Короткий бейдж роли (вариант B).
+ * @param {{ actor?: { type?: string|null, label?: string|null }|null }} row
  */
-function actorLine(row) {
-    const actor = row?.actor;
-    if (!actor) {
-        return "система";
-    }
-    const label = String(actor.label ?? "").trim();
-    const name = String(actor.name ?? "").trim();
-    if (label && name) {
-        return `${label} · ${name}`;
-    }
-    if (label) {
-        return label;
-    }
-    const type = String(actor.type ?? "").trim();
-    const byType = {
-        client: "клиент",
-        administrator: "администратор",
-        employee: "администратор",
-        owner: "владелец",
-        kitchen: "кухня",
-        courier: "курьер",
-        system: "система",
+function roleBadge(row) {
+    const type = String(row?.actor?.type ?? "system").trim();
+    const map = {
+        system: { text: "Система", variant: "neutral" },
+        administrator: { text: "Админ", variant: "orange" },
+        employee: { text: "Админ", variant: "orange" },
+        owner: { text: "Админ", variant: "orange" },
+        kitchen: { text: "Кухня", variant: "warning" },
+        courier: { text: "Курьер", variant: "teal" },
+        client: { text: "Клиент", variant: "info" },
     };
-    return byType[type] || "система";
+    return map[type] || map.system;
 }
 
 /**
@@ -167,19 +156,18 @@ function minutesFromCreatedLabel(row) {
         return null;
     }
     if (minutes === 0) {
-        return "сразу";
+        return "+0 мин";
     }
     return `+${minutes} мин`;
 }
 
 /**
- * Человекочитаемая строка события без сырого payload / английских кодов.
- * @param {{ action?: string, summary?: string, payload?: Record<string, unknown>, actor?: object|null }} row
+ * Только действие (без роли — роль в бейдже).
+ * @param {{ action?: string, summary?: string, payload?: Record<string, unknown> }} row
  */
-function activityTitle(row) {
+function activityAction(row) {
     const action = String(row?.action ?? "");
     const payload = row?.payload && typeof row.payload === "object" ? row.payload : {};
-    const actor = actorLine(row);
 
     if (action === "order.status_changed") {
         const from =
@@ -193,22 +181,24 @@ function activityTitle(row) {
                   ? orderStatusLabel(payload.consequences.status)
                   : null;
         if (from && to) {
-            return `Статус: ${from} → ${to} · ${actor}`;
+            return `${from} → ${to}`;
         }
         if (to) {
-            return `Статус: ${to} · ${actor}`;
+            return `Статус: ${to}`;
         }
     }
 
-    const raw = String(row?.summary ?? "").trim();
+    let raw = String(row?.summary ?? "").trim();
     if (!raw) {
-        return actor;
+        return "Событие";
     }
-    // Уже есть «…: роль» в summary — не дублируем актора, если он уже в тексте.
-    if (raw.includes(":")) {
-        return localizeStatusTokens(raw);
-    }
-    return `${localizeStatusTokens(raw)} · ${actor}`;
+    raw = localizeStatusTokens(raw);
+    // Срезаем хвост «: роль (Имя)» / «: роль» из summary записи.
+    raw = raw.replace(
+        /\s*:\s*(клиент|администратор|владелец|кухня|курьер|система)(\s*\([^)]*\))?$/i,
+        "",
+    );
+    return raw;
 }
 
 /**
@@ -229,6 +219,19 @@ function localizeStatusTokens(text) {
         .replaceAll("delivered", "выдан")
         .replaceAll("cancelled", "отменён")
         .replaceAll(/\bnew\b/g, "новый");
+}
+
+/**
+ * Плотная строка справа: действие · время · +N мин.
+ * @param {object} row
+ */
+function activityCompactLine(row) {
+    const parts = [activityAction(row), formatActivityTime(row.occurred_at)];
+    const mins = minutesFromCreatedLabel(row);
+    if (mins) {
+        parts.push(mins);
+    }
+    return parts.join(" · ");
 }
 
 /**
@@ -423,27 +426,22 @@ onMounted(async () => {
 
             <UiCard title="История">
                 <p v-if="!activity.length" class="text-sm text-bo-muted">Пока нет записей.</p>
-                <ol v-else class="relative space-y-0 border-l border-bo-border/70 pl-4">
+                <ul v-else class="divide-y divide-bo-border/50">
                     <li
                         v-for="row in activity"
                         :key="row.id"
-                        class="relative pb-4 last:pb-0"
+                        class="flex items-center gap-3 py-1.5 first:pt-0 last:pb-0"
                     >
-                        <span
-                            class="absolute -left-[1.125rem] top-1.5 h-2.5 w-2.5 rounded-full border border-bo-border bg-bo-elevated"
-                            aria-hidden="true"
+                        <UiBadge
+                            class="!shrink-0 !px-2 !py-0.5"
+                            :variant="roleBadge(row).variant"
+                            :text="roleBadge(row).text"
                         />
-                        <p class="text-xs text-bo-muted">
-                            {{ formatActivityTime(row.occurred_at) }}
-                            <template v-if="minutesFromCreatedLabel(row)">
-                                · {{ minutesFromCreatedLabel(row) }}
-                            </template>
-                        </p>
-                        <p class="mt-0.5 text-sm leading-snug text-bo-fg">
-                            {{ activityTitle(row) }}
+                        <p class="min-w-0 flex-1 truncate text-sm leading-snug text-bo-fg">
+                            {{ activityCompactLine(row) }}
                         </p>
                     </li>
-                </ol>
+                </ul>
             </UiCard>
         </template>
 
