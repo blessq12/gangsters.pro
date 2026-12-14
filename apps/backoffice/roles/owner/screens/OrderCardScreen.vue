@@ -32,7 +32,6 @@ const { branches, load: loadBranches, labelOf } = useBranchChoice();
 
 const order = ref(null);
 const cancelOpen = ref(false);
-const expandedActivityId = ref(/** @type {number|null} */ (null));
 const showComposition = ref(false);
 const orderId = computed(() => route.params.id);
 
@@ -111,13 +110,6 @@ async function submitCancel() {
 }
 
 /**
- * @param {{ id: number }} row
- */
-function toggleActivity(row) {
-    expandedActivityId.value = expandedActivityId.value === row.id ? null : row.id;
-}
-
-/**
  * @param {unknown} value
  */
 function formatActivityTime(value) {
@@ -132,21 +124,24 @@ function formatActivityTime(value) {
     return date.toLocaleString("ru-RU", {
         day: "2-digit",
         month: "2-digit",
-        year: "numeric",
         hour: "2-digit",
         minute: "2-digit",
     });
 }
 
 /**
- * @param {{ actor?: { label?: string|null, type?: string|null }|null }} row
+ * @param {{ actor?: { label?: string|null, name?: string|null, type?: string|null }|null }} row
  */
-function actorLabel(row) {
+function actorLine(row) {
     const actor = row?.actor;
     if (!actor) {
         return "система";
     }
     const label = String(actor.label ?? "").trim();
+    const name = String(actor.name ?? "").trim();
+    if (label && name) {
+        return `${label} · ${name}`;
+    }
     if (label) {
         return label;
     }
@@ -172,9 +167,68 @@ function minutesFromCreatedLabel(row) {
         return null;
     }
     if (minutes === 0) {
-        return "в момент создания";
+        return "сразу";
     }
-    return `${minutes} мин от создания`;
+    return `+${minutes} мин`;
+}
+
+/**
+ * Человекочитаемая строка события без сырого payload / английских кодов.
+ * @param {{ action?: string, summary?: string, payload?: Record<string, unknown>, actor?: object|null }} row
+ */
+function activityTitle(row) {
+    const action = String(row?.action ?? "");
+    const payload = row?.payload && typeof row.payload === "object" ? row.payload : {};
+    const actor = actorLine(row);
+
+    if (action === "order.status_changed") {
+        const from =
+            payload?.before && typeof payload.before === "object"
+                ? orderStatusLabel(payload.before.status)
+                : null;
+        const to =
+            payload?.after && typeof payload.after === "object"
+                ? orderStatusLabel(payload.after.status)
+                : payload?.consequences && typeof payload.consequences === "object"
+                  ? orderStatusLabel(payload.consequences.status)
+                  : null;
+        if (from && to) {
+            return `Статус: ${from} → ${to} · ${actor}`;
+        }
+        if (to) {
+            return `Статус: ${to} · ${actor}`;
+        }
+    }
+
+    const raw = String(row?.summary ?? "").trim();
+    if (!raw) {
+        return actor;
+    }
+    // Уже есть «…: роль» в summary — не дублируем актора, если он уже в тексте.
+    if (raw.includes(":")) {
+        return localizeStatusTokens(raw);
+    }
+    return `${localizeStatusTokens(raw)} · ${actor}`;
+}
+
+/**
+ * Подстраховка: заменить английские коды статусов в готовой строке.
+ * @param {string} text
+ */
+function localizeStatusTokens(text) {
+    return String(text)
+        .replaceAll("confirmed_preorder", "подтверждённый предзаказ")
+        .replaceAll("assigned_to_route", "в маршрутном листе")
+        .replaceAll("written_off", "списан")
+        .replaceAll("in_transit", "в пути")
+        .replaceAll("preorder", "предзаказ")
+        .replaceAll("confirmed", "подтверждён")
+        .replaceAll("preparing", "готовится")
+        .replaceAll("ready", "готов")
+        .replaceAll("packed", "собран")
+        .replaceAll("delivered", "выдан")
+        .replaceAll("cancelled", "отменён")
+        .replaceAll(/\bnew\b/g, "новый");
 }
 
 /**
@@ -213,7 +267,6 @@ function phaseStateClass(state) {
 }
 
 watch(orderId, () => {
-    expandedActivityId.value = null;
     showComposition.value = false;
     load();
 });
@@ -270,7 +323,7 @@ onMounted(async () => {
         <p v-if="detailApi.loading" class="text-sm text-bo-muted">Загрузка…</p>
         <p v-else-if="!order" class="text-sm text-bo-muted">Заказ не найден.</p>
         <template v-else>
-            <UiCard title="Тайминги пайпа">
+            <UiCard title="Этапы заказа">
                 <template #actions>
                     <span class="text-sm text-bo-muted">
                         Всего
@@ -370,32 +423,27 @@ onMounted(async () => {
 
             <UiCard title="История">
                 <p v-if="!activity.length" class="text-sm text-bo-muted">Пока нет записей.</p>
-                <ul v-else class="space-y-2">
+                <ol v-else class="relative space-y-0 border-l border-bo-border/70 pl-4">
                     <li
                         v-for="row in activity"
                         :key="row.id"
-                        class="rounded-md border border-bo-border/60 px-3 py-2"
+                        class="relative pb-4 last:pb-0"
                     >
-                        <button
-                            type="button"
-                            class="flex w-full flex-wrap items-baseline justify-between gap-2 text-left"
-                            @click="toggleActivity(row)"
-                        >
-                            <span class="text-sm text-bo-fg">{{ row.summary }}</span>
-                            <span class="text-xs text-bo-muted">
-                                {{ formatActivityTime(row.occurred_at) }}
-                                <template v-if="minutesFromCreatedLabel(row)">
-                                    · {{ minutesFromCreatedLabel(row) }}
-                                </template>
-                                · {{ actorLabel(row) }}
-                            </span>
-                        </button>
-                        <pre
-                            v-if="expandedActivityId === row.id"
-                            class="mt-2 overflow-x-auto rounded bg-black/20 p-2 text-[0.7rem] text-bo-muted"
-                        >{{ JSON.stringify(row.payload ?? {}, null, 2) }}</pre>
+                        <span
+                            class="absolute -left-[1.125rem] top-1.5 h-2.5 w-2.5 rounded-full border border-bo-border bg-bo-elevated"
+                            aria-hidden="true"
+                        />
+                        <p class="text-xs text-bo-muted">
+                            {{ formatActivityTime(row.occurred_at) }}
+                            <template v-if="minutesFromCreatedLabel(row)">
+                                · {{ minutesFromCreatedLabel(row) }}
+                            </template>
+                        </p>
+                        <p class="mt-0.5 text-sm leading-snug text-bo-fg">
+                            {{ activityTitle(row) }}
+                        </p>
                     </li>
-                </ul>
+                </ol>
             </UiCard>
         </template>
 

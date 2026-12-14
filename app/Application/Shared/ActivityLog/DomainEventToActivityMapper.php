@@ -114,7 +114,11 @@ final class DomainEventToActivityMapper
             subjectId: $event->orderId,
             action: 'order.status_changed',
             occurredAt: $event->occurredAt,
-            baseSummary: sprintf('Статус: %s → %s', $event->fromStatus, $event->status),
+            baseSummary: sprintf(
+                'Статус: %s → %s',
+                $this->statusLabelRu($event->fromStatus),
+                $this->statusLabelRu($event->status),
+            ),
             actor: $this->actors->resolveEmployee($event->actorEmployeeId, $prefer)
                 ?? $this->actors->system(),
             source: $event->actorEmployeeId !== null ? 'backoffice' : 'listener',
@@ -425,6 +429,25 @@ final class DomainEventToActivityMapper
             source: $source,
             correlationId: $correlationId,
         );
+    }
+
+    private function statusLabelRu(string $status): string
+    {
+        return match ($status) {
+            'new' => 'новый',
+            'preorder' => 'предзаказ',
+            'confirmed_preorder' => 'подтверждённый предзаказ',
+            'confirmed' => 'подтверждён',
+            'preparing' => 'готовится',
+            'ready' => 'готов',
+            'packed' => 'собран',
+            'assigned_to_route' => 'в маршрутном листе',
+            'in_transit' => 'в пути',
+            'delivered' => 'выдан',
+            'written_off' => 'списан',
+            'cancelled' => 'отменён',
+            default => $status,
+        };
     }
 
     /**
