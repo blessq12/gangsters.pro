@@ -8,8 +8,6 @@ interface SetRepository
 {
     public function findById(int $id): ?Set;
 
-    public function findBySlug(string $slug): ?Set;
-
     /**
      * @param  list<int>  $ids
      * @return list<Set>

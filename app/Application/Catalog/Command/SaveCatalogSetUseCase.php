@@ -9,7 +9,6 @@ use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
-use Illuminate\Support\Str;
 
 /**
  * Справочный набор: имя + состав. Цена — через CAT_set_prices отдельно.
@@ -29,7 +28,6 @@ final class SaveCatalogSetUseCase
     public function execute(
         ?int $id,
         string $name,
-        ?string $slug,
         ?string $description,
         string $status,
         array $lines,
@@ -76,20 +74,11 @@ final class SaveCatalogSetUseCase
             $setLines[] = new SetLine($productId, (int) $line['quantity'], $sizeCode);
         }
 
-        $slugValue = trim((string) $slug);
-        if ($slugValue === '') {
-            $slugValue = Str::slug($name);
-            if ($slugValue === '') {
-                $slugValue = 'set';
-            }
-        }
-        $slugValue = $this->uniqueSlug($slugValue, $id);
         $desc = $description !== null ? trim($description) : '';
 
         if ($id === null) {
             $set = Set::create(
                 $name,
-                $slugValue,
                 $desc !== '' ? $desc : null,
                 $resolvedStatus,
                 $setLines,
@@ -102,7 +91,6 @@ final class SaveCatalogSetUseCase
             $set = Set::restore(
                 $id,
                 $name,
-                $slugValue,
                 $desc !== '' ? $desc : null,
                 $resolvedStatus,
                 $setLines,
@@ -112,20 +100,5 @@ final class SaveCatalogSetUseCase
         $this->sets->save($set);
 
         return $this->presenter->set($set);
-    }
-
-    private function uniqueSlug(string $slug, ?int $exceptId): string
-    {
-        $base = $slug;
-        $candidate = $base;
-        $suffix = 2;
-        while (true) {
-            $found = $this->sets->findBySlug($candidate);
-            if ($found === null || ($exceptId !== null && $found->id() === $exceptId)) {
-                return $candidate;
-            }
-            $candidate = $base.'-'.$suffix;
-            $suffix++;
-        }
     }
 }

@@ -33,7 +33,6 @@ final class KitchenTicketSizeExpandTest extends TestCase
         );
         $set = Set::create(
             name: 'Комбо',
-            slug: 'kombo',
             description: null,
             status: SetStatus::Active,
             lines: [new SetLine(10, 2, '8pcs')],

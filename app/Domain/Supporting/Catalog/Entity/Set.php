@@ -17,7 +17,6 @@ final class Set
     private function __construct(
         private ?int $id,
         private readonly string $name,
-        private readonly string $slug,
         private readonly ?string $description,
         private readonly SetStatus $status,
         private readonly array $lines,
@@ -25,9 +24,6 @@ final class Set
     ) {
         if (trim($this->name) === '') {
             throw new \InvalidArgumentException('Название набора обязательно.');
-        }
-        if (trim($this->slug) === '') {
-            throw new \InvalidArgumentException('Slug набора обязателен.');
         }
         foreach ($this->lines as $line) {
             if (! $line instanceof SetLine) {
@@ -41,7 +37,6 @@ final class Set
      */
     public static function create(
         string $name,
-        string $slug,
         ?string $description,
         SetStatus $status,
         array $lines,
@@ -50,7 +45,6 @@ final class Set
         return new self(
             id: null,
             name: trim($name),
-            slug: trim($slug),
             description: self::normalizeDescription($description),
             status: $status,
             lines: self::collapseLines($lines),
@@ -64,7 +58,6 @@ final class Set
     public static function restore(
         int $id,
         string $name,
-        string $slug,
         ?string $description,
         SetStatus $status,
         array $lines,
@@ -77,7 +70,6 @@ final class Set
         return new self(
             id: $id,
             name: trim($name),
-            slug: trim($slug),
             description: self::normalizeDescription($description),
             status: $status,
             lines: self::collapseLines($lines),
@@ -113,11 +105,6 @@ final class Set
     public function name(): string
     {
         return $this->name;
-    }
-
-    public function slug(): string
-    {
-        return $this->slug;
     }
 
     public function description(): ?string

@@ -25,7 +25,6 @@ final class KitchenTicketProductionLinesExpanderTest extends TestCase
             50 => Set::restore(
                 id: 50,
                 name: 'Комбо',
-                slug: 'kombo',
                 description: null,
                 status: SetStatus::Active,
                 lines: [
@@ -111,7 +110,6 @@ final class KitchenTicketProductionLinesExpanderTest extends TestCase
             50 => Set::restore(
                 id: 50,
                 name: 'Комбо',
-                slug: 'kombo',
                 description: null,
                 status: SetStatus::Active,
                 lines: [new SetLine(10, 1)],
@@ -160,7 +158,6 @@ final class KitchenTicketProductionLinesExpanderTest extends TestCase
             50 => Set::restore(
                 id: 50,
                 name: 'Пустой',
-                slug: 'empty',
                 description: null,
                 status: SetStatus::Active,
                 lines: [],
@@ -224,17 +221,6 @@ final class ArrayCatalogSetRepository implements SetRepository
     public function findById(int $id): ?Set
     {
         return $this->byId[$id] ?? null;
-    }
-
-    public function findBySlug(string $slug): ?Set
-    {
-        foreach ($this->byId as $set) {
-            if ($set->slug() === $slug) {
-                return $set;
-            }
-        }
-
-        return null;
     }
 
     public function findByIds(array $ids): array

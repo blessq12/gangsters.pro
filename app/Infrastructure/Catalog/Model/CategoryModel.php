@@ -8,7 +8,6 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property string $name
- * @property string $slug
  * @property bool $is_active
  * @property bool $is_on_vitrine
  * @property int $sort_order
@@ -24,7 +23,6 @@ final class CategoryModel extends Model
      */
     protected $fillable = [
         'name',
-        'slug',
         'is_active',
         'is_on_vitrine',
         'sort_order',

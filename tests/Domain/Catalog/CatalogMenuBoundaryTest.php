@@ -16,7 +16,7 @@ final class CatalogMenuBoundaryTest extends TestCase
 {
     public function test_category_owns_vitrine_flag_separately_from_active(): void
     {
-        $category = Category::restore(1, 'Роллы', 'rolls', true, 0, true);
+        $category = Category::restore(1, 'Роллы', true, 0, true);
 
         $this->assertSame('Роллы', $category->name());
         $this->assertTrue($category->isActive());
@@ -27,7 +27,6 @@ final class CatalogMenuBoundaryTest extends TestCase
     {
         $set = Set::create(
             name: 'Комбо',
-            slug: 'kombo',
             description: null,
             status: SetStatus::Active,
             lines: [new SetLine(10, 2), new SetLine(11, 1)],

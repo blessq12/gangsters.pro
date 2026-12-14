@@ -28,7 +28,6 @@ final class SetMapper
         return Set::restore(
             id: (int) $row->id,
             name: (string) $row->name,
-            slug: (string) $row->slug,
             description: $row->description !== null ? (string) $row->description : null,
             status: SetStatus::from((string) $row->status),
             lines: $lines,
@@ -39,7 +38,6 @@ final class SetMapper
     /**
      * @return array{
      *   name: string,
-     *   slug: string,
      *   description: string|null,
      *   status: string,
      *   is_on_vitrine: bool
@@ -49,7 +47,6 @@ final class SetMapper
     {
         return [
             'name' => $set->name(),
-            'slug' => $set->slug(),
             'description' => $set->description(),
             'status' => $set->status()->value,
             'is_on_vitrine' => $set->isOnVitrine(),

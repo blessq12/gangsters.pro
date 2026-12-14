@@ -1,7 +1,12 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { useRouter } from "vue-router";
-import { deleteProduct, updateProductActive, updateProductFlags } from "../../../api/catalog.js";
+import {
+    deleteProduct,
+    saveItemPrice,
+    updateProductActive,
+    updateProductFlags,
+} from "../../../api/catalog.js";
 import { useApi } from "../../../shell/composables/useApi.js";
 import { useClientList } from "../../../shell/composables/useClientList.js";
 import { useToast } from "../../../shell/composables/useToast.js";
@@ -42,11 +47,20 @@ const confirmOpen = ref(false);
 const deleteTarget = ref(null);
 /** @type {Record<number, boolean>} */
 const flagsBusyById = reactive({});
+/** @type {import('vue').Ref<number|null>} */
+const priceOpenId = ref(null);
+/** @type {Record<number, Array<{ sizeCode: string|null, label: string, isAvailable: boolean, priceRubles: string }>>} */
+const priceDraftById = reactive({});
+/** @type {Record<number, boolean>} */
+const priceBusyById = reactive({});
+const priceRootEls = reactive(/** @type {Record<number, HTMLElement|null>} */ ({}));
 
 const columns = [
+    { key: "thumb", label: "", width: "56px" },
     { key: "name", label: "Название" },
-    { key: "flags", label: "Свойства", width: "320px" },
-    { key: "sizes", label: "Размеры", width: "110px" },
+    { key: "price", label: "Цена", width: "140px" },
+    { key: "flags", label: "Свойства", width: "280px" },
+    { key: "sizes", label: "Размеры", width: "100px" },
     { key: "status", label: "Статус", width: "110px" },
     { key: "actions", label: "", width: "112px" },
 ];
@@ -62,6 +76,143 @@ function flagChipClass(on) {
     return on
         ? "border-bo-accent/60 bg-bo-accent/15 text-bo-fg"
         : "border-bo-border bg-white/[0.04] text-bo-muted hover:border-bo-border-strong hover:text-bo-fg";
+}
+
+function kopecksToRubles(kopecks) {
+    return String(Number(kopecks ?? 0) / 100);
+}
+
+function rublesToKopecks(value) {
+    const text = String(value ?? "")
+        .trim()
+        .replace(",", ".");
+    if (text === "" || Number.isNaN(Number(text)) || Number(text) < 0) {
+        return null;
+    }
+    return Math.round(Number(text) * 100);
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ */
+function priceSummary(row) {
+    const prices = Array.isArray(row?.prices) ? row.prices : [];
+    if (prices.length === 0) {
+        return "—";
+    }
+    const rubles = prices.map((entry) => Math.trunc(Number(entry.price_kopecks ?? 0) / 100));
+    const min = Math.min(...rubles);
+    const max = Math.max(...rubles);
+    if (min === max) {
+        return `${min} ₽`;
+    }
+    return `от ${min} ₽`;
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ */
+function buildPriceDraft(row) {
+    const prices = Array.isArray(row?.prices) ? row.prices : [];
+    const grid = Array.isArray(row?.size_grid)
+        ? row.size_grid.filter((size) => size?.is_active !== false)
+        : [];
+    if (grid.length === 0) {
+        const entry = prices.find(
+            (rowPrice) => rowPrice.size_code == null || String(rowPrice.size_code) === "",
+        );
+        return [
+            {
+                sizeCode: null,
+                label: "Цена",
+                isAvailable: entry ? Boolean(entry.is_available) : false,
+                priceRubles: entry ? kopecksToRubles(entry.price_kopecks) : "",
+            },
+        ];
+    }
+    return grid.map((size) => {
+        const code = String(size.code);
+        const entry = prices.find((rowPrice) => String(rowPrice.size_code ?? "") === code);
+        return {
+            sizeCode: code,
+            label: String(size.label || code),
+            isAvailable: entry ? Boolean(entry.is_available) : false,
+            priceRubles: entry ? kopecksToRubles(entry.price_kopecks) : "",
+        };
+    });
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ */
+function togglePriceDropdown(row) {
+    const id = Number(row.id);
+    if (!Number.isFinite(id) || id < 1) {
+        return;
+    }
+    if (priceOpenId.value === id) {
+        priceOpenId.value = null;
+        return;
+    }
+    priceDraftById[id] = buildPriceDraft(row);
+    priceOpenId.value = id;
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ */
+async function savePriceDraft(row) {
+    const id = Number(row.id);
+    const draft = priceDraftById[id];
+    if (!Array.isArray(draft) || priceBusyById[id]) {
+        return;
+    }
+    priceBusyById[id] = true;
+    try {
+        const saved = [];
+        for (const entry of draft) {
+            const priceKopecks = rublesToKopecks(entry.priceRubles);
+            if (priceKopecks === null) {
+                throw new Error(`Укажи цену для «${entry.label}»`);
+            }
+            const payload = await saveItemPrice(id, {
+                is_available: Boolean(entry.isAvailable),
+                price_kopecks: priceKopecks,
+                size_code: entry.sizeCode,
+            });
+            saved.push(payload);
+        }
+        row.prices = saved.map((payload) => ({
+            catalog_item_id: Number(payload?.catalog_item_id ?? id),
+            size_code: payload?.size_code ?? null,
+            is_available: Boolean(payload?.is_available),
+            price_kopecks: Number(payload?.price_kopecks ?? 0),
+            price_rubles: Number(
+                payload?.price_rubles ?? Math.trunc(Number(payload?.price_kopecks ?? 0) / 100),
+            ),
+        }));
+        toast.success("Цена сохранена");
+        priceOpenId.value = null;
+    } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Не удалось сохранить цену");
+    } finally {
+        delete priceBusyById[id];
+    }
+}
+
+/**
+ * @param {MouseEvent} event
+ */
+function onDocumentClick(event) {
+    const openId = priceOpenId.value;
+    if (openId == null) {
+        return;
+    }
+    const root = priceRootEls[openId];
+    const target = event.target;
+    if (root instanceof HTMLElement && target instanceof Node && !root.contains(target)) {
+        priceOpenId.value = null;
+    }
 }
 
 const deleteConfirmMessage = computed(() => {
@@ -185,7 +336,14 @@ async function confirmDelete() {
     }
 }
 
-onMounted(load);
+onMounted(() => {
+    document.addEventListener("click", onDocumentClick);
+    load();
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener("click", onDocumentClick);
+});
 </script>
 
 <template>
@@ -215,6 +373,82 @@ onMounted(load);
                 :loading="catalogApi.loading"
                 empty-text="Ничего не найдено"
             >
+                <template #cell-thumb="{ row }">
+                    <div
+                        class="h-10 w-10 overflow-hidden border border-bo-border bg-white/[0.04]"
+                    >
+                        <img
+                            v-if="row.image_url"
+                            :src="String(row.image_url)"
+                            alt=""
+                            class="h-full w-full object-cover"
+                            :style="{
+                                objectPosition: `${row.image_focus_x ?? 50}% ${row.image_focus_y ?? 50}%`,
+                            }"
+                        />
+                    </div>
+                </template>
+                <template #cell-price="{ row }">
+                    <div
+                        :ref="(el) => (priceRootEls[Number(row.id)] = el)"
+                        class="relative"
+                        @click.stop
+                    >
+                        <button
+                            type="button"
+                            class="inline-flex h-7 items-center border border-bo-border bg-white/[0.04] px-2.5 text-xs text-bo-fg hover:border-bo-border-strong"
+                            :aria-expanded="priceOpenId === Number(row.id)"
+                            @click="togglePriceDropdown(row)"
+                        >
+                            {{ priceSummary(row) }}
+                        </button>
+                        <div
+                            v-if="priceOpenId === Number(row.id)"
+                            class="absolute left-0 z-40 mt-2 w-64 border border-bo-border bg-bo-elevated p-3 shadow-bo-lg"
+                        >
+                            <div class="space-y-2">
+                                <div
+                                    v-for="(entry, index) in priceDraftById[Number(row.id)] ?? []"
+                                    :key="`${entry.sizeCode ?? 'base'}-${index}`"
+                                    class="space-y-1"
+                                >
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs text-bo-muted">{{ entry.label }}</span>
+                                        <button
+                                            type="button"
+                                            class="inline-flex h-6 items-center border px-2 text-[11px]"
+                                            :class="flagChipClass(entry.isAvailable)"
+                                            @click="entry.isAvailable = !entry.isAvailable"
+                                        >
+                                            в продаже
+                                        </button>
+                                    </div>
+                                    <UiInput
+                                        v-model="entry.priceRubles"
+                                        type="number"
+                                        placeholder="0"
+                                    />
+                                </div>
+                            </div>
+                            <div class="mt-3 flex justify-end gap-2">
+                                <UiButton
+                                    class="!h-8 !px-2.5 text-xs"
+                                    :disabled="priceBusyById[Number(row.id)]"
+                                    @click="priceOpenId = null"
+                                >
+                                    Отмена
+                                </UiButton>
+                                <UiButton
+                                    class="!h-8 !px-2.5 text-xs"
+                                    :disabled="priceBusyById[Number(row.id)]"
+                                    @click="savePriceDraft(row)"
+                                >
+                                    Сохранить
+                                </UiButton>
+                            </div>
+                        </div>
+                    </div>
+                </template>
                 <template #cell-flags="{ row }">
                     <div class="flex flex-wrap gap-1" @click.stop>
                         <button

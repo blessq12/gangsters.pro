@@ -310,7 +310,6 @@ function normalizeCatalogSet(apiSet) {
     return {
         id,
         kind: "set",
-        slug: String(apiSet.slug || "").trim(),
         name: apiSet.name || "",
         price,
         fromPrice: price,
@@ -348,7 +347,6 @@ export function normalizeCatalogCategory(apiCategory) {
     return {
         id: category.id ?? null,
         name: category.name || "",
-        slug: category.slug || "",
         sort_order: category.sort_order ?? null,
         is_active: Boolean(category.is_active),
         is_accompanying: Boolean(category.is_accompanying),

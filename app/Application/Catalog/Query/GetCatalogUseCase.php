@@ -212,7 +212,6 @@ final class GetCatalogUseCase
             'category' => [
                 'id' => $category->id(),
                 'name' => $category->name(),
-                'slug' => $category->slug(),
                 'sort_order' => $category->sortOrder(),
                 'is_active' => $category->isOnVitrine() && $category->isActive(),
                 'is_accompanying' => false,
@@ -281,7 +280,6 @@ final class GetCatalogUseCase
             'id' => $set->id(),
             'kind' => 'set',
             'name' => $set->name(),
-            'slug' => $set->slug(),
             'description' => $set->description(),
             'status' => $set->status()->value,
             'is_on_vitrine' => $set->isOnVitrine(),

@@ -27,7 +27,6 @@ final class ReorderCategoriesUseCase
             $category = Category::restore(
                 id: $existing->id(),
                 name: $existing->name(),
-                slug: $existing->slug(),
                 isActive: $existing->isActive(),
                 sortOrder: $order,
                 isOnVitrine: $existing->isOnVitrine(),

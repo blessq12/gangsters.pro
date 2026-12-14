@@ -37,7 +37,7 @@ const filteredRows = computed(() => {
         return rows.value;
     }
     return rows.value.filter((row) => {
-        const hay = `${row.name ?? ""} ${row.slug ?? ""}`.toLowerCase();
+        const hay = `${row.name ?? ""} ${row.id ?? ""}`.toLowerCase();
         return hay.includes(q);
     });
 });

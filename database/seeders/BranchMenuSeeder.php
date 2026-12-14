@@ -73,8 +73,10 @@ class BranchMenuSeeder extends Seeder
                 ]);
             }
 
-            /** @var array<string, int> $setIdBySlug */
-            $setIdBySlug = [];
+            /** @var array<int, int> $setIdByLegacyId */
+            $setIdByLegacyId = [];
+            /** @var array<string, int> $setIdByName */
+            $setIdByName = [];
             /** @var array<int, int> $legacySetToGlobal */
             $legacySetToGlobal = [];
 
@@ -83,23 +85,26 @@ class BranchMenuSeeder extends Seeder
                     continue;
                 }
                 $legacyId = (int) $row['id'];
-                $branchId = (int) $row['branch_id'];
-                $slug = (string) $row['slug'];
+                $name = trim((string) $row['name']);
 
-                if (! isset($setIdBySlug[$slug])) {
+                if (isset($setIdByLegacyId[$legacyId])) {
+                    $globalId = $setIdByLegacyId[$legacyId];
+                } elseif (isset($setIdByName[$name])) {
+                    $globalId = $setIdByName[$name];
+                } else {
                     DB::table('CAT_sets')->insert([
                         'id' => $legacyId,
-                        'name' => (string) $row['name'],
-                        'slug' => $slug,
+                        'name' => $name,
                         'description' => $row['description'] ?? null,
                         'status' => (string) ($row['status'] ?? 'active'),
                         'created_at' => $row['created_at'] ?? now(),
                         'updated_at' => $row['updated_at'] ?? now(),
                     ]);
-                    $setIdBySlug[$slug] = $legacyId;
+                    $globalId = $legacyId;
+                    $setIdByLegacyId[$legacyId] = $globalId;
+                    $setIdByName[$name] = $globalId;
                 }
 
-                $globalId = $setIdBySlug[$slug];
                 $legacySetToGlobal[$legacyId] = $globalId;
 
                 DB::table('CAT_set_prices')->updateOrInsert(
@@ -145,8 +150,10 @@ class BranchMenuSeeder extends Seeder
                 }
             }
 
-            /** @var array<string, int> $categoryIdBySlug */
-            $categoryIdBySlug = [];
+            /** @var array<int, int> $categoryIdByLegacyId */
+            $categoryIdByLegacyId = [];
+            /** @var array<string, int> $categoryIdByName */
+            $categoryIdByName = [];
             /** @var array<int, int> $legacyCategoryToGlobal */
             $legacyCategoryToGlobal = [];
             /** @var array<int, int> $categoryBranch */
@@ -161,7 +168,7 @@ class BranchMenuSeeder extends Seeder
 
                 $legacyId = (int) $row['id'];
                 $branchId = (int) $row['branch_id'];
-                $slug = (string) $row['slug'];
+                $name = trim((string) $row['name']);
                 $poolTag = $this->poolTagFromFlags(
                     (bool) ($row['is_accompanying'] ?? false),
                     (bool) ($row['is_complement'] ?? false),
@@ -171,27 +178,30 @@ class BranchMenuSeeder extends Seeder
                     $poolTagByLegacyCategory[$legacyId] = $poolTag;
                 }
 
-                if (! isset($categoryIdBySlug[$slug])) {
+                if (isset($categoryIdByLegacyId[$legacyId])) {
+                    $globalId = $categoryIdByLegacyId[$legacyId];
+                } elseif (isset($categoryIdByName[$name])) {
+                    $globalId = $categoryIdByName[$name];
+                    DB::table('CAT_categories')->where('id', $globalId)->update([
+                        'is_on_vitrine' => (bool) ($row['is_active'] ?? true),
+                        'sort_order' => (int) ($row['sort_order'] ?? 0),
+                        'updated_at' => $row['updated_at'] ?? now(),
+                    ]);
+                } else {
                     DB::table('CAT_categories')->insert([
                         'id' => $legacyId,
-                        'name' => (string) $row['name'],
-                        'slug' => $slug,
+                        'name' => $name,
                         'is_active' => true,
                         'is_on_vitrine' => (bool) ($row['is_active'] ?? true),
                         'sort_order' => (int) ($row['sort_order'] ?? 0),
                         'created_at' => $row['created_at'] ?? now(),
                         'updated_at' => $row['updated_at'] ?? now(),
                     ]);
-                    $categoryIdBySlug[$slug] = $legacyId;
-                } else {
-                    DB::table('CAT_categories')->where('id', $categoryIdBySlug[$slug])->update([
-                        'is_on_vitrine' => (bool) ($row['is_active'] ?? true),
-                        'sort_order' => (int) ($row['sort_order'] ?? 0),
-                        'updated_at' => $row['updated_at'] ?? now(),
-                    ]);
+                    $globalId = $legacyId;
+                    $categoryIdByLegacyId[$legacyId] = $globalId;
+                    $categoryIdByName[$name] = $globalId;
                 }
 
-                $globalId = $categoryIdBySlug[$slug];
                 $legacyCategoryToGlobal[$legacyId] = $globalId;
                 $categoryBranch[$legacyId] = $branchId;
             }

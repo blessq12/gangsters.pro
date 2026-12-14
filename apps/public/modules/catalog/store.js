@@ -75,11 +75,7 @@ export const useCatalogStore = defineStore("catalog", {
             const selected = state.selectedCategoryId;
             const entry = this.menuCategoryEntries.find((c) => {
                 const id = c.category.id;
-                const slug = c.category.slug;
-                return (
-                    (id != null && Number(selected) === Number(id)) ||
-                    (slug && String(selected) === String(slug))
-                );
+                return id != null && Number(selected) === Number(id);
             });
             if (!entry) {
                 return [];
@@ -94,17 +90,14 @@ export const useCatalogStore = defineStore("catalog", {
         menuSections() {
             const entries = this.menuCategoryEntries;
             const orderMap = new Map(
-                entries.map((entry, index) => [
-                    entry?.category?.id ?? entry?.category?.slug ?? null,
-                    index,
-                ]),
+                entries.map((entry, index) => [entry?.category?.id ?? null, index]),
             );
 
             return entries
                 .map((entry) => {
                     const products = Array.isArray(entry?.products) ? entry.products : [];
                     return {
-                        id: entry?.category?.id ?? entry?.category?.slug ?? null,
+                        id: entry?.category?.id ?? null,
                         name: entry?.category?.name || "Без категории",
                         products,
                     };
@@ -119,7 +112,7 @@ export const useCatalogStore = defineStore("catalog", {
             return this.menuCategoryEntries.map((entry) => ({
                 id: entry.category.id,
                 name: entry.category.name,
-                uri: entry.category.slug,
+                uri: entry.category.id,
             }));
         },
     },
@@ -206,11 +199,7 @@ export const useCatalogStore = defineStore("catalog", {
             }
             const found = categories.some((entry) => {
                 const id = entry.category?.id;
-                const slug = entry.category?.slug;
-                return (
-                    (id != null && Number(sel) === Number(id)) ||
-                    (slug && String(sel) === String(slug))
-                );
+                return id != null && Number(sel) === Number(id);
             });
             if (!found) {
                 this.selectedCategoryId = null;

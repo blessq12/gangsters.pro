@@ -3,7 +3,6 @@
 namespace App\Infrastructure\Catalog\Repository;
 
 use App\Domain\Supporting\Catalog\Entity\Set;
-use App\Domain\Supporting\Catalog\Enum\SetStatus;
 use App\Domain\Supporting\Catalog\Repository\SetRepository;
 use App\Domain\Supporting\Catalog\ValueObject\SetLine;
 use App\Infrastructure\Catalog\Mapper\SetMapper;
@@ -20,13 +19,6 @@ final class EloquentSetRepository implements SetRepository
     public function findById(int $id): ?Set
     {
         $row = SetModel::query()->with('lines')->find($id);
-
-        return $row instanceof SetModel ? $this->mapper->toDomain($row) : null;
-    }
-
-    public function findBySlug(string $slug): ?Set
-    {
-        $row = SetModel::query()->with('lines')->where('slug', trim($slug))->first();
 
         return $row instanceof SetModel ? $this->mapper->toDomain($row) : null;
     }
@@ -74,11 +66,6 @@ final class EloquentSetRepository implements SetRepository
     {
         DB::transaction(function () use ($set): void {
             if (! $set->hasId()) {
-                $existing = SetModel::query()->where('slug', $set->slug())->first();
-                if ($existing instanceof SetModel) {
-                    throw new \InvalidArgumentException('Набор с таким slug уже есть.');
-                }
-
                 $row = new SetModel;
                 $row->fill($this->mapper->toPersistence($set));
                 $row->save();
@@ -91,14 +78,6 @@ final class EloquentSetRepository implements SetRepository
             $row = SetModel::query()->find($set->id());
             if (! $row instanceof SetModel) {
                 throw new \InvalidArgumentException('Набор не найден.');
-            }
-
-            $slugTaken = SetModel::query()
-                ->where('slug', $set->slug())
-                ->where('id', '!=', $set->id())
-                ->exists();
-            if ($slugTaken) {
-                throw new \InvalidArgumentException('Набор с таким slug уже есть.');
             }
 
             $row->fill($this->mapper->toPersistence($set));

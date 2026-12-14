@@ -87,7 +87,6 @@ final class CatalogDataCloner
                     DB::table('CAT_sets')->insert([
                         'id' => $id,
                         'name' => (string) $product->name,
-                        'slug' => (string) $product->slug,
                         'description' => $product->description,
                         'status' => (string) $product->status,
                         'created_at' => $product->created_at,
@@ -181,7 +180,6 @@ final class CatalogDataCloner
                 DB::table('CAT_categories')->insert([
                     'id' => (int) $category->id,
                     'name' => (string) $category->name,
-                    'slug' => (string) $category->slug,
                     'is_active' => (bool) $category->is_active,
                     'is_on_vitrine' => (bool) $category->is_active,
                     'sort_order' => (int) $category->sort_order,

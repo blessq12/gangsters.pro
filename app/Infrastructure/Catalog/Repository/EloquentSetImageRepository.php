@@ -26,6 +26,50 @@ final class EloquentSetImageRepository implements SetImageRepository
             ->all();
     }
 
+    public function findPrimaryImagesBySetIds(array $setIds): array
+    {
+        $normalized = [];
+        foreach ($setIds as $id) {
+            $id = (int) $id;
+            if ($id > 0) {
+                $normalized[$id] = $id;
+            }
+        }
+        $setIds = array_values($normalized);
+        if ($setIds === []) {
+            return [];
+        }
+
+        $rows = SetImageModel::query()
+            ->whereIn('set_id', $setIds)
+            ->orderBy('set_id')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        $result = [];
+        foreach ($rows as $row) {
+            if (! $row instanceof SetImageModel) {
+                continue;
+            }
+            $setId = (int) $row->set_id;
+            if (isset($result[$setId])) {
+                continue;
+            }
+            $presented = $this->imageRowPayload($row);
+            if ($presented['path'] === '') {
+                continue;
+            }
+            $result[$setId] = [
+                'path' => $presented['path'],
+                'focus_x' => $presented['focus_x'],
+                'focus_y' => $presented['focus_y'],
+            ];
+        }
+
+        return $result;
+    }
+
     public function add(int $setId, string $path, ?float $focusX = null, ?float $focusY = null): array
     {
         $this->requireSet($setId);

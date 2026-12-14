@@ -16,7 +16,6 @@ final class CatalogReferencePresenter
         return [
             'id' => $category->id(),
             'name' => $category->name(),
-            'slug' => $category->slug(),
             'sort_order' => $category->sortOrder(),
             'is_active' => $category->isActive(),
             'is_on_vitrine' => $category->isOnVitrine(),
@@ -31,7 +30,6 @@ final class CatalogReferencePresenter
         return [
             'id' => $set->id(),
             'name' => $set->name(),
-            'slug' => $set->slug(),
             'description' => $set->description(),
             'status' => $set->status()->value,
             'is_on_vitrine' => $set->isOnVitrine(),

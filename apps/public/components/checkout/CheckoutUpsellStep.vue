@@ -95,7 +95,7 @@ async function decrementProduct(productId) {
     <CheckoutStepFrame group="upsell">
         <CheckoutSection
             v-for="entry in accompanyingSections"
-            :key="`accompanying:${entry.category?.id ?? entry.category?.slug}`"
+            :key="`accompanying:${entry.category?.id}`"
             :title="entry.category?.name ?? ''"
             variant="quiet"
         >

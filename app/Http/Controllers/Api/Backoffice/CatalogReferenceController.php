@@ -229,7 +229,6 @@ final class CatalogReferenceController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255'],
             'sort_order' => ['required', 'integer', 'min:0'],
             'is_active' => ['required', 'boolean'],
             'is_on_vitrine' => ['sometimes', 'boolean'],
@@ -239,7 +238,6 @@ final class CatalogReferenceController extends Controller
             return response()->json($useCase->execute(
                 id: $id,
                 name: (string) $validated['name'],
-                slug: isset($validated['slug']) ? (string) $validated['slug'] : null,
                 sortOrder: (int) $validated['sort_order'],
                 isActive: (bool) $validated['is_active'],
                 isOnVitrine: (bool) ($validated['is_on_vitrine'] ?? false),
@@ -253,7 +251,6 @@ final class CatalogReferenceController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'status' => ['required', 'string', 'in:active,archived'],
             'is_on_vitrine' => ['sometimes', 'boolean'],
@@ -267,7 +264,6 @@ final class CatalogReferenceController extends Controller
             return response()->json($useCase->execute(
                 id: $id,
                 name: (string) $validated['name'],
-                slug: isset($validated['slug']) ? (string) $validated['slug'] : null,
                 description: isset($validated['description']) ? (string) $validated['description'] : null,
                 status: (string) $validated['status'],
                 lines: array_map(

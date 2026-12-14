@@ -37,7 +37,6 @@ const addSizeCode = ref("");
 const fieldErrors = reactive({});
 const form = reactive({
     name: "",
-    slug: "",
     description: "",
     isActive: true,
     isOnVitrine: false,
@@ -118,7 +117,6 @@ function rublesToKopecks(value) {
 
 function applyDetail(payload) {
     form.name = payload?.name ?? "";
-    form.slug = payload?.slug ?? "";
     form.description = payload?.description ?? "";
     form.isActive = (payload?.status ?? "active") === "active";
     form.isOnVitrine = Boolean(payload?.is_on_vitrine);
@@ -237,7 +235,6 @@ async function save() {
     }
     const body = {
         name: form.name.trim(),
-        slug: form.slug.trim() || null,
         description: form.description.trim() || null,
         status: form.isActive ? "active" : "archived",
         is_on_vitrine: Boolean(form.isOnVitrine),
@@ -319,9 +316,6 @@ onMounted(load);
                     <div class="space-y-4">
                         <UiFormField label="Название" required :error="fieldErrors.name">
                             <UiInput v-model="form.name" />
-                        </UiFormField>
-                        <UiFormField label="Slug">
-                            <UiInput v-model="form.slug" placeholder="авто из названия" />
                         </UiFormField>
                         <UiFormField label="Описание">
                             <UiInput v-model="form.description" />

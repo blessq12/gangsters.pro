@@ -8,8 +8,6 @@ interface CategoryRepository
 {
     public function findById(int $id): ?Category;
 
-    public function findBySlug(string $slug): ?Category;
-
     /**
      * @return list<Category>
      */

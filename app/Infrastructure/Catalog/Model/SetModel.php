@@ -9,7 +9,6 @@ use Illuminate\Support\Carbon;
 /**
  * @property int $id
  * @property string $name
- * @property string $slug
  * @property string|null $description
  * @property string $status
  * @property bool $is_on_vitrine
@@ -25,7 +24,6 @@ final class SetModel extends Model
      */
     protected $fillable = [
         'name',
-        'slug',
         'description',
         'status',
         'is_on_vitrine',

@@ -93,7 +93,6 @@ final class ProductSizeGridTest extends TestCase
     {
         $set = Set::create(
             name: 'Комбо',
-            slug: 'kombo',
             description: null,
             status: SetStatus::Active,
             lines: [
