@@ -11,6 +11,7 @@ use Illuminate\Support\Carbon;
  * @property int $branch_id
  * @property string $status
  * @property int $courier_id
+ * @property array<string, string>|null $phase_marks
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -25,6 +26,7 @@ final class RouteSheetModel extends Model
         'branch_id',
         'status',
         'courier_id',
+        'phase_marks',
     ];
 
     /**
@@ -33,6 +35,7 @@ final class RouteSheetModel extends Model
     protected $casts = [
         'branch_id' => 'integer',
         'courier_id' => 'integer',
+        'phase_marks' => 'array',
     ];
 
     public function stops(): HasMany

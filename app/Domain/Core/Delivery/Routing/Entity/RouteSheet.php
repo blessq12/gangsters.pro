@@ -7,6 +7,8 @@ use App\Domain\Core\Delivery\Event\RouteSheetTaken;
 use App\Domain\Core\Delivery\Event\RouteStopSettled;
 use App\Domain\Core\Delivery\Routing\Enum\RouteSheetStatus;
 use App\Domain\Core\Delivery\Routing\Enum\RouteStopOutcome;
+use App\Shared\ValueObject\PhaseMarks;
+use DateTimeImmutable;
 
 final class RouteSheet
 {
@@ -20,6 +22,7 @@ final class RouteSheet
         private readonly RouteSheetStatus $status,
         private readonly array $stops,
         private readonly ?int $courierId,
+        private readonly PhaseMarks $phaseMarks = new PhaseMarks([]),
         private array $domainEvents = [],
     ) {}
 
@@ -52,11 +55,12 @@ final class RouteSheet
             );
         }
 
-        return new self(null, $branchId, RouteSheetStatus::Released, $stops, null);
+        return new self(null, $branchId, RouteSheetStatus::Released, $stops, null, PhaseMarks::empty());
     }
 
     /**
      * @param  list<RouteStop>  $stops
+     * @param  PhaseMarks|array<string, mixed>|null  $phaseMarks
      */
     public static function restore(
         int $id,
@@ -64,8 +68,18 @@ final class RouteSheet
         RouteSheetStatus|string $status,
         array $stops,
         ?int $courierId = null,
+        PhaseMarks|array|null $phaseMarks = null,
     ): self {
-        return new self($id, $branchId, self::normalizeStatus($status), $stops, $courierId);
+        return new self(
+            $id,
+            $branchId,
+            self::normalizeStatus($status),
+            $stops,
+            $courierId,
+            $phaseMarks instanceof PhaseMarks
+                ? $phaseMarks
+                : PhaseMarks::fromArray($phaseMarks),
+        );
     }
 
     public function branchId(): int
@@ -118,6 +132,11 @@ final class RouteSheet
         return $this->courierId;
     }
 
+    public function phaseMarks(): PhaseMarks
+    {
+        return $this->phaseMarks;
+    }
+
     /**
      * @return list<RouteStop>
      */
@@ -153,6 +172,7 @@ final class RouteSheet
             RouteSheetStatus::Released,
             $this->stops,
             $courierId,
+            $this->phaseMarks,
             $this->domainEvents,
         );
     }
@@ -180,12 +200,15 @@ final class RouteSheet
             $this->stops,
         );
 
+        $takenAt = new DateTimeImmutable;
+
         return new self(
             $this->id,
             $this->branchId,
             RouteSheetStatus::InDelivery,
             $this->stops,
             $courierId,
+            $this->phaseMarks->markOnce('taken', $takenAt),
             [...$this->domainEvents, new RouteSheetTaken(
                 routeSheetId: $this->id(),
                 orderIds: $orderIds,
@@ -223,6 +246,7 @@ final class RouteSheet
 
         $found = false;
         $stops = [];
+        $settledAt = new DateTimeImmutable;
         foreach ($this->stops as $stop) {
             if ($stop->orderId() !== $orderId) {
                 $stops[] = $stop;
@@ -236,6 +260,7 @@ final class RouteSheet
             $stops[] = $stop->withOutcome(
                 $normalizedOutcome,
                 $normalizedOutcome === RouteStopOutcome::WrittenOff ? $reason : '',
+                $settledAt,
             );
         }
 
@@ -249,6 +274,7 @@ final class RouteSheet
             $this->status,
             $stops,
             $this->courierId,
+            $this->phaseMarks,
             [...$this->domainEvents, new RouteStopSettled(
                 routeSheetId: $this->id(),
                 orderId: $orderId,
@@ -286,7 +312,15 @@ final class RouteSheet
             throw new \InvalidArgumentException('Этого заказа нет среди ожидающих остановок листа.');
         }
 
-        return new self($this->id, $this->branchId, $this->status, $stops, $this->courierId, $this->domainEvents);
+        return new self(
+            $this->id,
+            $this->branchId,
+            $this->status,
+            $stops,
+            $this->courierId,
+            $this->phaseMarks,
+            $this->domainEvents,
+        );
     }
 
     /**
@@ -304,7 +338,17 @@ final class RouteSheet
             }
         }
 
-        return new self($this->id, $this->branchId, RouteSheetStatus::Completed, $this->stops, $this->courierId, $this->domainEvents);
+        $completedAt = new DateTimeImmutable;
+
+        return new self(
+            $this->id,
+            $this->branchId,
+            RouteSheetStatus::Completed,
+            $this->stops,
+            $this->courierId,
+            $this->phaseMarks->markOnce('completed', $completedAt),
+            $this->domainEvents,
+        );
     }
 
     /**

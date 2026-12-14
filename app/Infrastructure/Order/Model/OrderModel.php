@@ -28,6 +28,9 @@ use Illuminate\Support\Carbon;
  * @property int $persons
  * @property Carbon|null $scheduled_at
  * @property Carbon|null $released_at
+ * @property array<string, string>|null $phase_marks
+ * @property string|null $cancel_reason
+ * @property string|null $write_off_reason
  * @property int $branch_id
  * @property int $payment_id
  * @property string $payment_method
@@ -64,6 +67,9 @@ final class OrderModel extends Model
         'persons',
         'scheduled_at',
         'released_at',
+        'phase_marks',
+        'cancel_reason',
+        'write_off_reason',
         'branch_id',
         'payment_id',
         'payment_method',
@@ -84,6 +90,7 @@ final class OrderModel extends Model
         'persons' => 'integer',
         'scheduled_at' => 'datetime',
         'released_at' => 'datetime',
+        'phase_marks' => 'array',
         'branch_id' => 'integer',
         'payment_id' => 'integer',
         'change_from_rubles' => 'integer',

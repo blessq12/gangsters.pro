@@ -3,10 +3,11 @@
 namespace App\Application\Order\Timing;
 
 use App\Domain\Core\Order\Enum\OrderStatus;
+use App\Shared\ValueObject\PhaseMarks;
 use DateTimeImmutable;
 
 /**
- * Фазовые длительности пайпа заказа из activity / status stamps.
+ * Фазовые длительности пайпа заказа: phase_marks JSON first, ActivityLog fallback.
  *
  * @phpstan-type ActivityRow array{
  *     action: string,
@@ -32,7 +33,8 @@ use DateTimeImmutable;
 final class ComputeOrderLifecycleTiming
 {
     /**
-     * @param  list<ActivityRow>  $activityRows  хронологический activity
+     * @param  list<ActivityRow>  $activityRows  хронологический activity (legacy fallback)
+     * @param  PhaseMarks|array<string, mixed>|null  $phaseMarks  write-once JSON на агрегате
      * @return TimingResult
      */
     public function compute(
@@ -43,9 +45,10 @@ final class ComputeOrderLifecycleTiming
         ?DateTimeImmutable $releasedAt = null,
         ?DateTimeImmutable $paidAt = null,
         ?DateTimeImmutable $now = null,
+        PhaseMarks|array|null $phaseMarks = null,
     ): array {
         $now ??= new DateTimeImmutable;
-        $stamps = $this->collectStamps($createdAt, $activityRows, $releasedAt);
+        $stamps = $this->collectStamps($createdAt, $activityRows, $releasedAt, $phaseMarks);
         $isPickup = $deliveryMethod === 'pickup';
         $terminal = in_array($currentStatus, OrderStatus::terminalValues(), true);
 
@@ -204,14 +207,26 @@ final class ComputeOrderLifecycleTiming
 
     /**
      * @param  list<ActivityRow>  $activityRows
+     * @param  PhaseMarks|array<string, mixed>|null  $phaseMarks
      * @return array<string, DateTimeImmutable>
      */
     private function collectStamps(
         DateTimeImmutable $createdAt,
         array $activityRows,
         ?DateTimeImmutable $releasedAt,
+        PhaseMarks|array|null $phaseMarks = null,
     ): array {
         $stamps = ['created' => $createdAt];
+        $marks = $phaseMarks instanceof PhaseMarks
+            ? $phaseMarks
+            : PhaseMarks::fromArray($phaseMarks);
+
+        foreach ($marks->toArray() as $phase => $atom) {
+            $at = $this->parseAtom($atom);
+            if ($at !== null) {
+                $this->stampFirst($stamps, $phase, $at);
+            }
+        }
 
         foreach ($activityRows as $row) {
             $at = $this->parseAtom((string) ($row['occurred_at'] ?? ''));

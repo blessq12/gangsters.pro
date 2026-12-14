@@ -30,7 +30,7 @@ final class SettleOrderOnRouteStopSettled
 
         match ($event->outcome) {
             RouteStopSettled::OUTCOME_DELIVERED => $order->markDelivered(),
-            RouteStopSettled::OUTCOME_WRITTEN_OFF => $order->writeOff(),
+            RouteStopSettled::OUTCOME_WRITTEN_OFF => $order->writeOff($event->reason),
             default => throw new \InvalidArgumentException('Неизвестный исход остановки: '.$event->outcome),
         };
 

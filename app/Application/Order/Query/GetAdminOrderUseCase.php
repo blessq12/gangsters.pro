@@ -44,6 +44,7 @@ final class GetAdminOrderUseCase
             deliveryMethod: $order->delivery()->type()->value,
             releasedAt: $order->releasedAt(),
             paidAt: $this->parsePaidAt($payload['payment'] ?? null),
+            phaseMarks: $order->phaseMarks(),
         );
 
         return $payload;

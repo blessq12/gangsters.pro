@@ -13,6 +13,8 @@ use App\Domain\Core\Order\Event\OrderPlaced;
 use App\Domain\Core\Order\Event\OrderStatusChanged;
 use App\Domain\Core\Production\Event\KitchenTicketCompleted;
 use App\Domain\Core\Production\Event\KitchenTicketStarted;
+use App\Domain\Supporting\Payment\Event\PaymentPaid;
+use App\Domain\Supporting\Payment\Event\PaymentRefunded;
 use App\Infrastructure\Shared\ActivityLog\Listener\RecordActivityOnDomainEvent;
 
 /**
@@ -59,6 +61,12 @@ return [
             RecordActivityOnDomainEvent::class,
         ],
         RouteStopSettled::class => [
+            RecordActivityOnDomainEvent::class,
+        ],
+        PaymentPaid::class => [
+            RecordActivityOnDomainEvent::class,
+        ],
+        PaymentRefunded::class => [
             RecordActivityOnDomainEvent::class,
         ],
     ],

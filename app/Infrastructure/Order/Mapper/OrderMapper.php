@@ -73,6 +73,9 @@ final class OrderMapper
             releasedAt: $row->released_at !== null
                 ? DateTimeImmutable::createFromInterface($row->released_at)
                 : null,
+            phaseMarks: is_array($row->phase_marks) ? $row->phase_marks : null,
+            cancelReason: $this->nullableString($row->cancel_reason ?? null),
+            writeOffReason: $this->nullableString($row->write_off_reason ?? null),
         );
     }
 
@@ -112,6 +115,11 @@ final class OrderMapper
                 'total_kopecks' => $order->grandTotalKopecks(),
                 'scheduled_at' => $order->scheduledAt()?->format('Y-m-d H:i:s'),
                 'released_at' => $order->releasedAt()?->format('Y-m-d H:i:s'),
+                'phase_marks' => $order->phaseMarks()->toArray() !== []
+                    ? $order->phaseMarks()->toArray()
+                    : null,
+                'cancel_reason' => $order->cancelReason(),
+                'write_off_reason' => $order->writeOffReason(),
                 'created_at' => $order->createdAt()->format('Y-m-d H:i:s'),
                 'updated_at' => now()->format('Y-m-d H:i:s'),
             ],

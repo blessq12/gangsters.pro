@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
  * @property int $position
  * @property string $status
  * @property string $settlement_note
+ * @property array<string, string>|null $phase_marks
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -29,6 +30,7 @@ final class RouteStopModel extends Model
         'position',
         'status',
         'settlement_note',
+        'phase_marks',
     ];
 
     /**
@@ -38,6 +40,7 @@ final class RouteStopModel extends Model
         'route_sheet_id' => 'integer',
         'order_id' => 'integer',
         'position' => 'integer',
+        'phase_marks' => 'array',
     ];
 
     public function sheet(): BelongsTo

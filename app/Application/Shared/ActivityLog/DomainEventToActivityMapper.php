@@ -15,6 +15,8 @@ use App\Domain\Core\Order\Event\OrderPlaced;
 use App\Domain\Core\Order\Event\OrderStatusChanged;
 use App\Domain\Core\Production\Event\KitchenTicketCompleted;
 use App\Domain\Core\Production\Event\KitchenTicketStarted;
+use App\Domain\Supporting\Payment\Event\PaymentPaid;
+use App\Domain\Supporting\Payment\Event\PaymentRefunded;
 use App\Domain\Supporting\Staff\Enum\StaffRole;
 use DateTimeImmutable;
 
@@ -44,6 +46,8 @@ final class DomainEventToActivityMapper
             $event instanceof OrderAddedToRoute => $this->addedToRoute($event),
             $event instanceof RouteSheetTaken => null,
             $event instanceof RouteStopSettled => $this->stopSettled($event),
+            $event instanceof PaymentPaid => $this->paymentPaid($event),
+            $event instanceof PaymentRefunded => $this->paymentRefunded($event),
             default => null,
         };
     }
@@ -357,6 +361,38 @@ final class DomainEventToActivityMapper
                 $event->routeSheetId,
                 $event->outcome,
             ),
+        );
+    }
+
+    private function paymentPaid(PaymentPaid $event): ActivityEntry
+    {
+        return $this->entry(
+            subjectId: $event->orderId,
+            action: 'payment.paid',
+            occurredAt: $event->paidAt,
+            baseSummary: 'Оплата получена',
+            actor: $this->actors->system(),
+            source: 'listener',
+            consequences: [
+                'payment_id' => $event->paymentId,
+            ],
+            correlationId: sprintf('payment.paid:%d:%d', $event->orderId, $event->paymentId),
+        );
+    }
+
+    private function paymentRefunded(PaymentRefunded $event): ActivityEntry
+    {
+        return $this->entry(
+            subjectId: $event->orderId,
+            action: 'payment.refunded',
+            occurredAt: $event->refundedAt,
+            baseSummary: 'Оплата возвращена',
+            actor: $this->actors->system(),
+            source: 'listener',
+            consequences: [
+                'payment_id' => $event->paymentId,
+            ],
+            correlationId: sprintf('payment.refunded:%d:%d', $event->orderId, $event->paymentId),
         );
     }
 

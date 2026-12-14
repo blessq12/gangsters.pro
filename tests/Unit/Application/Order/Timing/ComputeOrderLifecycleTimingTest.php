@@ -3,6 +3,7 @@
 namespace Tests\Unit\Application\Order\Timing;
 
 use App\Application\Order\Timing\ComputeOrderLifecycleTiming;
+use App\Shared\ValueObject\PhaseMarks;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
@@ -105,6 +106,40 @@ final class ComputeOrderLifecycleTimingTest extends TestCase
         $this->assertSame(12, $confirmation['minutes']);
         $this->assertFalse($result['is_complete']);
         $this->assertSame(12, $result['total_minutes']);
+    }
+
+    public function test_phase_marks_preferred_over_activity_for_same_key(): void
+    {
+        $created = new DateTimeImmutable('2026-12-14T10:00:00+07:00');
+        $marks = PhaseMarks::empty()
+            ->markOnce('confirmed', new DateTimeImmutable('2026-12-14T10:05:00+07:00'))
+            ->markOnce('preparing', new DateTimeImmutable('2026-12-14T10:08:00+07:00'))
+            ->markOnce('ready', new DateTimeImmutable('2026-12-14T10:20:00+07:00'))
+            ->markOnce('packed', new DateTimeImmutable('2026-12-14T10:22:00+07:00'))
+            ->markOnce('delivered', new DateTimeImmutable('2026-12-14T10:30:00+07:00'));
+
+        $activity = [
+            $this->statusRow('confirmed', '2026-12-14T10:07:00+07:00'),
+            $this->statusRow('preparing', '2026-12-14T10:10:00+07:00'),
+        ];
+
+        $result = (new ComputeOrderLifecycleTiming)->compute(
+            createdAt: $created,
+            activityRows: $activity,
+            currentStatus: 'delivered',
+            deliveryMethod: 'pickup',
+            phaseMarks: $marks,
+        );
+
+        $byId = [];
+        foreach ($result['phases'] as $phase) {
+            $byId[$phase['id']] = $phase;
+        }
+
+        $this->assertSame(5, $byId['confirmation']['minutes']);
+        $this->assertSame(3, $byId['awaiting_kitchen']['minutes']);
+        $this->assertSame(12, $byId['cooking']['minutes']);
+        $this->assertSame(8, $byId['pickup']['minutes']);
     }
 
     /**

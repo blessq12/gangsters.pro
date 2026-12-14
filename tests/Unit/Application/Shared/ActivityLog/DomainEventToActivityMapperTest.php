@@ -12,6 +12,8 @@ use App\Domain\Core\Order\Event\OrderNoteAdded;
 use App\Domain\Core\Order\Event\OrderPlaced;
 use App\Domain\Core\Order\Event\OrderStatusChanged;
 use App\Domain\Core\Production\Event\KitchenTicketStarted;
+use App\Domain\Supporting\Payment\Event\PaymentPaid;
+use App\Domain\Supporting\Payment\Event\PaymentRefunded;
 use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 
@@ -123,6 +125,29 @@ final class DomainEventToActivityMapperTest extends TestCase
         $this->assertCount(2, $taken);
         $this->assertSame(ActivityEntry::ACTOR_COURIER, $taken[0]->actorType);
         $this->assertSame(9, $taken[0]->actorId);
+    }
+
+    public function test_payment_paid_and_refunded(): void
+    {
+        $mapper = new DomainEventToActivityMapper($this->resolver());
+
+        $paid = $mapper->map(new PaymentPaid(
+            paymentId: 3,
+            orderId: 12,
+            paidAt: new DateTimeImmutable('2026-12-14T16:00:00+07:00'),
+        ));
+        $this->assertNotNull($paid);
+        $this->assertSame('payment.paid', $paid->action);
+        $this->assertSame(12, $paid->subjectId);
+        $this->assertSame(ActivityEntry::ACTOR_SYSTEM, $paid->actorType);
+
+        $refunded = $mapper->map(new PaymentRefunded(
+            paymentId: 3,
+            orderId: 12,
+            refundedAt: new DateTimeImmutable('2026-12-14T16:30:00+07:00'),
+        ));
+        $this->assertNotNull($refunded);
+        $this->assertSame('payment.refunded', $refunded->action);
     }
 
     private function resolver(): ActivityActorResolver

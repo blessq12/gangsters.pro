@@ -17,6 +17,7 @@ use App\Domain\Core\Order\ValueObject\OrderFormationFacts;
 use App\Domain\Core\Order\ValueObject\OrderLine;
 use App\Domain\Core\Order\ValueObject\OrderNumber;
 use App\Shared\Enum\DeliveryMethod;
+use App\Shared\ValueObject\PhaseMarks;
 use DateTimeImmutable;
 use DateTimeInterface;
 
@@ -49,6 +50,9 @@ final class Order
         private ?int $changeFromRubles = null,
         private ?DateTimeImmutable $scheduledAt = null,
         private ?DateTimeImmutable $releasedAt = null,
+        private PhaseMarks $phaseMarks = new PhaseMarks([]),
+        private ?string $cancelReason = null,
+        private ?string $writeOffReason = null,
     ) {
         self::assertLines($this->lines);
     }
@@ -115,6 +119,9 @@ final class Order
         ?int $changeFromRubles = null,
         ?DateTimeImmutable $scheduledAt = null,
         ?DateTimeImmutable $releasedAt = null,
+        PhaseMarks|array|null $phaseMarks = null,
+        ?string $cancelReason = null,
+        ?string $writeOffReason = null,
     ): self {
         return new self(
             id: $id,
@@ -133,6 +140,11 @@ final class Order
             changeFromRubles: $changeFromRubles,
             scheduledAt: $scheduledAt,
             releasedAt: $releasedAt,
+            phaseMarks: $phaseMarks instanceof PhaseMarks
+                ? $phaseMarks
+                : PhaseMarks::fromArray($phaseMarks),
+            cancelReason: self::nullableTrimmed($cancelReason),
+            writeOffReason: self::nullableTrimmed($writeOffReason),
         );
     }
 
@@ -422,6 +434,21 @@ final class Order
         return $this->releasedAt;
     }
 
+    public function phaseMarks(): PhaseMarks
+    {
+        return $this->phaseMarks;
+    }
+
+    public function cancelReason(): ?string
+    {
+        return $this->cancelReason;
+    }
+
+    public function writeOffReason(): ?string
+    {
+        return $this->writeOffReason;
+    }
+
     /**
      * Слот выполнения/получения. На статусах new|preorder синхронизирует тип:
      * будущее → preorder, иначе ASAP (null + new).
@@ -701,8 +728,13 @@ final class Order
         $this->transition(OrderStatus::InTransit, OrderStatus::Delivered, 'markDelivered');
     }
 
-    public function writeOff(): void
+    public function writeOff(?string $reason = null): void
     {
+        $trimmed = self::nullableTrimmed($reason);
+        if ($trimmed !== null) {
+            $this->writeOffReason ??= $trimmed;
+        }
+
         $this->transitionFrom(
             [OrderStatus::AssignedToRoute, OrderStatus::InTransit],
             OrderStatus::WrittenOff,
@@ -710,7 +742,7 @@ final class Order
         );
     }
 
-    public function cancel(?int $actorEmployeeId = null): void
+    public function cancel(?int $actorEmployeeId = null, ?string $reason = null): void
     {
         $allowed = [
             OrderStatus::New,
@@ -727,6 +759,11 @@ final class Order
             throw new \InvalidArgumentException(
                 sprintf('Нельзя отменить заказ в статусе «%s».', $this->status->value),
             );
+        }
+
+        $trimmed = self::nullableTrimmed($reason);
+        if ($trimmed !== null) {
+            $this->cancelReason ??= $trimmed;
         }
 
         $fromStatus = $this->status->value;
@@ -802,9 +839,12 @@ final class Order
         $from = $this->status;
         $this->status = $to;
         $occurredAt = new DateTimeImmutable;
+        $this->phaseMarks = $this->phaseMarks->markOnce($to->value, $occurredAt);
 
         if ($to === OrderStatus::Confirmed && $this->releasedAt === null) {
             $this->releasedAt = $occurredAt;
+            // Mirror released_at into JSON without new *_at columns.
+            $this->phaseMarks = $this->phaseMarks->markOnce('confirmed', $occurredAt);
         }
 
         if ($this->id === null) {
@@ -885,5 +925,16 @@ final class Order
         } catch (\ValueError) {
             throw new \InvalidArgumentException('Недопустимый статус заказа: '.$status);
         }
+    }
+
+    private static function nullableTrimmed(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+
+        return $trimmed !== '' ? $trimmed : null;
     }
 }
