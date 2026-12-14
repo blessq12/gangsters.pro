@@ -2,7 +2,6 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { cancelOrder, getOrder } from "../../../api/orders.js";
-import OrderFacts from "../../../shell/components/order/OrderFacts.vue";
 import UiBadge from "../../../shell/components/ui/UiBadge.vue";
 import UiButton from "../../../shell/components/ui/UiButton.vue";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
@@ -11,10 +10,17 @@ import { useApi } from "../../../shell/composables/useApi.js";
 import { useBranchChoice } from "../../../shell/composables/useBranchChoice.js";
 import { useToast } from "../../../shell/composables/useToast.js";
 import {
+    deliveryMethodLabel,
+    formatAddress,
+    formatKopecks,
+    formatRubles,
     orderNumberOf,
     orderStatusLabel,
     orderStatusVariant,
     ownerCommands,
+    paymentMethodLabel,
+    paymentStatusLabel,
+    paymentStatusVariant,
 } from "../../../shell/domain/orderStage.js";
 
 const route = useRoute();
@@ -27,25 +33,37 @@ const { branches, load: loadBranches, labelOf } = useBranchChoice();
 const order = ref(null);
 const cancelOpen = ref(false);
 const expandedActivityId = ref(/** @type {number|null} */ (null));
+const showComposition = ref(false);
 const orderId = computed(() => route.params.id);
+
 const activity = computed(() => {
     const list = order.value?.activity;
     return Array.isArray(list) ? list : [];
 });
-const branchTitle = computed(() => labelOf(order.value?.branch_id));
-const branchCity = computed(() => {
-    const branch = branches.value.find(
-        (item) => String(item.id) === String(order.value?.branch_id ?? ""),
-    );
-    return String(branch?.city ?? "").trim();
+
+const timing = computed(() => order.value?.timing ?? null);
+
+const visiblePhases = computed(() => {
+    const phases = Array.isArray(timing.value?.phases) ? timing.value.phases : [];
+    return phases.filter((phase) => phase?.state !== "skipped");
 });
+
+const branchTitle = computed(() => labelOf(order.value?.branch_id));
 const commands = computed(() => ownerCommands(order.value));
 const clientId = computed(() => {
     const id = Number(order.value?.client?.id ?? order.value?.client_id ?? 0);
     return id > 0 ? id : null;
 });
 const clientPhone = computed(() => String(order.value?.client?.phone ?? "").trim());
+const clientName = computed(() => String(order.value?.client?.name ?? "").trim() || "Без имени");
 const canCancel = computed(() => commands.value.some((item) => item.id === "cancel"));
+
+const isCourier = computed(() => String(order.value?.delivery?.method ?? "") === "courier");
+const address = computed(() => formatAddress(order.value?.delivery?.address));
+const linesCount = computed(() => {
+    const lines = order.value?.cart?.lines;
+    return Array.isArray(lines) ? lines.length : 0;
+});
 
 async function load() {
     if (!orderId.value) {
@@ -121,7 +139,7 @@ function formatActivityTime(value) {
 }
 
 /**
- * @param {{ actor?: { label?: string|null, name?: string|null, type?: string|null }|null }} row
+ * @param {{ actor?: { label?: string|null, type?: string|null }|null }} row
  */
 function actorLabel(row) {
     const actor = row?.actor;
@@ -159,8 +177,44 @@ function minutesFromCreatedLabel(row) {
     return `${minutes} мин от создания`;
 }
 
+/**
+ * @param {{ minutes?: number|null, seconds?: number|null, state?: string }} phase
+ */
+function phaseDurationLabel(phase) {
+    if (phase?.state === "pending") {
+        return "ещё не началось";
+    }
+    const minutes = Number(phase?.minutes);
+    const seconds = Number(phase?.seconds);
+    if (!Number.isFinite(minutes) || minutes < 0) {
+        if (Number.isFinite(seconds) && seconds >= 0 && seconds < 60) {
+            return "< 1 мин";
+        }
+        return "—";
+    }
+    if (minutes === 0) {
+        return Number.isFinite(seconds) && seconds > 0 ? "< 1 мин" : "0 мин";
+    }
+    const suffix = phase?.state === "active" ? " (сейчас)" : "";
+    return `${minutes} мин${suffix}`;
+}
+
+/**
+ * @param {string|undefined} state
+ */
+function phaseStateClass(state) {
+    if (state === "active") {
+        return "border-bo-accent/50 bg-bo-accent/10";
+    }
+    if (state === "done") {
+        return "border-bo-border/60 bg-black/10";
+    }
+    return "border-bo-border/40 bg-transparent opacity-70";
+}
+
 watch(orderId, () => {
     expandedActivityId.value = null;
+    showComposition.value = false;
     load();
 });
 onMounted(async () => {
@@ -216,7 +270,104 @@ onMounted(async () => {
         <p v-if="detailApi.loading" class="text-sm text-bo-muted">Загрузка…</p>
         <p v-else-if="!order" class="text-sm text-bo-muted">Заказ не найден.</p>
         <template v-else>
-            <OrderFacts :order="order" :branch-title="branchTitle" :branch-city="branchCity" />
+            <UiCard title="Тайминги пайпа">
+                <template #actions>
+                    <span class="text-sm text-bo-muted">
+                        Всего
+                        <span class="font-semibold text-bo-fg">
+                            {{
+                                timing?.total_minutes != null
+                                    ? `${timing.total_minutes} мин`
+                                    : "—"
+                            }}
+                        </span>
+                        <template v-if="timing && !timing.is_complete"> · в работе</template>
+                    </span>
+                </template>
+                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    <div
+                        v-for="phase in visiblePhases"
+                        :key="phase.id"
+                        class="rounded-md border px-3 py-3"
+                        :class="phaseStateClass(phase.state)"
+                    >
+                        <p class="text-xs uppercase tracking-wide text-bo-muted">
+                            {{ phase.label }}
+                        </p>
+                        <p class="mt-1 text-lg font-semibold tracking-tight text-bo-fg">
+                            {{ phaseDurationLabel(phase) }}
+                        </p>
+                    </div>
+                </div>
+            </UiCard>
+
+            <div class="grid gap-4 lg:grid-cols-3">
+                <UiCard title="Клиент" class="lg:col-span-1">
+                    <p class="text-lg font-semibold text-bo-fg">
+                        {{ clientPhone || "Телефон не указан" }}
+                    </p>
+                    <p class="mt-1 text-sm text-bo-muted">{{ clientName }}</p>
+                </UiCard>
+
+                <UiCard :title="isCourier ? 'Доставка' : 'Самовывоз'" class="lg:col-span-1">
+                    <p class="text-sm text-bo-fg">
+                        {{ deliveryMethodLabel(order.delivery?.method) }}
+                        · {{ branchTitle || (order.branch_id ? `Филиал #${order.branch_id}` : "—") }}
+                    </p>
+                    <p v-if="isCourier" class="mt-2 text-sm text-bo-muted">
+                        {{ address || "Адрес не указан" }}
+                    </p>
+                    <p v-if="order.delivery?.fee_kopecks != null" class="mt-1 text-xs text-bo-muted">
+                        Доставка {{ formatKopecks(order.delivery.fee_kopecks) }}
+                    </p>
+                </UiCard>
+
+                <UiCard title="Оплата" class="lg:col-span-1">
+                    <template #actions>
+                        <UiBadge
+                            v-if="order.payment"
+                            :variant="paymentStatusVariant(order.payment.status)"
+                            :text="paymentStatusLabel(order.payment.status)"
+                        />
+                        <UiBadge v-else variant="neutral" text="Нет платежа" />
+                    </template>
+                    <p class="text-xl font-semibold text-bo-accent">{{ formatRubles(order) }}</p>
+                    <p v-if="order.payment" class="mt-1 text-sm text-bo-muted">
+                        {{ paymentMethodLabel(order.payment.method) }}
+                        · {{ formatKopecks(order.payment.amount_kopecks) }}
+                    </p>
+                    <p class="mt-2 text-xs text-bo-muted">
+                        Позиций в заказе: {{ linesCount }}
+                        <button
+                            type="button"
+                            class="ml-2 underline decoration-bo-border underline-offset-2"
+                            @click="showComposition = !showComposition"
+                        >
+                            {{ showComposition ? "скрыть состав" : "состав" }}
+                        </button>
+                    </p>
+                </UiCard>
+            </div>
+
+            <UiCard v-if="showComposition" title="Состав">
+                <ul
+                    v-if="Array.isArray(order.cart?.lines) && order.cart.lines.length"
+                    class="space-y-1.5 text-sm"
+                >
+                    <li
+                        v-for="(line, idx) in order.cart.lines"
+                        :key="`line-${idx}`"
+                        class="flex justify-between gap-3 text-bo-fg"
+                    >
+                        <span class="min-w-0">
+                            {{ line.name || `Позиция #${line.product_id}` }}
+                            <span class="text-bo-muted">× {{ line.quantity }}</span>
+                        </span>
+                    </li>
+                </ul>
+                <p v-else class="text-sm text-bo-muted">Пусто</p>
+            </UiCard>
+
             <UiCard title="История">
                 <p v-if="!activity.length" class="text-sm text-bo-muted">Пока нет записей.</p>
                 <ul v-else class="space-y-2">

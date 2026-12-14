@@ -3,6 +3,7 @@
 namespace App\Application\Order\Query;
 
 use App\Application\Order\Presenter\AdminOrderPresenter;
+use App\Application\Order\Timing\ComputeOrderLifecycleTiming;
 use App\Application\Shared\ActivityLog\ActivityEntry;
 use App\Application\Shared\ActivityLog\ActivityLogRepository;
 use App\Domain\Core\Order\Entity\Order;
@@ -19,6 +20,7 @@ final class GetAdminOrderUseCase
         private readonly ActivityLogRepository $activityLog,
         private readonly OrderEmployeeNamesPort $employeeNames,
         private readonly AdminOrderPresenter $presenter,
+        private readonly ComputeOrderLifecycleTiming $lifecycleTiming,
     ) {}
 
     /**
@@ -31,14 +33,36 @@ final class GetAdminOrderUseCase
             throw new \InvalidArgumentException('Заказ не найден.');
         }
 
+        $rawActivity = $this->activityLog->listBySubject(ActivityEntry::SUBJECT_ORDER, $orderId);
         $payload = $this->presenter->present($order);
         $payload['notes'] = $this->notes->listByOrderId($orderId);
-        $payload['activity'] = $this->presentActivity($order);
+        $payload['activity'] = $this->presentActivity($order, $rawActivity);
+        $payload['timing'] = $this->lifecycleTiming->compute(
+            createdAt: $order->createdAt(),
+            activityRows: $rawActivity,
+            currentStatus: $order->status()->value,
+            deliveryMethod: $order->delivery()->type()->value,
+            releasedAt: $order->releasedAt(),
+            paidAt: $this->parsePaidAt($payload['payment'] ?? null),
+        );
 
         return $payload;
     }
 
     /**
+     * @param  list<array{
+     *     id: int,
+     *     subject_type: string,
+     *     subject_id: int,
+     *     action: string,
+     *     occurred_at: string,
+     *     actor_type: string|null,
+     *     actor_id: int|null,
+     *     source: string|null,
+     *     correlation_id: string|null,
+     *     payload: array<string, mixed>,
+     *     created_at: string
+     * }>  $rows
      * @return list<array{
      *     id: int,
      *     action: string,
@@ -50,11 +74,9 @@ final class GetAdminOrderUseCase
      *     payload: array<string, mixed>
      * }>
      */
-    private function presentActivity(Order $order): array
+    private function presentActivity(Order $order, array $rows): array
     {
-        $orderId = (int) $order->id();
         $createdAt = $order->createdAt();
-        $rows = $this->activityLog->listBySubject(ActivityEntry::SUBJECT_ORDER, $orderId);
 
         $actorIds = [];
         foreach ($rows as $row) {
@@ -105,6 +127,19 @@ final class GetAdminOrderUseCase
         }
 
         return $out;
+    }
+
+    private function parsePaidAt(mixed $payment): ?DateTimeImmutable
+    {
+        if (! is_array($payment)) {
+            return null;
+        }
+        $raw = $payment['paid_at'] ?? null;
+        if (! is_string($raw) || trim($raw) === '') {
+            return null;
+        }
+
+        return $this->parseAtom($raw);
     }
 
     private function minutesFromCreated(DateTimeImmutable $createdAt, DateTimeImmutable $occurredAt): int

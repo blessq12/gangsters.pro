@@ -27,6 +27,7 @@ final class EloquentOrderPaymentSnapshotPort implements OrderPaymentSnapshotPort
             'method' => $payment->method()->value,
             'amount_kopecks' => $payment->amountKopecks(),
             'change_from_rubles' => $payment->changeFromRubles(),
+            'paid_at' => $payment->paidAt()?->format(DATE_ATOM),
         ];
     }
 }

@@ -114,6 +114,7 @@ final class OrderPresenter
             'method' => $snapshot['method'],
             'amount_kopecks' => $snapshot['amount_kopecks'],
             'change_from_rubles' => $snapshot['change_from_rubles'],
+            'paid_at' => $snapshot['paid_at'] ?? null,
         ];
     }
 }

@@ -10,7 +10,8 @@ namespace App\Domain\Core\Order\Port;
  *     status: string,
  *     method: string,
  *     amount_kopecks: int,
- *     change_from_rubles: int|null
+ *     change_from_rubles: int|null,
+ *     paid_at: string|null
  * }
  */
 interface OrderPaymentSnapshotPort
