@@ -9,6 +9,7 @@ use App\Domain\Supporting\Catalog\Entity\ItemPrice;
 use App\Domain\Supporting\Catalog\Repository\CatalogItemRepository;
 use App\Domain\Supporting\Catalog\Repository\ItemPriceRepository;
 use App\Domain\Supporting\Catalog\Repository\ProductFilterTagRepository;
+use App\Domain\Supporting\Catalog\Repository\ProductRelationRepository;
 
 final class ListAdminProductsUseCase
 {
@@ -16,6 +17,7 @@ final class ListAdminProductsUseCase
         private readonly CatalogItemRepository $items,
         private readonly ItemPriceRepository $prices,
         private readonly ProductFilterTagRepository $productFilterTags,
+        private readonly ProductRelationRepository $productRelations,
         private readonly CatalogPresenter $presenter,
         private readonly CatalogPricePresenter $pricePresenter,
     ) {}
@@ -38,6 +40,7 @@ final class ListAdminProductsUseCase
         $primaryImages = $this->items->findPrimaryImagesByItemIds($productIds);
         $pricesByProductId = $this->indexPrices($this->prices->listAll());
         $tagsByProductId = $this->productFilterTags->listTagIdsByProductIds($productIds);
+        $relatedByProductId = $this->productRelations->listRelatedIdsByFromProductIds($productIds);
 
         $items = [];
         foreach ($products as $product) {
@@ -52,6 +55,7 @@ final class ListAdminProductsUseCase
                 $offers,
             );
             $row['filter_tag_ids'] = $tagsByProductId[$product->id()] ?? [];
+            $row['related_product_ids'] = $relatedByProductId[$product->id()] ?? [];
             $items[] = $row;
         }
 

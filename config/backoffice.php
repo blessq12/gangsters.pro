@@ -72,6 +72,7 @@ return [
         ['method' => 'PUT', 'path' => 'catalog/categories/*/items', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'catalog/filter-tags/order', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'catalog/products/*/filter-tags', 'roles' => ['owner']],
+        ['method' => 'PUT', 'path' => 'catalog/products/*/related', 'roles' => ['owner']],
         ['method' => 'POST', 'path' => 'company/*', 'roles' => ['owner']],
         ['method' => 'PUT', 'path' => 'company/*/*', 'roles' => ['owner']],
         ['method' => 'POST', 'path' => 'company', 'roles' => ['owner']],

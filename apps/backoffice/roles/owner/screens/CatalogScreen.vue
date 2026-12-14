@@ -5,6 +5,7 @@ import {
     deleteProduct,
     listFilterTags,
     replaceProductFilterTags,
+    replaceProductRelations,
     saveItemPrice,
     updateProductFlags,
 } from "../../../api/catalog.js";
@@ -44,11 +45,12 @@ const selectedFlagKeys = ref([]);
 /** @type {import('vue').Ref<number[]>} */
 const selectedTagIds = ref([]);
 
-const { searchQuery, page, perPage, total, pageItems, setItems, resetPage } = useClientList({
-    perPage: 20,
-    getHaystack: (row) => `${row.name ?? ""} ${row.sku ?? ""} ${row.id ?? ""}`,
-    matches: (row) => productMatchesListingFilters(row),
-});
+const { searchQuery, page, perPage, total, pageItems, setItems, resetPage, allItems } =
+    useClientList({
+        perPage: 20,
+        getHaystack: (row) => `${row.name ?? ""} ${row.sku ?? ""} ${row.id ?? ""}`,
+        matches: (row) => productMatchesListingFilters(row),
+    });
 
 const confirmOpen = ref(false);
 /** @type {import('vue').Ref<{ id: number, title: string }|null>} */
@@ -125,20 +127,26 @@ watch([selectedFlagKeys, selectedTagIds], () => {
 const priceOpenId = ref(null);
 /** @type {import('vue').Ref<number|null>} */
 const tagsOpenId = ref(null);
+/** @type {import('vue').Ref<number|null>} */
+const relatedOpenId = ref(null);
 /** @type {Record<number, Array<{ sizeCode: string|null, label: string, priceRubles: string }>>} */
 const priceDraftById = reactive({});
 /** @type {Record<number, boolean>} */
 const priceBusyById = reactive({});
 /** @type {Record<number, boolean>} */
 const tagsBusyById = reactive({});
+/** @type {Record<number, boolean>} */
+const relatedBusyById = reactive({});
 const priceRootEls = reactive(/** @type {Record<number, HTMLElement|null>} */ ({}));
 const tagsRootEls = reactive(/** @type {Record<number, HTMLElement|null>} */ ({}));
+const relatedRootEls = reactive(/** @type {Record<number, HTMLElement|null>} */ ({}));
 
 const columns = [
     { key: "thumb", label: "", width: "56px" },
     { key: "name", label: "Название" },
     { key: "price", label: "Цена", width: "140px" },
     { key: "tags", label: "Теги", width: "120px" },
+    { key: "related", label: "Связи", width: "120px" },
     { key: "flags", label: "Свойства", width: "280px" },
     { key: "sizes", label: "Размеры", width: "100px" },
     { key: "actions", label: "", width: "112px" },
@@ -198,6 +206,28 @@ function tagsSummary(row) {
 
 /**
  * @param {Record<string, unknown>} row
+ */
+function relatedSummary(row) {
+    const ids = Array.isArray(row?.related_product_ids) ? row.related_product_ids : [];
+    return ids.length > 0 ? `${ids.length}` : "—";
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ */
+function relatedOptionsFor(row) {
+    const selfId = Number(row?.id);
+    return (allItems.value || [])
+        .filter((item) => Number(item.id) !== selfId)
+        .map((item) => ({
+            id: Number(item.id),
+            name: String(item.name ?? `#${item.id}`),
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, "ru"));
+}
+
+/**
+ * @param {Record<string, unknown>} row
  * @param {number} tagId
  */
 function rowHasTag(row, tagId) {
@@ -245,6 +275,7 @@ function togglePriceDropdown(row) {
         return;
     }
     tagsOpenId.value = null;
+    relatedOpenId.value = null;
     if (priceOpenId.value === id) {
         priceOpenId.value = null;
         return;
@@ -262,7 +293,30 @@ function toggleTagsDropdown(row) {
         return;
     }
     priceOpenId.value = null;
+    relatedOpenId.value = null;
     tagsOpenId.value = tagsOpenId.value === id ? null : id;
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ */
+function toggleRelatedDropdown(row) {
+    const id = Number(row.id);
+    if (!Number.isFinite(id) || id < 1) {
+        return;
+    }
+    priceOpenId.value = null;
+    tagsOpenId.value = null;
+    relatedOpenId.value = relatedOpenId.value === id ? null : id;
+}
+
+/**
+ * @param {Record<string, unknown>} row
+ * @param {number} relatedId
+ */
+function rowHasRelated(row, relatedId) {
+    const ids = Array.isArray(row?.related_product_ids) ? row.related_product_ids : [];
+    return ids.some((id) => Number(id) === Number(relatedId));
 }
 
 /**
@@ -337,6 +391,44 @@ async function toggleRowTag(row, tagId) {
 }
 
 /**
+ * @param {Record<string, unknown>} row
+ * @param {number} relatedId
+ */
+async function toggleRowRelated(row, relatedId) {
+    const id = Number(row.id);
+    const related = Number(relatedId);
+    if (
+        !Number.isFinite(id) ||
+        id < 1 ||
+        !Number.isFinite(related) ||
+        related < 1 ||
+        related === id ||
+        relatedBusyById[id]
+    ) {
+        return;
+    }
+    const previous = Array.isArray(row.related_product_ids)
+        ? row.related_product_ids.map(Number).filter((value) => value > 0)
+        : [];
+    const next = previous.includes(related)
+        ? previous.filter((value) => value !== related)
+        : [...previous, related];
+    row.related_product_ids = next;
+    relatedBusyById[id] = true;
+    try {
+        const saved = await replaceProductRelations(id, { related_product_ids: next });
+        row.related_product_ids = Array.isArray(saved?.related_product_ids)
+            ? saved.related_product_ids.map(Number).filter((value) => value > 0)
+            : next;
+    } catch (err) {
+        row.related_product_ids = previous;
+        toast.error(err instanceof Error ? err.message : "Не удалось сохранить связи");
+    } finally {
+        delete relatedBusyById[id];
+    }
+}
+
+/**
  * @param {MouseEvent} event
  */
 function onDocumentClick(event) {
@@ -356,6 +448,13 @@ function onDocumentClick(event) {
         const root = tagsRootEls[openTagsId];
         if (root instanceof HTMLElement && !root.contains(target)) {
             tagsOpenId.value = null;
+        }
+    }
+    const openRelatedId = relatedOpenId.value;
+    if (openRelatedId != null) {
+        const root = relatedRootEls[openRelatedId];
+        if (root instanceof HTMLElement && !root.contains(target)) {
+            relatedOpenId.value = null;
         }
     }
 }
@@ -637,6 +736,47 @@ onBeforeUnmount(() => {
                                     @click="toggleRowTag(row, tag.id)"
                                 >
                                     {{ tag.name }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+                <template #cell-related="{ row }">
+                    <div
+                        :ref="(el) => (relatedRootEls[Number(row.id)] = el)"
+                        class="relative"
+                        @click.stop
+                    >
+                        <button
+                            type="button"
+                            class="inline-flex h-7 items-center border border-bo-border bg-white/[0.04] px-2.5 text-xs text-bo-fg hover:border-bo-border-strong"
+                            :aria-expanded="relatedOpenId === Number(row.id)"
+                            @click="toggleRelatedDropdown(row)"
+                        >
+                            Связи · {{ relatedSummary(row) }}
+                        </button>
+                        <div
+                            v-if="relatedOpenId === Number(row.id)"
+                            class="absolute left-0 z-40 mt-2 max-h-64 w-72 overflow-y-auto border border-bo-border bg-bo-elevated p-3 shadow-bo-lg"
+                        >
+                            <p
+                                v-if="relatedOptionsFor(row).length === 0"
+                                class="text-sm text-bo-muted"
+                            >
+                                Нет других товаров.
+                            </p>
+                            <div v-else class="flex flex-wrap gap-1">
+                                <button
+                                    v-for="option in relatedOptionsFor(row)"
+                                    :key="option.id"
+                                    type="button"
+                                    class="inline-flex h-7 max-w-full items-center border px-2 text-[11px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                                    :class="flagChipClass(rowHasRelated(row, option.id))"
+                                    :disabled="relatedBusyById[Number(row.id)]"
+                                    :title="option.name"
+                                    @click="toggleRowRelated(row, option.id)"
+                                >
+                                    <span class="truncate">{{ option.name }}</span>
                                 </button>
                             </div>
                         </div>

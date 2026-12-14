@@ -104,7 +104,7 @@ final class CatalogController extends Controller
         ReplaceProductRelationsUseCase $useCase,
     ): JsonResponse {
         $validated = $request->validate([
-            'related_product_ids' => ['required', 'array'],
+            'related_product_ids' => ['present', 'array'],
             'related_product_ids.*' => ['integer', 'min:1'],
         ]);
 
