@@ -11,7 +11,6 @@ import {
     formatSinceRegistrationRu,
 } from "../../../shell/domain/relativeTimeRu.js";
 import UiCard from "../../../shell/components/ui/UiCard.vue";
-import UiInput from "../../../shell/components/ui/UiInput.vue";
 import UiPagination from "../../../shell/components/ui/UiPagination.vue";
 import UiTable from "../../../shell/components/ui/UiTable.vue";
 
@@ -100,12 +99,16 @@ onMounted(async () => {
     <div class="mx-auto w-full max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
         <UiCard title="Клиенты">
             <div class="mb-6 flex min-w-0 flex-wrap items-center gap-2">
-                <div class="min-w-0 w-full max-w-md">
-                    <UiInput v-model="q" placeholder="Поиск: имя / телефон / email" />
-                </div>
+                <input
+                    v-model="q"
+                    type="search"
+                    class="h-11 min-w-0 w-full max-w-md border border-bo-border bg-bo-field px-3 text-sm text-bo-fg transition-colors placeholder:text-bo-muted/60 hover:border-bo-border-strong focus:border-bo-accent focus:outline-none"
+                    placeholder="Поиск: имя / телефон / email"
+                    aria-label="Поиск клиентов"
+                />
                 <select
                     v-model="branchFilter"
-                    class="h-11 max-w-[12rem] border border-bo-border bg-bo-field px-3 text-sm text-bo-fg"
+                    class="h-11 w-full max-w-[12rem] border border-bo-border bg-bo-field px-3 text-sm text-bo-fg transition-colors hover:border-bo-border-strong focus:border-bo-accent focus:outline-none"
                     aria-label="Филиал"
                 >
                     <option value="">Все филиалы</option>
@@ -119,7 +122,7 @@ onMounted(async () => {
                 </select>
                 <select
                     v-model="activityFilter"
-                    class="h-11 max-w-[12rem] border border-bo-border bg-bo-field px-3 text-sm text-bo-fg"
+                    class="h-11 w-full max-w-[12rem] border border-bo-border bg-bo-field px-3 text-sm text-bo-fg transition-colors hover:border-bo-border-strong focus:border-bo-accent focus:outline-none"
                     aria-label="Активность"
                 >
                     <option
